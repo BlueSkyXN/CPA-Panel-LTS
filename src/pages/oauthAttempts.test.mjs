@@ -7,7 +7,7 @@ const vite = await createServer({
   logLevel: 'silent',
   server: { middlewareMode: true },
 });
-const { createOAuthAttempts } = await vite.ssrLoadModule('/src/pages/oauthAttempts.ts');
+const { createOAuthAttempts, loadCopilotDeviceCode } = await vite.ssrLoadModule('/src/pages/oauthAttempts.ts');
 test.after(() => vite.close());
 
 function setup() {
@@ -167,23 +167,44 @@ test('SIWC validates callback ownership and cancels a late start response after 
   assert.deepEqual(cancelled,['late-state']); assert.equal(results,0);
 });
 
-test('Copilot device code prefers the auth-url response and ignores late login-info from a superseded attempt', async () => {
-  const { needsCopilotLoginInfo, resolveCopilotUserCode } = await vite.ssrLoadModule('/src/pages/oauthAttempts.ts');
-  assert.equal(needsCopilotLoginInfo('ABCD-1234'), false);
-  assert.equal(needsCopilotLoginInfo('   '), true);
-  assert.equal(needsCopilotLoginInfo(undefined), true);
-  assert.equal(resolveCopilotUserCode('ABCD-1234', 'LATE-9999'), 'ABCD-1234');
-  assert.equal(resolveCopilotUserCode(undefined, ' LATE-9999 '), 'LATE-9999');
-  assert.equal(resolveCopilotUserCode(undefined, ''), undefined);
-  assert.equal(resolveCopilotUserCode(undefined, undefined), undefined);
+test('Copilot skips the plugin lookup for a start code and displays only a nonempty fallback', async () => {
   const { attempts } = setup();
-  const first = attempts.begin('copilot');
-  const info = deferred();
-  const writes = [];
-  const lookup = info.promise.then((user_code) => { if (first.isCurrent()) writes.push(user_code); });
-  assert.equal(first.signal.aborted, false);
-  attempts.begin('copilot');
-  assert.equal(first.signal.aborted, true);
-  info.resolve('STALE-0000'); await lookup; await flush();
-  assert.deepEqual(writes, []);
+  const attempt = attempts.begin('copilot');
+  attempt.poll(async () => 'wait', () => true, assert.fail, 3000);
+  const codes = [];
+  const show = (code) => codes.push(code);
+  await loadCopilotDeviceCode(attempt, ' START ', assert.fail, show);
+  await loadCopilotDeviceCode(attempt, ' ', async () => ({ user_code: ' PLUGIN ' }), show);
+  await loadCopilotDeviceCode(attempt, undefined, async () => ({}), show);
+  await loadCopilotDeviceCode(attempt, undefined, async () => { throw new Error('404'); }, show);
+  assert.deepEqual(codes, ['PLUGIN']);
+  assert.equal(attempt.isPolling(), true);
+});
+
+test('Copilot ignores pending login-info after expiry, polling failure or replacement', async () => {
+  for (const ending of ['expired', 'network error', 'superseded']) {
+    const { attempts, tick } = setup();
+    const attempt = attempts.begin('copilot');
+    attempt.poll(
+      async () => {
+        if (ending === 'network error') throw new Error('unavailable');
+        return 'error';
+      },
+      () => false,
+      () => {},
+      3000
+    );
+    const info = deferred();
+    const codes = [];
+    const pending = loadCopilotDeviceCode(attempt, undefined, (signal) => {
+      assert.equal(signal, attempt.signal);
+      return info.promise;
+    }, (code) => codes.push(code));
+    if (ending === 'superseded') attempts.begin('copilot');
+    else { tick(); await flush(); }
+    info.resolve({user_code: 'EXPIRED'});
+    await pending;
+    assert.equal(attempt.isPolling(), false, ending);
+    assert.deepEqual(codes, [], ending);
+  }
 });
