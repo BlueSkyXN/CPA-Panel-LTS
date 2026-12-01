@@ -166,3 +166,24 @@ test('SIWC validates callback ownership and cancels a late start response after 
   const running = start.start(); start.close(); response.resolve({state:'late-state'}); await running; await flush();
   assert.deepEqual(cancelled,['late-state']); assert.equal(results,0);
 });
+
+test('Copilot device code prefers the auth-url response and ignores late login-info from a superseded attempt', async () => {
+  const { needsCopilotLoginInfo, resolveCopilotUserCode } = await vite.ssrLoadModule('/src/pages/oauthAttempts.ts');
+  assert.equal(needsCopilotLoginInfo('ABCD-1234'), false);
+  assert.equal(needsCopilotLoginInfo('   '), true);
+  assert.equal(needsCopilotLoginInfo(undefined), true);
+  assert.equal(resolveCopilotUserCode('ABCD-1234', 'LATE-9999'), 'ABCD-1234');
+  assert.equal(resolveCopilotUserCode(undefined, ' LATE-9999 '), 'LATE-9999');
+  assert.equal(resolveCopilotUserCode(undefined, ''), undefined);
+  assert.equal(resolveCopilotUserCode(undefined, undefined), undefined);
+  const { attempts } = setup();
+  const first = attempts.begin('copilot');
+  const info = deferred();
+  const writes = [];
+  const lookup = info.promise.then((user_code) => { if (first.isCurrent()) writes.push(user_code); });
+  assert.equal(first.signal.aborted, false);
+  attempts.begin('copilot');
+  assert.equal(first.signal.aborted, true);
+  info.resolve('STALE-0000'); await lookup; await flush();
+  assert.deepEqual(writes, []);
+});

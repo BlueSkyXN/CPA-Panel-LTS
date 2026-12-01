@@ -16,7 +16,12 @@ import { oauthApi, type OAuthProvider } from '@/services/api/oauth';
 import { vertexApi, type VertexImportResponse } from '@/services/api/vertex';
 import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
-import { createOAuthAttempts, type OAuthAttempt } from './oauthAttempts';
+import {
+  createOAuthAttempts,
+  needsCopilotLoginInfo,
+  resolveCopilotUserCode,
+  type OAuthAttempt,
+} from './oauthAttempts';
 import { getVisibleOAuthProviders } from './oauthProviders';
 import styles from './OAuthPage.module.scss';
 import { registerSessionBusyCheck, registerSessionLeaveCheck } from '@/services/connectionSession';
@@ -511,23 +516,28 @@ export function OAuthPage() {
       updateProviderState(provider, {
         url: res.url,
         state: res.state,
-        userCode: res.user_code,
+        userCode: res.user_code?.trim() || undefined,
         status: 'waiting',
         polling: true,
       });
-      if (provider === 'copilot') {
-        // 设备码由插件 login-info 管理路由下发；拉取失败不阻塞状态轮询，
-        // 用户可按提示直接打开授权链接重新获取。
-        try {
-          const info = await oauthApi.copilotLoginInfo(res.state, attempt.signal);
-          if (attempt.isCurrent()) {
-            updateProviderState(provider, { userCode: info.user_code || undefined });
-          }
-        } catch {
-          if (attempt.isCurrent()) updateProviderState(provider, { userCode: undefined });
-        }
-      }
       startPolling(provider, res.state, attempt);
+      if (provider === 'copilot' && needsCopilotLoginInfo(res.user_code)) {
+        // 首包没有设备码时才向插件 login-info 管理路由补查，且不阻塞状态轮询。
+        // 补查为空或失败（含 404）保留授权链接与轮询；只有当前尝试的响应才写回，
+        // 被新尝试取代后晚到的响应直接丢弃。
+        void oauthApi
+          .copilotLoginInfo(res.state, attempt.signal)
+          .then((info) => {
+            if (attempt.isCurrent()) {
+              updateProviderState(provider, {
+                userCode: resolveCopilotUserCode(res.user_code, info.user_code),
+              });
+            }
+          })
+          .catch(() => {
+            // 用户可按提示直接打开授权链接重新获取设备码。
+          });
+      }
     } catch (err: unknown) {
       if (!attempt.isCurrent()) return;
       // 后端拒绝代理（400 invalid proxy_url）时标记原值，让输入框显示内联错误。

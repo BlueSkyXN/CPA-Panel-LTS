@@ -17,6 +17,19 @@ interface Scheduler {
   clearTimeout: (timer: number) => void;
 }
 
+// Copilot 设备码：auth-url 首包已带 user_code 时直接展示，只有缺失才向插件
+// login-info 补查；补查为空不覆盖已有展示，也不会把设备码清空。
+export function needsCopilotLoginInfo(startUserCode: string | undefined): boolean {
+  return !startUserCode?.trim();
+}
+
+export function resolveCopilotUserCode(
+  startUserCode: string | undefined,
+  infoUserCode: string | undefined
+): string | undefined {
+  return startUserCode?.trim() || infoUserCode?.trim() || undefined;
+}
+
 // 每个 provider 只持有一次尝试和一个定时任务；失效后，已发请求也不能再写回。
 export function createOAuthAttempts(scheduler: Scheduler) {
   const attempts = new Map<string, OAuthAttempt>();
