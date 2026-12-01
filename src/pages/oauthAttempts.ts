@@ -17,6 +17,24 @@ interface Scheduler {
   clearTimeout: (timer: number) => void;
 }
 
+// 旧版 Core 通过插件补发设备码。只有仍在轮询的登录尝试可以展示补查结果。
+export async function loadCopilotDeviceCode(
+  attempt: OAuthAttempt,
+  startCode: string | undefined,
+  lookup: (signal: AbortSignal) => Promise<{ user_code?: string }>,
+  show: (code: string) => void
+): Promise<void> {
+  if (startCode?.trim() || !attempt.isPolling()) return;
+  let code: string | undefined;
+  try {
+    code = (await lookup(attempt.signal)).user_code?.trim();
+  } catch {
+    // 插件路由可选，授权链接与状态轮询继续可用。
+    return;
+  }
+  if (code && attempt.isPolling()) show(code);
+}
+
 // 每个 provider 只持有一次尝试和一个定时任务；失效后，已发请求也不能再写回。
 export function createOAuthAttempts(scheduler: Scheduler) {
   const attempts = new Map<string, OAuthAttempt>();

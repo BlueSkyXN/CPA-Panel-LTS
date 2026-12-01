@@ -16,7 +16,11 @@ import { oauthApi, type OAuthProvider } from '@/services/api/oauth';
 import { vertexApi, type VertexImportResponse } from '@/services/api/vertex';
 import { copyToClipboard } from '@/utils/clipboard';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
-import { createOAuthAttempts, type OAuthAttempt } from './oauthAttempts';
+import {
+  createOAuthAttempts,
+  loadCopilotDeviceCode,
+  type OAuthAttempt,
+} from './oauthAttempts';
 import { getVisibleOAuthProviders } from './oauthProviders';
 import styles from './OAuthPage.module.scss';
 import { registerSessionBusyCheck, registerSessionLeaveCheck } from '@/services/connectionSession';
@@ -395,6 +399,7 @@ export function OAuthPage() {
       state: undefined,
       status: 'success',
       error: undefined,
+      userCode: undefined,
       polling: false,
       callbackUrl: '',
       callbackSubmitting: false,
@@ -407,6 +412,14 @@ export function OAuthPage() {
   };
 
   const startPolling = (provider: OAuthProvider, state: string, attempt: OAuthAttempt) => {
+    const fail = (error?: string) => {
+      const patch: Partial<ProviderState> = { status: 'error', error, polling: false };
+      if (provider === 'copilot') {
+        attempt.invalidate();
+        patch.userCode = undefined;
+      }
+      updateProviderState(provider, patch);
+    };
     attempt.poll(
       () => oauthApi.getAuthStatus(state, attempt.signal),
       (res) => {
@@ -414,7 +427,7 @@ export function OAuthPage() {
           completeProviderAuth(provider);
           showNotification(t(getAuthKey(provider, 'oauth_status_success')), 'success');
         } else if (res.status === 'error') {
-          updateProviderState(provider, { status: 'error', error: res.error, polling: false });
+          fail(res.error);
           showNotification(
             `${t(getAuthKey(provider, 'oauth_status_error'))} ${res.error || ''}`,
             'error'
@@ -422,13 +435,7 @@ export function OAuthPage() {
         }
         return res.status === 'wait';
       },
-      (err) => {
-        updateProviderState(provider, {
-          status: 'error',
-          error: getErrorMessage(err),
-          polling: false,
-        });
-      },
+      (err) => fail(getErrorMessage(err)),
       3000
     );
   };
@@ -496,7 +503,8 @@ export function OAuthPage() {
         }
       }
       if (!attempt.isCurrent()) return;
-      if (!res.state) {
+      const state = res.state;
+      if (!state) {
         const message = t('auth_login.missing_state');
         updateProviderState(provider, {
           url: res.url,
@@ -510,24 +518,20 @@ export function OAuthPage() {
       }
       updateProviderState(provider, {
         url: res.url,
-        state: res.state,
-        userCode: res.user_code,
+        state,
+        userCode: res.user_code?.trim() || undefined,
         status: 'waiting',
         polling: true,
       });
+      startPolling(provider, state, attempt);
       if (provider === 'copilot') {
-        // 设备码由插件 login-info 管理路由下发；拉取失败不阻塞状态轮询，
-        // 用户可按提示直接打开授权链接重新获取。
-        try {
-          const info = await oauthApi.copilotLoginInfo(res.state, attempt.signal);
-          if (attempt.isCurrent()) {
-            updateProviderState(provider, { userCode: info.user_code || undefined });
-          }
-        } catch {
-          if (attempt.isCurrent()) updateProviderState(provider, { userCode: undefined });
-        }
+        void loadCopilotDeviceCode(
+          attempt,
+          res.user_code,
+          (signal) => oauthApi.copilotLoginInfo(state, signal),
+          (userCode) => updateProviderState(provider, { userCode })
+        );
       }
-      startPolling(provider, res.state, attempt);
     } catch (err: unknown) {
       if (!attempt.isCurrent()) return;
       // 后端拒绝代理（400 invalid proxy_url）时标记原值，让输入框显示内联错误。
