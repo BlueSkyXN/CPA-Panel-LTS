@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-from panel_browser import PanelBrowser
+from panel_browser import PanelBrowser, launch_chromium
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +72,9 @@ class ExportHandler(mock.MockCoreHandler):
             pass  # 浏览器取消请求是本测试的预期行为。
 
     def do_GET(self):
-        if urlparse(self.path).path.endswith("/usage/query/capabilities"):
+        if self.state.scenario == "pruned-backup" and urlparse(self.path).path.endswith("/usage/export"):
+            self._send_json({"version": 3, "usage": {}, "evicted_details": 3})
+        elif urlparse(self.path).path.endswith("/usage/query/capabilities"):
             self._send_json(self.state.session)
         else:
             super().do_GET()
@@ -133,7 +135,7 @@ def run(app_url, api_url, state):
     artifacts.mkdir(parents=True, exist_ok=True)
     checks = []
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch_chromium(p)
         context = browser.new_context(locale="en-US", accept_downloads=True, reduced_motion="reduce",
                                       viewport={"width": 1440, "height": 1000})
         context.add_init_script("localStorage.setItem('cli-proxy-language', JSON.stringify({state:{language:'en'},version:0}));")
@@ -209,13 +211,20 @@ def run(app_url, api_url, state):
             assert len(rows) == 250 and all(row["model"] == "export-model-a" for row in rows)
             assert len({row["trace_id"] for row in rows}) == 250
             assert all(q.get("filter", {}).get("model") == "export-model-a" for q in state.calls if q["limit"] == 200)
-            backup = page.get_by_role("button", name="Export full backup", exact=True)
+            backup = page.get_by_role("button", name="Export usage backup", exact=True)
             assert "regardless of the current filters" in backup.get_attribute("title")
             with page.expect_download() as pending:
                 backup.click()
             assert "usage" in json.loads(Path(pending.value.path()).read_text())
             assert any("/usage/export" in entry for entry in state.requests)
             checks.append("filtered CSV includes all 250 matching records; full backup keeps its separate API")
+
+            state.scenario = "pruned-backup"
+            with page.expect_download() as pending:
+                backup.click()
+            assert json.loads(Path(pending.value.path()).read_text())["evicted_details"] == 3
+            expect(page.get_by_text("This backup contains only retained usage records (3 omitted after pruning).", exact=True)).to_be_visible()
+            checks.append("pruned backup keeps eviction metadata and reports the restore limit")
 
             for scenario in ["cursor", "bound", "short", "expired", "missing"]:
                 workspace(scenario)
@@ -258,7 +267,7 @@ def run(app_url, api_url, state):
             mock.expand_header_toolbar(page)
             page.locator(".language-menu > button").click()
             page.get_by_role("menuitemradio", name="中文", exact=True).click()
-            page.get_by_role("button", name="导出完整备份", exact=True).wait_for()
+            page.get_by_role("button", name="导出用量备份", exact=True).wait_for()
             page.get_by_role("button", name="导出筛选结果 JSON", exact=True).wait_for()
             page.get_by_text("CSV / JSON 导出当前时间范围和筛选条件下的全部 250 条匹配记录。", exact=True).wait_for()
             page.set_viewport_size({"width": 390, "height": 844})

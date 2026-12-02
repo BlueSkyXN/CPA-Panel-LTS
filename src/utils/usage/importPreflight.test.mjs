@@ -12,6 +12,7 @@ const { analyzeUsageImport } = await importTypeScriptModule(
 );
 const {
   decodeUsageImportReceipt,
+  evictedUsageDetails,
   getUsageImportErrorCode,
   getUsageImportErrorTranslationKey,
   isMigratedV1UsageImportReceipt,
@@ -750,6 +751,13 @@ test('receipt decoder is strict on known fields and ignores unknown additions', 
   );
 });
 
+test('reads the optional pruned record count from a Core backup', () => {
+  assert.equal(evictedUsageDetails({ evicted_details: 7 }), 7);
+  for (const backup of [null, {}, { evicted_details: 0 }, { evicted_details: -1 }, { evicted_details: '7' }]) {
+    assert.equal(evictedUsageDetails(backup), 0);
+  }
+});
+
 test('stable Core error decoder recognizes all approved top-level codes', () => {
   assert.deepEqual(USAGE_IMPORT_ERROR_CODES, [
     'usage_version_unsupported',
@@ -762,6 +770,7 @@ test('stable Core error decoder recognizes all approved top-level codes', () => 
     'usage_v3_token_contract_invalid',
     'usage_v3_timing_contract_invalid',
     'usage_aggregate_overflow',
+    'usage_detail_history_overlap',
   ]);
 
   for (const code of USAGE_IMPORT_ERROR_CODES) {

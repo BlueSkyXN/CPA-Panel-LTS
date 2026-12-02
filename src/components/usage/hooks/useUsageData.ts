@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { USAGE_STATS_STALE_TIME_MS, useNotificationStore, useUsageStatsStore } from '@/stores';
 import { usageApi } from '@/services/api/usage';
 import {
+  evictedUsageDetails,
   getUsageImportErrorCode,
   getUsageImportErrorTranslationKey,
   isMigratedV1UsageImportReceipt,
@@ -102,7 +103,12 @@ export function useUsageData(): UseUsageDataReturn {
         filename,
         blob: new Blob([JSON.stringify(data ?? {}, null, 2)], { type: 'application/json' }),
       });
-      showNotification(t('usage_stats.export_success'), 'success');
+      const evicted = evictedUsageDetails(data);
+      if (evicted > 0) {
+        showNotification(t('usage_stats.backup_pruned', { count: evicted }), 'warning');
+      } else {
+        showNotification(t('usage_stats.export_success'), 'success');
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : '';
       showNotification(
@@ -181,6 +187,9 @@ export function useUsageData(): UseUsageDataReturn {
         count: preflight.uncertainIdentityCount,
       }),
     ];
+
+    const evicted = evictedUsageDetails(payload);
+    if (evicted > 0) summaryItems.push(t('usage_stats.backup_pruned', { count: evicted }));
 
     showConfirmation({
       title: t('usage_stats.import_review_title'),

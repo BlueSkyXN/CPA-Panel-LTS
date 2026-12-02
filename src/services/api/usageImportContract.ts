@@ -9,6 +9,7 @@ export const USAGE_IMPORT_ERROR_CODES = [
   'usage_v3_token_contract_invalid',
   'usage_v3_timing_contract_invalid',
   'usage_aggregate_overflow',
+  'usage_detail_history_overlap',
 ] as const;
 
 export type UsageImportErrorCode = (typeof USAGE_IMPORT_ERROR_CODES)[number];
@@ -27,6 +28,7 @@ export const USAGE_IMPORT_ERROR_TRANSLATION_KEYS: Record<
   usage_v3_token_contract_invalid: 'usage_stats.import_error_usage_v3_token_contract_invalid',
   usage_v3_timing_contract_invalid: 'usage_stats.import_error_usage_v3_timing_contract_invalid',
   usage_aggregate_overflow: 'usage_stats.import_error_usage_aggregate_overflow',
+  usage_detail_history_overlap: 'usage_stats.import_error_usage_detail_history_overlap',
 };
 
 export const USAGE_IMPORT_MIGRATION = 'v1_uncached_input_tokens_to_v2' as const;
@@ -52,6 +54,12 @@ const isRecord = (value: unknown): value is UnknownRecord =>
 
 const isNonNegativeSafeInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+export function evictedUsageDetails(backup: unknown): number {
+  if (!isRecord(backup)) return 0;
+  const count = backup.evicted_details;
+  return isNonNegativeSafeInteger(count) ? count : 0;
+}
 
 const isUsageImportErrorCode = (value: unknown): value is UsageImportErrorCode =>
   typeof value === 'string' && (USAGE_IMPORT_ERROR_CODES as readonly string[]).includes(value);
