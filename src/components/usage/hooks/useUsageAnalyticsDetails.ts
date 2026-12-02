@@ -126,6 +126,7 @@ export function useUsageAnalyticsDetails(
     setState({ key: stateKey, details: [], totalCount: null, status: 'loading', error: '' });
     const request: UsageQueryRequest = {
       filter: appliedFilter,
+      ...(querySession.service_tier_version && { service_tier_version: querySession.service_tier_version }),
       bound: querySession.bound,
       now_ms: querySession.now_ms,
       ...(timeWindow ? { from_ms: timeWindow.startMs, to_ms: timeWindow.endMs } : {}),

@@ -113,7 +113,8 @@ export const queryGroupKey = (g: UsageQueryGroup) =>
 const pricedGroups = (view: UsageQueryView, module: keyof UsageQuerySummary['groups']) =>
   new Map((view.pricing?.groups[module] ?? []).map((g) => [queryGroupKey(g), g.metrics]));
 
-export function queryApiStats(view: UsageQueryView, profile: PriceProfileV3): ApiStats[] {
+export function queryApiStats(view: UsageQueryView, source: PriceProfileV3): ApiStats[] {
+  const profile = preparePriceProfile(source);
   const apis = new Map<string, ApiStats>();
   const prices = pricedGroups(view, 'api_models');
   const inputs = new Map<string, PricingCoverageInput[]>();
@@ -135,9 +136,7 @@ export function queryApiStats(view: UsageQueryView, profile: PriceProfileV3): Ap
     row.failureCount += m.failure;
     row.totalTokens += m.tokens;
     const modelPrices = prices.get(queryGroupKey(group));
-    const modelInputs = (modelPrices?.prices ?? []).map((p) =>
-      priceInput(p, preparePriceProfile(profile))
-    );
+    const modelInputs = (modelPrices?.prices ?? []).map((p) => priceInput(p, profile));
     const modelPricingCoverage = aggregateCostEstimateCoverage(modelInputs);
     row.models[group.model ?? ''] = {
       requests: m.requests,
@@ -160,8 +159,9 @@ export function queryApiStats(view: UsageQueryView, profile: PriceProfileV3): Ap
 }
 export function queryModelStats(
   view: UsageQueryView,
-  profile: PriceProfileV3
+  source: PriceProfileV3
 ): ModelStatsSummary[] {
+  const profile = preparePriceProfile(source);
   const prices = pricedGroups(view, 'models');
   return (view.summary.groups.models ?? [])
     .map((g) => {
@@ -313,18 +313,17 @@ export function queryTokenSeries(
 export function queryCostSeries(
   view: UsageQueryView,
   period: 'hour' | 'day',
-  profile: PriceProfileV3,
+  source: PriceProfileV3,
   selection?: number | UsageTimeWindow
 ) {
+  const profile = preparePriceProfile(source);
   const { labels, indices } = queryAxis(view, period, selection);
   const data = labels.map(() => 0);
   const inputs: PricingCoverageInput[] = [];
   for (const g of view.pricing?.groups[period === 'hour' ? 'hours' : 'days'] ?? []) {
     const i = indices.get(g.start_ms ?? 0);
     if (i === undefined) continue;
-    const estimates = (g.metrics.prices ?? []).map((p) =>
-      priceInput(p, preparePriceProfile(profile))
-    );
+    const estimates = (g.metrics.prices ?? []).map((p) => priceInput(p, profile));
     inputs.push(...estimates);
     data[i] += estimates.reduce((n, p) => n + (p.estimate.amount ?? 0), 0);
   }

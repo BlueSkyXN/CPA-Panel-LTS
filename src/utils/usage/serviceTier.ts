@@ -1,8 +1,8 @@
-export type DisplayServiceTier = 'fast' | 'std';
+export type DisplayServiceTier = 'fast' | 'std' | 'ultrafast';
 export type ServiceTierFlow = DisplayServiceTier | 'fast_to_std' | 'std_to_fast';
 
 export const SERVICE_TIER_FLOWS: readonly ServiceTierFlow[] = [
-  'fast', 'std', 'fast_to_std', 'std_to_fast',
+  'ultrafast', 'fast', 'std', 'fast_to_std', 'std_to_fast',
 ];
 
 export function isServiceTierFlow(value: unknown): value is ServiceTierFlow {
@@ -38,28 +38,34 @@ export function serviceTierFlow(resolved: ResolvedServiceTier): ServiceTierFlow 
 
 export function normalizeServiceTier(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
+  // Go strings.TrimSpace and the Codex translators use the Unicode White_Space property.
+  const trimmed = value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
   return trimmed || null;
 }
 
-export function classifyServiceTier(value: unknown): DisplayServiceTier | null {
+export function classifyServiceTier(value: unknown, includeUltrafast = true): DisplayServiceTier | null {
   const normalized = normalizeServiceTier(value)?.toLowerCase();
+  if (includeUltrafast && normalized === 'ultrafast') return 'ultrafast';
   if (normalized === 'priority' || normalized === 'fast') return 'fast';
   if (normalized === 'standard' || normalized === 'default') return 'std';
   return null;
 }
 
-export function resolveServiceTier(values: ServiceTierValues): ResolvedServiceTier {
+export function resolveServiceTier(values: ServiceTierValues, includeRequestedUltrafast = true): ResolvedServiceTier {
   const rawEffective = normalizeServiceTier(values.effectiveServiceTier);
   const rawResponse = normalizeServiceTier(values.responseServiceTier);
   const rawOutbound = normalizeServiceTier(values.outboundServiceTier);
   const rawRequest =
     normalizeServiceTier(values.requestServiceTier) ?? normalizeServiceTier(values.serviceTier);
 
-  const effectiveTier = classifyServiceTier(rawEffective);
+  if (includeRequestedUltrafast && rawRequest?.toLowerCase() === 'ultrafast') {
+    return { tier: 'ultrafast', evidence: 'request', rawRequest, rawOutbound, rawResponse, rawEffective };
+  }
+  // Only the client can select the UF accounting class. Other requests keep the FAST/STD evidence order.
+  const effectiveTier = classifyServiceTier(rawEffective, false);
   if (effectiveTier) {
-    const responseTier = classifyServiceTier(rawResponse);
-    const outboundTier = classifyServiceTier(rawOutbound);
+    const responseTier = classifyServiceTier(rawResponse, false);
+    const outboundTier = classifyServiceTier(rawOutbound, false);
     return {
       tier: effectiveTier,
       evidence:
@@ -78,7 +84,7 @@ export function resolveServiceTier(values: ServiceTierValues): ResolvedServiceTi
   // A present but unrecognized effective tier is the highest-authority
   // evidence available. Do not let lower-priority response or request values
   // turn a future/unknown tier into a Fast estimate.
-  if (rawEffective) {
+  if (rawEffective && rawEffective.toLowerCase() !== 'ultrafast') {
     return {
       tier: 'std',
       evidence: 'assumed',
@@ -89,7 +95,7 @@ export function resolveServiceTier(values: ServiceTierValues): ResolvedServiceTi
     };
   }
 
-  const responseTier = classifyServiceTier(rawResponse);
+  const responseTier = classifyServiceTier(rawResponse, false);
   if (responseTier) {
     return {
       tier: responseTier,
@@ -114,7 +120,7 @@ export function resolveServiceTier(values: ServiceTierValues): ResolvedServiceTi
     };
   }
 
-  const outboundTier = classifyServiceTier(rawOutbound);
+  const outboundTier = classifyServiceTier(rawOutbound, false);
   if (outboundTier) {
     return {
       tier: outboundTier,
@@ -137,7 +143,7 @@ export function resolveServiceTier(values: ServiceTierValues): ResolvedServiceTi
     };
   }
 
-  const requestTier = classifyServiceTier(rawRequest);
+  const requestTier = classifyServiceTier(rawRequest, false);
   if (requestTier) {
     return {
       tier: requestTier,

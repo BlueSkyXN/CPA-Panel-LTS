@@ -61,6 +61,10 @@ test('usage snapshot export sends one GET to the LTS export endpoint', async (t)
 
 test('capabilities require the supported version and a fixed boundary', () => {
   assert.deepEqual(api.decodeUsageQuerySession(session), session);
+  assert.equal(api.decodeUsageQuerySession({ ...session, service_tier_version: 2 }).service_tier_version, 2);
+  assert.deepEqual(api.decodeUsageQuerySession({ ...session, service_tier_version: 1 }), session);
+  assert.equal(api.decodeUsageQuerySession({ ...session, service_tier_version: 3 }).service_tier_version, 2);
+  assert.throws(() => api.decodeUsageQuerySession({ ...session, service_tier_version: '2' }));
   assert.throws(() => api.decodeUsageQuerySession({ ...session, version: 2 }));
   assert.throws(() => api.decodeUsageQuerySession({ ...session, bound: '' }));
 });
@@ -85,6 +89,13 @@ const metrics = {
   visible_tps: ratio,
   reasoning_ratio: ratio,
 };
+test('accepts a requested UF price group and rejects unknown price tiers', () => {
+  const price = { model: 'gpt-6.2-sol', tier: 'ultrafast', evidence: 'request', band: 'short',
+    requests: 1, tokens: 1000, prompt: 1000, cache_read: 0, cache_write: 0, output: 0 };
+  assert.equal(api.isUsageQueryMetrics({ ...metrics, prices: [price] }), true);
+  assert.equal(api.isUsageQueryMetrics({ ...metrics, prices: [{ ...price, tier: 'unknown' }] }), false);
+});
+
 const usageDetail = {
   timestamp: '2026-09-16T00:00:00Z',
   source: 'codex',

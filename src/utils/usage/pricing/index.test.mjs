@@ -18,7 +18,7 @@ const approx = (actual, expected) =>
 
 test('catalog is versioned, self-describing, exact, and keeps provider rate boundaries explicit', () => {
   const sol = pricing.findCatalogEntry('gpt-5.6-sol');
-  assert.equal(pricing.PRICE_CATALOG_AS_OF, '2026-11-19');
+  assert.equal(pricing.PRICE_CATALOG_AS_OF, '2026-12-02');
   assert.equal(sol.currency, 'USD');
   assert.deepEqual(sol.aliases, ['gpt-5.6', 'gpt-daybreak-blue-latest']);
   assert.equal(sol.sourceUrl, 'https://developers.openai.com/api/docs/pricing');
@@ -60,7 +60,7 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
   assert.equal(gpt55.standard.long.appliesTo, 'entireRequest');
   assert.equal(gpt55.fast.multiplier, 2.5);
   assert.equal(pricing.findCatalogEntry('gpt-5.6-sol-preview'), null);
-  assert.equal(pricing.findCatalogEntry('tenant/gpt-5.6-sol'), null);
+  assert.equal(pricing.findCatalogEntry('tenant/gpt-5.6-sol'), sol);
   assert.equal(pricing.findCatalogEntry('gpt-5.6').canonicalModel, 'gpt-5.6-sol');
 
   const glm = pricing.findCatalogEntry('glm-5.2');
@@ -322,7 +322,7 @@ test('Claude 4.5+ presets use official standard rates, exact aliases, and 5-minu
     }
   }
 
-  assert.equal(pricing.findCatalogEntry('tenant/claude-sonnet-4-6'), null);
+  assert.equal(pricing.findCatalogEntry('tenant/claude-sonnet-4-6').canonicalModel, 'claude-sonnet-4-6');
 });
 
 test('Claude 4.6+ keeps one standard rate card across the full 1M context window', () => {
@@ -380,7 +380,7 @@ test('matches direct custom, canonical preset, explicit alias, and unmatched wit
   assert.equal(pricing.resolvePriceProfile('local', profile).modelMatch, 'custom');
   assert.equal(pricing.resolvePriceProfile('gpt-5.6-sol', profile).modelMatch, 'preset');
   assert.equal(pricing.resolvePriceProfile('tenant/sol', profile).modelMatch, 'alias');
-  assert.equal(pricing.resolvePriceProfile('tenant/gpt-5.6-sol', profile).modelMatch, 'none');
+  assert.equal(pricing.resolvePriceProfile('tenant/gpt-5.6-sol', profile).resolvedModel, 'gpt-5.6-sol');
 
   for (const [alias, canonicalModel] of [
     ['k3', 'kimi-k3'],
@@ -750,7 +750,8 @@ test('GLM-5.3 models use list prices, exact aliases and inherited cache-write ra
     assert.equal(fast.amount, null);
   }
   assert.equal(pricing.findCatalogEntry('ox-alpha').canonicalModel, 'glm-5.3-flash');
-  for (const model of ['glm-5.3-preview', 'tenant/glm-5.3', 'glm-5.3-2m', 'glm-5.3-flash-1m-preview']) {
+  assert.equal(pricing.findCatalogEntry('tenant/glm-5.3').canonicalModel, 'glm-5.3');
+  for (const model of ['glm-5.3-preview', 'tenant/glm-5.3-preview', 'glm-5.3-2m', 'glm-5.3-flash-1m-preview']) {
     assert.equal(pricing.findCatalogEntry(model), null);
   }
 });
@@ -1224,13 +1225,13 @@ test('Fast policy display distinguishes official and custom multipliers from exp
 
 test('Astra pricing is exact and keeps other provider verification dates unchanged', () => {
   const astra = pricing.findCatalogEntry('gpt-6-astra');
-  assert.equal(astra.asOf, '2026-10-03');
+  assert.equal(astra.asOf, '2026-12-02');
   assert.deepEqual(astra.standard.short, { input: 10, cachedInput: 1, cacheWrite: 12.5, output: 50 });
   assert.deepEqual(astra.standard.long.rates, { input: 20, cachedInput: 2, cacheWrite: 25, output: 75 });
   assert.equal(astra.standard.long.thresholdTokens, 272_001);
   assert.equal(astra.fast.longSupported, true);
   assert.equal(pricing.findCatalogEntry('gpt-6-astra-preview'), null);
-  assert.equal(pricing.findCatalogEntry('tenant/gpt-6-astra'), null);
+  assert.equal(pricing.findCatalogEntry('tenant/gpt-6-astra'), astra);
   assert.equal(pricing.findCatalogEntry('gpt-6–astra'), null);
   assert.equal(pricing.findCatalogEntry('gpt-5.6-sol').asOf, '2026-10-03');
 });
@@ -1325,7 +1326,7 @@ test('GPT-6 Sol and Luna long pricing starts above 272K and Fast doubles both ba
 
 test('GPT-6.1 Sol matches the October Standard and Fast tables without changing GPT-6 Sol', () => {
   const card = pricing.findCatalogEntry('gpt-6.1-sol');
-  assert.equal(card.asOf, '2026-10-03');
+  assert.equal(card.asOf, '2026-12-02');
   assert.deepEqual(card.aliases, []);
   assert.deepEqual(card.standard.short, { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10 });
   assert.deepEqual(card.standard.long.rates, { input: 4, cachedInput: 0.2, cacheWrite: 5, output: 15 });
@@ -1338,7 +1339,7 @@ test('GPT-6.1 Sol matches the October Standard and Fast tables without changing 
   assert.equal(card.fast.multiplier, undefined);
   assert.equal(pricing.findCatalogEntry('gpt-6-sol').standard.short.cachedInput, 0.2);
   assert.equal(pricing.findCatalogEntry('gpt-6.1-sol-preview'), null);
-  assert.equal(pricing.findCatalogEntry('tenant/gpt-6.1-sol'), null);
+  assert.equal(pricing.findCatalogEntry('tenant/gpt-6.1-sol'), card);
   for (const [input, band, rates] of [
     [272_000, 'short', card.fast.short], [272_001, 'long', card.fast.long],
   ]) {
@@ -1572,4 +1573,66 @@ test('DeepSeek Flash aliases use the published peak rate without matching gatewa
   assert.deepEqual(pricing.findCatalogEntry('deepseek-v4-pro').standard.short, {
     input: 1.32, cachedInput: 0.044, output: 3.96,
   });
+});
+
+test('requested UF uses the current model multiplier and the Standard context band', (t) => {
+  const cutoff = Date.parse('2027-03-01T08:00:00Z');
+  const clock = t.mock.method(Date, 'now', () => cutoff - 1);
+  const uf = tier('ultrafast', 'request');
+  const estimate = (model, input) => pricing.estimateUsageCost(model, { input_tokens: input }, undefined, uf);
+  for (const [model, input, output] of [
+    ['gpt-6.2-sol[1m]', 6, 30], ['gpt-6.2-astra', 24, 120],
+    ['gpt-6-astra', 60, 300], ['gpt-6.1-sol', 12, 60],
+  ]) {
+    const cost = estimate(model, 272000);
+    assert.equal(cost.rates.input, input);
+    assert.equal(cost.rates.output, output);
+    assert.equal(cost.contextBand, 'short');
+    assert.deepEqual(cost.warnings, ['requestedEstimate']);
+    assert.equal(estimate(model, 272001).rates.input, 2 * input);
+    assert.equal(estimate(model, 272001).rates.output, 1.5 * output);
+  }
+  const short = estimate('gpt-6.2-sol', 1000);
+  approx(short.amount, 0.006);
+  approx(short.rates.cachedInput, 0.30);
+  assert.equal(short.rates.cacheWrite, 7.50);
+  const noCard = estimate('gpt-5.5', 1000);
+  assert.equal(noCard.status, 'unsupported');
+  assert.equal(noCard.amount, null);
+  const profile = pricing.createDefaultPriceProfileV3();
+  const before = pricing.preparePriceProfile(profile);
+  clock.mock.mockImplementation(() => cutoff);
+  assert.equal(pricing.estimateUsageCost('gpt-6.2-sol', { input_tokens: 1000 }, before, uf).amount, 0.006);
+  const refreshed = pricing.preparePriceProfile(before, cutoff);
+  assert.equal(pricing.estimateUsageCost('gpt-6.2-sol', { input_tokens: 1000 }, refreshed, uf).amount, 0.012);
+  assert.equal(pricing.serializePriceProfileV3(before), pricing.serializePriceProfileV3(refreshed));
+  approx(estimate('gpt-6.2-sol', 1000).amount, 0.012);
+  assert.equal(estimate('gpt-6.1-sol', 1000).rates.input, 12);
+});
+
+test('provider-prefixed requests use the last model segment and honor full-name prices first', () => {
+  const observed = 'gateway/tenant/gpt-6.2-sol[1m]';
+  const profile = pricing.createDefaultPriceProfileV3();
+  const uf = tier('ultrafast', 'request');
+  const estimate = (name) => pricing.estimateUsageCost(name, { input_tokens: 1000 },
+    pricing.preparePriceProfile(profile, Date.UTC(2026, 11, 2)), uf);
+
+  const fallback = estimate(observed);
+  assert.equal(fallback.modelName, observed);
+  assert.equal(fallback.resolvedModel, 'gpt-6.2-sol');
+  assert.equal(fallback.amount, 0.006);
+  assert.equal(estimate('gateway/gpt-6.2-sol-preview').status, 'unmatched');
+  assert.equal(estimate('gateway/gpt-6.2-sol/').status, 'unmatched');
+
+  profile.overrides['gpt-6.2-sol'] = { standard: { short: { input: 5, cachedInput: 0, output: 7 } } };
+  assert.equal(estimate(observed).amount, 0.015);
+  profile.aliases.local = 'gpt-6.2-astra';
+  assert.equal(estimate('gateway/local').resolvedModel, 'gpt-6.2-astra');
+  profile.aliases[observed] = 'gpt-6.2-astra';
+  assert.equal(estimate(observed).amount, 0.024);
+
+  delete profile.aliases[observed];
+  profile.overrides[observed] = { standard: { short: { input: 3, cachedInput: 0, output: 5 } } };
+  assert.equal(estimate(observed).modelMatch, 'custom');
+  assert.equal(estimate(observed).amount, 0.009);
 });

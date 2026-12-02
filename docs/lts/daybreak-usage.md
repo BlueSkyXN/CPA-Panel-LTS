@@ -4,9 +4,10 @@
 
 - `STD`：标准速度 + 上游确认 Standard。
 - `BLUE`：标准速度 + 上游确认 Daybreak Blue。
+- `UF` / `BLUE UF`：客户端请求 Ultrafast，上游分别确认 Standard 或 Daybreak Blue 访问程序。
 - `FAST`：Fast 速度 + 上游确认 Standard。
 - `BLUE FAST`：Fast 速度 + 上游确认 Daybreak Blue。
-- `Std ?` / `Fast ?`：有速度分类，但访问程序未知（未回显、历史数据或不支持的程序）。悬浮提示解释来源，不把未知当作 Standard。
+- `Std ?` / `Fast ?` / `UF ?`：有速度分类，但访问程序未知（未回显、历史数据或不支持的程序）。悬浮提示解释来源，不把未知当作 Standard。
 
 底层仍分为两个维度。速度解析、原来的请求→实际速度差异展示、Fast/Std 筛选及计费不变；速度未知时保留旧有 assumed 证据与估算规则，悬浮可查。Blue 不参与计费，也不把 `service_tier` 改为 `blue` 或 `bluefast`。
 

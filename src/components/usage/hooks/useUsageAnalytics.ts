@@ -29,6 +29,7 @@ export function useUsageAnalytics(
   const serializedBase = JSON.stringify(
     session
       ? {
+          ...(session.service_tier_version && { service_tier_version: session.service_tier_version }),
           bound: session.bound,
           now_ms: session.now_ms,
           ...(timeWindow ? { from_ms: timeWindow.startMs, to_ms: timeWindow.endMs } : {}),

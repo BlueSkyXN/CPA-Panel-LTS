@@ -8,6 +8,7 @@ import type { AnalyticsGrain } from '@/utils/usage/analyticsBuckets';
 import {
   analyticsReturnState,
   readAnalyticsReturnContext,
+  restoredQuerySession,
   type AnalyticsReturnContext,
 } from '@/utils/usage/analyticsNavigation';
 import { getConnectionFrameElement } from '@/services/connectionRuntime';
@@ -104,7 +105,7 @@ export function ObservabilityPage() {
   const { usage, querySession, loading, error, lastRefreshedAt, loadUsage } = useUsageData();
   const transition = usePageTransitionLayer();
   const currentLayer = transition?.isCurrentLayer ?? true;
-  const selectedSession = restoreContext?.session ?? querySession;
+  const selectedSession = restoredQuerySession(querySession, restoreContext?.session);
   const [visible, setVisible] = useState(
     () => !document.hidden && getConnectionFrameElement()?.getAttribute('data-active') !== 'false'
   );
@@ -132,7 +133,7 @@ export function ObservabilityPage() {
       });
   };
   useHeaderRefresh(refresh, active);
-  const nowMs = restoreContext?.session?.now_ms ?? lastRefreshedAt?.getTime() ?? 0;
+  const nowMs = selectedSession?.now_ms ?? lastRefreshedAt?.getTime() ?? 0;
   const timeWindow = useMemo(
     () =>
       restoreContext
@@ -153,7 +154,9 @@ export function ObservabilityPage() {
         : null,
     [scope.valid, usage, timeWindow, nowMs]
   );
-  const ready = scope.valid && !error && nowMs > 0;
+  const supportsRequestedUltrafast = !selectedSession || selectedSession.service_tier_version === 2;
+  const unavailableTier = !supportsRequestedUltrafast && filters.tier === 'ultrafast';
+  const ready = scope.valid && !error && nowMs > 0 && !unavailableTier;
   const aggregated = selectedSession?.analytics_version === 1;
   const analytics = useUsageAnalytics(
     selectedSession,
@@ -170,7 +173,7 @@ export function ObservabilityPage() {
     active,
     ready && !aggregated
   );
-  const visibleResult = aggregated ? analytics.result : null;
+  const visibleResult = aggregated && !unavailableTier ? analytics.result : null;
   const visibleWindow = visibleResult ? analyticsResultWindow(visibleResult) : timeWindow;
   const selection = useMemo(
     () => (metadata.options ? analyticsQueryFilter(filters, metadata.options) : null),
@@ -336,6 +339,7 @@ export function ObservabilityPage() {
                 )}
               </div>
               <AnalyticsFiltersBar
+                supportsRequestedUltrafast={supportsRequestedUltrafast}
                 options={aggregated ? analytics.options : metadata.options}
                 filters={filters}
                 onChange={setFilters}
@@ -344,7 +348,8 @@ export function ObservabilityPage() {
             </div>
           </AnalyticsSection>
         </div>
-        {!aggregated && metadata.error && (
+        {unavailableTier && <p role="status">{t('usage_stats.request_events_tier_ultrafast_upgrade')}</p>}
+        {!unavailableTier && !aggregated && metadata.error && (
           <div className="error-box" role="alert">
             {t('usage_stats.loading_error')}: {metadata.error}{' '}
             <Button variant="secondary" size="sm" onClick={metadata.retry}>
@@ -366,7 +371,7 @@ export function ObservabilityPage() {
               {new Date(visibleResult?.now_ms ?? nowMs).toLocaleString()}
             </p>
           )}
-          {scope.valid && !error && aggregated && (
+          {ready && aggregated && (
             <>
               <p className={styles.note} role="status">
                 {analytics.loading || analytics.stale
@@ -394,7 +399,7 @@ export function ObservabilityPage() {
             {t('usage_stats.range_custom_invalid')}
           </div>
         )}
-        {scope.valid && !error && aggregated && (
+        {ready && aggregated && (
           <section aria-label={t('usage_stats.analytics_section_title')}>
             {analytics.error && (
               <div className="error-box" role="alert">
@@ -464,7 +469,7 @@ export function ObservabilityPage() {
               ))}
           </section>
         )}
-        {scope.valid && !error && !aggregated && !metadata.error && (
+        {scope.valid && !error && !unavailableTier && !aggregated && !metadata.error && (
           <UsageAnalyticsSection
             querySession={selectedSession}
             legacyUsage={legacyUsage}

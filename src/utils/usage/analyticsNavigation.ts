@@ -16,6 +16,10 @@ export interface AnalyticsReturnContext {
   focusId: string | null;
 }
 
+export function restoredQuerySession(current: UsageQuerySession | null, pinned?: UsageQuerySession | null) {
+  return current && pinned && current.service_tier_version === pinned.service_tier_version ? pinned : current;
+}
+
 const focusIds = new Set([
   'analytics-open-details',
   'analytics-summary-failures',

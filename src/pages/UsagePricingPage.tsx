@@ -32,6 +32,7 @@ import {
   hasPricingAnomaly,
   importPriceProfileV3,
   preflightPriceProfileImportV3,
+  resolvePriceProfile,
   restorePresetEquivalentOverrides,
   serializePriceProfileV3,
   type FastOverride,
@@ -41,6 +42,7 @@ import {
   type StandardPricing,
   type TokenRates,
 } from '@/utils/usage';
+import { preparePriceProfile, priceProfileAsOf } from '@/utils/usage/pricing';
 import { parseNonNegativePrice } from '@/utils/usage/modelPrices';
 import styles from './UsagePricingPage.module.scss';
 import { useUsageQuerySummary } from '@/components/usage/hooks/useUsageQuery';
@@ -83,7 +85,7 @@ interface DraftProfileResult {
 
 interface PricingDraftState {
   modelName: string;
-  sourceProfile: PriceProfileV3;
+  sourceProfileKey: string;
   draft: PricingEditorDraft;
 }
 
@@ -264,7 +266,7 @@ const buildDraftProfile = (
 
 const getPricingStatus = (summary: PricingModelSummary, profile: PriceProfileV3): PricingStatus => {
   const key = normalizeModelKey(summary.modelName);
-  if (profile.overrides[key] !== undefined || profile.aliases[key] !== undefined) return 'custom';
+  if (summary.resolvedPrice.usesCustomOverride || typeof profile.aliases[key] === 'string') return 'custom';
   return summary.resolvedPrice.modelMatch === 'none' ? 'unmatched' : 'preset';
 };
 
@@ -291,6 +293,7 @@ export function UsagePricingPage() {
     priceProfileWarnings,
     setPriceProfile,
   } = useUsageData();
+  const profileKey = useMemo(() => JSON.stringify(priceProfile), [priceProfile]);
   const summaryQuery = useUsageQuerySummary(querySession, { modules: ['models'] });
   const pricingQuery = useUsageQuerySummary(querySession, { modules: ['models'], rules: buildQueryPriceRules(querySession?.models ?? [], priceProfile) }, true);
   const queryView = useMemo(() => makeUsageQueryView(summaryQuery.data, pricingQuery.data), [summaryQuery.data, pricingQuery.data]);
@@ -349,12 +352,12 @@ export function UsagePricingPage() {
     if (!selectedSummary) return null;
     if (
       draftState?.modelName === selectedSummary.modelName &&
-      draftState.sourceProfile === priceProfile
+      draftState.sourceProfileKey === profileKey
     ) {
       return draftState.draft;
     }
     return draftFromSummary(selectedSummary, priceProfile);
-  }, [draftState, priceProfile, selectedSummary]);
+  }, [draftState, priceProfile, profileKey, selectedSummary]);
 
   const draftResult = useMemo(
     () =>
@@ -364,8 +367,10 @@ export function UsagePricingPage() {
     [draft, priceProfile, selectedSummary]
   );
   const draftAnalysis = useMemo(
-    () => (draftResult.profile ? analyzeUsagePricing(usage, draftResult.profile) : null),
-    [draftResult.profile, usage]
+    () => draftResult.profile
+      ? analyzeUsagePricing(usage, preparePriceProfile(draftResult.profile, priceProfileAsOf(priceProfile)))
+      : null,
+    [draftResult.profile, priceProfile, usage]
   );
   const draftCoverage = draftAnalysis?.coverage ?? null;
   const draftSummary =
@@ -406,7 +411,7 @@ export function UsagePricingPage() {
     if (!selectedSummary || !draft) return;
     setDraftState({
       modelName: selectedSummary.modelName,
-      sourceProfile: priceProfile,
+      sourceProfileKey: profileKey,
       draft: { ...draft, [key]: value },
     });
   };
@@ -436,9 +441,10 @@ export function UsagePricingPage() {
     delete next.aliases[key];
     delete next.overrides[key];
     if (setPriceProfile(next)) {
+      const inherited = resolvePriceProfile(selectedSummary.modelName, next);
       showNotification(
         t(
-          findCatalogEntry(selectedSummary.modelName)
+          inherited.standard && !inherited.usesCustomOverride
             ? 'usage_stats.pricing_preset_restored'
             : 'usage_stats.pricing_custom_deleted'
         ),
@@ -965,7 +971,7 @@ export function UsagePricingPage() {
         />
       </section>
 
-      <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} />
+      <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} asOf={priceProfileAsOf(priceProfile)} />
 
       {baseError && <div className={styles.notice} role="alert">{baseError}</div>}
       {summaryQuery.error && <div className={styles.notice} role="alert">{summaryQuery.error}</div>}
@@ -1155,7 +1161,7 @@ export function UsagePricingPage() {
                       </strong>
                       <small>
                         {summary.pricingCoverage.unsupportedRequests > 0
-                          ? t('usage_stats.pricing_long_unsupported')
+                          ? t('usage_stats.pricing_missing_tier_rate')
                           : summary.longContextRequestCount > 0
                             ? t('usage_stats.pricing_long_requests', {
                                 count: summary.longContextRequestCount,

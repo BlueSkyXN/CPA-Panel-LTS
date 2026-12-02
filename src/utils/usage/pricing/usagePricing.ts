@@ -3,6 +3,7 @@ import { resolveServiceTier, type ResolvedServiceTier } from '../serviceTier';
 import {
   aggregateCostEstimateCoverage,
   estimateUsageCost,
+  preparePriceProfile,
   type CostEstimate,
   type PriceProfileV3,
   type PricingCoverage,
@@ -35,10 +36,10 @@ export function resolveUsageDetailServiceTier(detail: PriceableUsageDetail): Res
 
 export function estimateUsageDetailCost(
   detail: PriceableUsageDetail,
-  profile: PriceProfileV3
+  profile: PriceProfileV3,
+  tier = resolveUsageDetailServiceTier(detail)
 ): UsageDetailCostEstimate {
   const modelName = detail.__modelName?.trim() ?? '';
-  const tier = resolveUsageDetailServiceTier(detail);
   const estimate = estimateUsageCost(modelName, detail.tokens, profile, tier);
   return {
     modelName,
@@ -50,8 +51,9 @@ export function estimateUsageDetailCost(
 
 export function summarizeUsageDetailCosts(
   details: Iterable<PriceableUsageDetail>,
-  profile: PriceProfileV3
+  source: PriceProfileV3
 ): PricingCoverage {
+  const profile = preparePriceProfile(source);
   const estimates: UsageDetailCostEstimate[] = [];
   for (const detail of details) {
     estimates.push(estimateUsageDetailCost(detail, profile));

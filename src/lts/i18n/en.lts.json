@@ -62,6 +62,7 @@
   "usage_stats": {
     "execution_blue_std": "BLUE",
     "execution_blue_fast": "BLUE FAST",
+    "execution_blue_ultrafast": "BLUE UF",
     "cyber_program_daybreak_blue": "Daybreak Blue (confirmed by upstream response)",
     "cyber_program_standard": "Standard safeguards (confirmed by upstream response)",
     "cyber_program_missing": "Unknown: upstream did not report an access program / legacy record",

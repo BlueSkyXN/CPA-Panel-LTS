@@ -161,3 +161,35 @@ test('legacy, auto, missing, and unknown values display as assumed Std', () => {
     assert.equal(resolved.evidence, 'assumed');
   }
 });
+
+test('only the caller selects the UF accounting class, including historical request aliases', () => {
+  const raw = { requestServiceTier: ' UltraFast ', outboundServiceTier: 'ultrafast',
+    responseServiceTier: 'default', effectiveServiceTier: 'standard' };
+  const result = resolveServiceTier(raw);
+  assert.deepEqual(result, { tier: 'ultrafast', evidence: 'request', rawRequest: 'UltraFast',
+    rawOutbound: 'ultrafast', rawResponse: 'default', rawEffective: 'standard' });
+  assert.equal(serviceTierFlow(result), 'ultrafast');
+  assert.equal(serviceTierFlow(resolveServiceTier({ serviceTier: 'ultrafast' })), 'ultrafast');
+  assert.equal(serviceTierFlow(resolveServiceTier(raw, false)), 'std');
+  assert.equal(serviceTierFlow(resolveServiceTier({ ...raw, requestServiceTier: 'priority' })), 'fast_to_std');
+  assert.equal(resolveServiceTier({ responseServiceTier: 'ultrafast' }).evidence, 'assumed');
+  assert.equal(resolveServiceTier({ outboundServiceTier: 'ultrafast' }).tier, 'std');
+});
+
+test('canonical effective UF preserves legacy FAST fallback for other callers', () => {
+  for (const negotiated of [false, true]) {
+    const raw = { requestServiceTier: 'priority', effectiveServiceTier: 'ultrafast' };
+    const resolved = resolveServiceTier(raw, negotiated);
+    assert.deepEqual([resolved.tier, resolved.evidence, resolved.rawEffective], ['fast', 'request', 'ultrafast']);
+    assert.equal(serviceTierFlow(resolveServiceTier({ ...raw, responseServiceTier: 'default' }, negotiated)), 'fast_to_std');
+  }
+});
+
+test('UF recognition uses the same Unicode whitespace and case rules as Codex', () => {
+  for (const [requestServiceTier, expected] of [
+    ['\tUltRaFaSt ', 'ultrafast'], ['\u0085ultrafast\u0085', 'ultrafast'],
+    ['\uFEFFultrafast', 'std'], ['ultrafa\u017ft', 'std'],
+  ]) {
+    assert.equal(resolveServiceTier({ requestServiceTier, responseServiceTier: 'default' }).tier, expected);
+  }
+});

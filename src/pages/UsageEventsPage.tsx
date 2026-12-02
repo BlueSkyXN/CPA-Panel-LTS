@@ -10,6 +10,7 @@ import { readAnalyticsNavigationState } from '@/utils/usage/analyticsFilters';
 import {
   analyticsReturnState,
   readAnalyticsReturnContext,
+  restoredQuerySession,
 } from '@/utils/usage/analyticsNavigation';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Button } from '@/components/ui/Button';
@@ -103,8 +104,8 @@ export function UsageEventsPage() {
     });
   };
   const [releasedSnapshot, setReleasedSnapshot] = useState<string | null>(null);
-  const selectedSession =
-    pinnedSession && releasedSnapshot !== pinnedSession.bound ? pinnedSession : querySession;
+  const selectedSession = restoredQuerySession(querySession,
+    pinnedSession && releasedSnapshot !== pinnedSession.bound ? pinnedSession : null);
   const pinnedBound = pinnedSession?.bound;
   const refresh = async () => {
     await loadUsage();

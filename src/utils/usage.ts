@@ -26,6 +26,7 @@ import {
 import {
   aggregateCostEstimateCoverage,
   createDefaultPriceProfileV3,
+  preparePriceProfile,
   resolvePriceProfile,
   type CostEstimate,
   type CostEstimateWarning,
@@ -1097,9 +1098,10 @@ export function getModelNamesFromUsage(usageData: unknown): string[] {
 
 export function calculateCostEstimate(
   detail: UsageDetail,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3(),
+  tier?: CostEstimate['tier']
 ): CostEstimate {
-  return estimateUsageDetailCost(detail, priceProfile).estimate;
+  return estimateUsageDetailCost(detail, priceProfile, tier).estimate;
 }
 
 /** Numeric compatibility wrapper. Coverage-aware UI should use calculateCostEstimate. */
@@ -1120,8 +1122,9 @@ export function calculatePricingCoverage(
 /** One-pass pricing analysis for UI surfaces that need both coverage and model rows. */
 export function analyzeUsagePricing(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
 ): UsagePricingAnalysis {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return { coverage: queryCoverage(usageData.pricing?.totals, priceProfile), modelSummaries: queryPricingModels(usageData, priceProfile) };
   const modelSummaries = getPricingModelSummaries(usageData, priceProfile);
   const modelCoverage = combinePricingCoverages(
@@ -1150,8 +1153,9 @@ export function calculateTotalCost(
  */
 export function getApiStats(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
 ): ApiStats[] {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return queryApiStats(usageData, priceProfile);
   const apis = getApisRecord(usageData);
   if (!apis) return [];
@@ -1248,8 +1252,9 @@ export function getApiStats(
  */
 export function getModelStats(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
 ): ModelStatsSummary[] {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return queryModelStats(usageData, priceProfile);
   const apis = getApisRecord(usageData);
   if (!apis) return [];
@@ -1361,8 +1366,9 @@ export function getModelStats(
 
 export function getPricingModelSummaries(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
 ): PricingModelSummary[] {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return queryPricingModels(usageData, priceProfile);
   const groups = new Map<
     string,
@@ -2196,9 +2202,10 @@ export interface CostSeries {
  */
 export function buildHourlyCostSeries(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3(),
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3(),
   hourWindow: number | UsageTimeWindow = 24
 ): CostSeries {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return queryCostSeries(usageData, 'hour', priceProfile, hourWindow);
   const details = collectUsageDetails(usageData);
   const { labels, getIndex } = buildHourlyBuckets(details, hourWindow);
@@ -2229,8 +2236,9 @@ export function buildHourlyCostSeries(
  */
 export function buildDailyCostSeries(
   usageData: unknown,
-  priceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
+  sourceProfile: PriceProfileV3 = createDefaultPriceProfileV3()
 ): CostSeries {
+  const priceProfile = preparePriceProfile(sourceProfile);
   if (isUsageQueryView(usageData)) return queryCostSeries(usageData, 'day', priceProfile);
   const details = collectUsageDetails(usageData);
   const dayMap: Record<string, number> = {};

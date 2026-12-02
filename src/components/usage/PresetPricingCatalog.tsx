@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconExternalLink } from '@/components/ui/icons';
 import {
@@ -7,6 +8,7 @@ import {
   type PriceCatalogEntry,
   type TokenRates,
 } from '@/utils/usage';
+import { ULTRAFAST_PRICING_URL, ultrafastMultiplier } from '@/utils/usage/pricing/catalog';
 import { getCatalogExplicitFastRates, getCatalogSourceLinks } from './presetPricingCatalogUtils';
 import styles from './PresetPricingCatalog.module.scss';
 
@@ -23,6 +25,7 @@ interface FastPolicyPresentation {
 }
 
 interface PresetPricingCatalogProps {
+  asOf?: number;
   /** Effective Fast long-context policy from the active price profile assumptions. */
   allowFastLongContext?: boolean;
 }
@@ -47,8 +50,9 @@ const getCatalogBands = (entry: PriceCatalogEntry): CatalogBand[] => [
     : []),
 ];
 
-export function PresetPricingCatalog({ allowFastLongContext = false }: PresetPricingCatalogProps) {
+export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: PresetPricingCatalogProps) {
   const { t } = useTranslation();
+  const [openedAt] = useState(Date.now);
 
   const getFastPolicyPresentation = (
     entry: PriceCatalogEntry,
@@ -142,6 +146,7 @@ export function PresetPricingCatalog({ allowFastLongContext = false }: PresetPri
               <th scope="col">{t('usage_stats.pricing_rate_cache_write')}</th>
               <th scope="col">{t('usage_stats.pricing_rate_output')}</th>
               <th scope="col">{t('usage_stats.pricing_fast_policies')}</th>
+              <th scope="col">{t('usage_stats.request_events_tier_ultrafast')}</th>
             </tr>
           </thead>
           {PRICE_CATALOG.map((entry) => {
@@ -249,6 +254,15 @@ export function PresetPricingCatalog({ allowFastLongContext = false }: PresetPri
                       >
                         <strong>{fastPolicy.label}</strong>
                         {fastPolicy.detail && <small>{fastPolicy.detail}</small>}
+                      </td>
+                      <td className={styles.rateCell} data-label={t('usage_stats.request_events_tier_ultrafast')}>
+                        {entry.ultrafast ? (
+                          <a href={ULTRAFAST_PRICING_URL} target="_blank" rel="noreferrer">
+                            {t('usage_stats.pricing_api_priority_multiplier_official', {
+                              multiplier: ultrafastMultiplier(entry.ultrafast, asOf ?? openedAt),
+                            })}
+                          </a>
+                        ) : '—'}
                       </td>
                     </tr>
                   );

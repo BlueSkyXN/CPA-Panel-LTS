@@ -1,8 +1,9 @@
 import type { CacheValueState } from '@/utils/usage/cacheAnalytics';
 import type { UsageDetail } from '@/utils/usage';
-import type { ServiceTierFlow } from '@/utils/usage/serviceTier';
+import type { DisplayServiceTier, ServiceTierFlow } from '@/utils/usage/serviceTier';
 
 export interface UsageQuerySession {
+  service_tier_version?: 2;
   version: 1;
   bound: string;
   now_ms: number;
@@ -23,7 +24,7 @@ export interface UsageQueryFilter {
   api?: string;
   auth_index?: string;
   identities?: UsageQueryIdentity[];
-  tier?: 'fast' | 'std';
+  tier?: DisplayServiceTier;
   tier_flow?: ServiceTierFlow;
   effort?: string;
   failed?: boolean;
@@ -45,6 +46,7 @@ export type UsageQueryModule =
   | 'status'
   | 'health';
 export interface UsageQueryRequest {
+  service_tier_version?: 2;
   bound?: string;
   now_ms?: number;
   from_ms?: number;
@@ -65,7 +67,7 @@ export interface UsageQueryRatio {
 }
 export interface UsageQueryPriceGroup {
   model: string;
-  tier: 'std' | 'fast';
+  tier: DisplayServiceTier;
   evidence: 'effective' | 'response' | 'outbound' | 'request' | 'assumed';
   band: 'short' | 'long';
   requests: number;

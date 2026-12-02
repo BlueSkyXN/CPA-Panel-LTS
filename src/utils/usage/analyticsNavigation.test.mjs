@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 const originalWindow = globalThis.window;
 globalThis.window = new EventTarget();
 const vite = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
-const { readAnalyticsReturnContext, analyticsReturnState } = await vite.ssrLoadModule('/src/utils/usage/analyticsNavigation.ts');
+const { readAnalyticsReturnContext, analyticsReturnState, restoredQuerySession } = await vite.ssrLoadModule('/src/utils/usage/analyticsNavigation.ts');
 test.after(async () => { await vite.close(); globalThis.window = originalWindow; });
 
 const connection = JSON.stringify(['synthetic-profile', 'http://synthetic.invalid']);
@@ -23,6 +23,16 @@ const context = {
   scrollTop: 900,
   focusId: 'analytics-latency-bucket-open',
 };
+
+test('restoring a pinned UF snapshot waits for current Core capabilities', () => {
+  const old = context.session;
+  const pinned = { ...old, service_tier_version: 2, bound: 'pinned' };
+  const current = { ...pinned, bound: 'latest' };
+  assert.equal(restoredQuerySession(null, pinned), null);
+  assert.equal(restoredQuerySession(old, pinned), old);
+  assert.equal(restoredQuerySession(current, old), current);
+  assert.equal(restoredQuerySession(current, pinned), pinned);
+});
 
 test('explicit return restores the original cohort, snapshot, grain and reading position', () => {
   const original = structuredClone(context);
