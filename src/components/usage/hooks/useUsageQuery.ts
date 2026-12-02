@@ -33,6 +33,7 @@ export function useUsageQuerySummary(
     session
       ? {
           ...input,
+          ...(session.service_tier_version && { service_tier_version: session.service_tier_version }),
           bound: session.bound,
           now_ms: session.now_ms,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,

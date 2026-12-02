@@ -62,6 +62,7 @@
   "usage_stats": {
     "execution_blue_std": "BLUE",
     "execution_blue_fast": "BLUE FAST",
+    "execution_blue_ultrafast": "BLUE UF",
     "cyber_program_daybreak_blue": "Daybreak Blue（上游响应已确认）",
     "cyber_program_standard": "Standard 标准防护（上游响应已确认）",
     "cyber_program_missing": "未知：上游未回显访问程序或属于历史记录",

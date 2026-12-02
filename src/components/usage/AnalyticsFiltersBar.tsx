@@ -22,11 +22,13 @@ export function AnalyticsFiltersBar({
   filters,
   onChange,
   active,
+  supportsRequestedUltrafast,
 }: {
   options: AnalyticsFilterOptions | null;
   filters: AnalyticsFilters;
   onChange: (filters: AnalyticsFilters) => void;
   active: boolean;
+  supportsRequestedUltrafast: boolean;
 }) {
   const { t } = useTranslation();
   const config = useConfigStore((state) => state.config);
@@ -97,6 +99,7 @@ export function AnalyticsFiltersBar({
     Number(filters.effort !== undefined);
   // 逐个可移除的条件标签：下钻到达本页时直接看到当前生效的条件并单独撤销。
   const tierLabels: Record<string, string> = {
+    ultrafast: t('usage_stats.request_events_tier_ultrafast'),
     fast: t('usage_stats.request_events_tier_fast'),
     std: t('usage_stats.request_events_tier_standard'),
     fast_to_std: t('usage_stats.request_events_tier_fast_to_std'),
@@ -167,6 +170,14 @@ export function AnalyticsFiltersBar({
           value={filters.tier ?? ALL}
           options={[
             { value: ALL, label: t('usage_stats.filter_all') },
+            ...(supportsRequestedUltrafast || filters.tier === 'ultrafast'
+              ? [{
+                  value: 'ultrafast',
+                  label: t(supportsRequestedUltrafast
+                    ? 'usage_stats.request_events_tier_ultrafast'
+                    : 'usage_stats.request_events_tier_ultrafast_upgrade'),
+                }]
+              : []),
             { value: 'fast', label: t('usage_stats.request_events_tier_fast') },
             { value: 'std', label: t('usage_stats.request_events_tier_standard') },
             { value: 'fast_to_std', label: t('usage_stats.request_events_tier_fast_to_std') },

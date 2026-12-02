@@ -48,7 +48,7 @@ export function useUsageQueryDetails(
   initialNavigation: EventQueryNavigation | null = null
 ) {
   const scope = useAuthStore((s) => JSON.stringify([s.apiBase, s.managementKey]));
-  const baseKey = JSON.stringify([scope, session?.bound, range]);
+  const baseKey = JSON.stringify([scope, session?.bound, session?.now_ms, session?.service_tier_version, range]);
   const [metadata, setMetadata] = useState<{ key: string; options: UsageQueryOptions } | null>(
     null
   );
@@ -76,6 +76,7 @@ export function useUsageQueryDetails(
     session
       ? {
           ...range,
+          ...(session.service_tier_version && { service_tier_version: session.service_tier_version }),
           bound: session.bound,
           now_ms: session.now_ms,
           filter: appliedFilter ?? {},

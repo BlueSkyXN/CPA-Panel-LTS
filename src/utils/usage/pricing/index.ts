@@ -9,6 +9,7 @@ import type { ResolvedServiceTier } from '../serviceTier';
 import {
   PRICE_CATALOG,
   PRICE_CURRENCY,
+  ultrafastMultiplier,
   type FastPricing,
   type LongContextPricing,
   type PriceCatalogEntry,
@@ -205,6 +206,11 @@ const hasOwn = (record: RecordValue, key: string): boolean =>
 
 const normalizeModelKey = (value: string): string => value.trim().toLowerCase();
 
+const modelNameSuffix = (name: string): string => {
+  const slash = name.lastIndexOf('/');
+  return slash < 0 ? '' : name.slice(slash + 1).trim();
+};
+
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim().length > 0;
 
@@ -332,9 +338,11 @@ export function createDefaultPriceProfileV3(): PriceProfileV3 {
   };
 }
 
+const exactCatalogEntry = (key: string) => CATALOG_CANONICAL.get(key) ?? CATALOG_ALIASES.get(key);
+
 export function findCatalogEntry(modelName: string): PriceCatalogEntry | null {
   const key = normalizeModelKey(modelName);
-  return CATALOG_CANONICAL.get(key) ?? CATALOG_ALIASES.get(key) ?? null;
+  return exactCatalogEntry(key) ?? exactCatalogEntry(modelNameSuffix(key)) ?? null;
 }
 
 const haveEquivalentTokenRates = (left: TokenRates, right: TokenRates): boolean =>
@@ -344,9 +352,9 @@ const haveEquivalentTokenRates = (left: TokenRates, right: TokenRates): boolean 
   left.output === right.output;
 
 const isPresetEquivalentLegacyOverride = (modelName: string, override: PriceOverride): boolean => {
-  const catalog = findCatalogEntry(modelName);
+  const catalog = exactCatalogEntry(normalizeModelKey(modelName));
   return (
-    catalog !== null &&
+    catalog !== undefined &&
     override.fast === undefined &&
     override.standard.long === undefined &&
     haveEquivalentTokenRates(override.standard.short, catalog.standard.short)
@@ -377,7 +385,7 @@ export function restorePresetEquivalentOverrides(profile: PriceProfileV3): Prese
 
 const isKnownAliasTarget = (target: string, overrides: Record<string, PriceOverride>): boolean => {
   const key = normalizeModelKey(target);
-  return overrides[key] !== undefined || CATALOG_CANONICAL.has(key) || CATALOG_ALIASES.has(key);
+  return hasOwn(overrides, key) || exactCatalogEntry(key) !== undefined;
 };
 
 export function normalizePriceProfileV3(value: unknown): PriceProfileNormalization {
@@ -527,7 +535,7 @@ const resolveAliasTarget = (
   profile: PriceProfileV3
 ): ResolvedPrice => {
   const targetKey = normalizeModelKey(target);
-  const custom = profile.overrides[targetKey];
+  const custom = hasOwn(profile.overrides, targetKey) ? profile.overrides[targetKey] : undefined;
   if (custom !== undefined) {
     return {
       modelName,
@@ -538,7 +546,7 @@ const resolveAliasTarget = (
       usesCustomOverride: true,
     };
   }
-  const catalog = CATALOG_CANONICAL.get(targetKey) ?? CATALOG_ALIASES.get(targetKey);
+  const catalog = exactCatalogEntry(targetKey);
   return catalog === undefined
     ? unmatchedPrice(modelName, target)
     : {
@@ -551,25 +559,30 @@ const resolveAliasTarget = (
       };
 };
 
-/** Direct custom -> catalog canonical -> explicit user/catalog alias -> no fuzzy fallback. */
+/** 先匹配完整用量模型名，再按最后一个斜杠后的名称查找同一套价格配置。 */
 export function resolvePriceProfile(modelName: string, profile: PriceProfileV3): ResolvedPrice {
   const prepared = preparedProfiles.get(profile);
   if (prepared) {
-    const cached = prepared.get(modelName);
+    const cached = prepared.models.get(modelName);
     if (cached) return cached;
     const result = resolveNormalizedPriceProfile(modelName, profile);
-    prepared.set(modelName, result);
+    prepared.models.set(modelName, result);
     return result;
   }
   const normalized = normalizePriceProfileV3(profile).profile;
   return resolveNormalizedPriceProfile(modelName, normalized);
 }
 
-const preparedProfiles = new WeakMap<PriceProfileV3, Map<string, ResolvedPrice>>();
+const preparedProfiles = new WeakMap<PriceProfileV3, { asOf: number; models: Map<string, ResolvedPrice> }>();
+
+export function priceProfileAsOf(profile: PriceProfileV3): number {
+  return preparedProfiles.get(profile)?.asOf ?? Date.now();
+}
 
 /** 返回独立、不可变的查询配置；配置变更产生新对象，不复用旧解析结果。 */
-export function preparePriceProfile(profile: PriceProfileV3): PriceProfileV3 {
-  if (preparedProfiles.has(profile)) return profile;
+export function preparePriceProfile(profile: PriceProfileV3, asOf?: number): PriceProfileV3 {
+  const prepared = preparedProfiles.get(profile);
+  if (prepared && (asOf === undefined || asOf === prepared.asOf)) return profile;
   const normalized = normalizePriceProfileV3(profile).profile;
   const freeze = (value: unknown): void => {
     if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
@@ -577,15 +590,22 @@ export function preparePriceProfile(profile: PriceProfileV3): PriceProfileV3 {
     Object.freeze(value);
   };
   freeze(normalized);
-  preparedProfiles.set(normalized, new Map());
+  preparedProfiles.set(normalized, { asOf: asOf ?? Date.now(), models: new Map() });
   return normalized;
 }
 
 function resolveNormalizedPriceProfile(modelName: string, normalized: PriceProfileV3): ResolvedPrice {
-  const key = normalizeModelKey(modelName);
-  if (!key) return unmatchedPrice(modelName);
+  const exact = resolveExactPriceProfile(modelName, normalized);
+  if (exact) return exact;
+  const suffix = modelNameSuffix(modelName);
+  const match = suffix ? resolveExactPriceProfile(suffix, normalized) : undefined;
+  if (!match) return unmatchedPrice(modelName);
+  return { ...match, modelName, modelMatch: match.modelMatch === 'none' ? 'none' : 'alias' };
+}
 
-  const custom = normalized.overrides[key];
+function resolveExactPriceProfile(modelName: string, normalized: PriceProfileV3): ResolvedPrice | undefined {
+  const key = normalizeModelKey(modelName);
+  const custom = hasOwn(normalized.overrides, key) ? normalized.overrides[key] : undefined;
   if (custom !== undefined) {
     return {
       modelName,
@@ -609,12 +629,13 @@ function resolveNormalizedPriceProfile(modelName: string, normalized: PriceProfi
     };
   }
 
-  const userAlias = normalized.aliases[key];
-  if (userAlias !== undefined) return resolveAliasTarget(modelName, userAlias, normalized);
+  if (hasOwn(normalized.aliases, key)) {
+    return resolveAliasTarget(modelName, normalized.aliases[key], normalized);
+  }
   const catalogAlias = CATALOG_ALIASES.get(key);
   if (catalogAlias !== undefined)
     return resolveAliasTarget(modelName, catalogAlias.canonicalModel, normalized);
-  return unmatchedPrice(modelName);
+  return undefined;
 }
 
 export function materializePriceProfiles(
@@ -678,7 +699,7 @@ export function estimateUsageCost(
   const resolved = resolvePriceProfile(modelName, profile);
   const split = splitUsageTokensForCost(tokens, resolved.resolvedModel ?? modelName);
   const warnings: CostEstimateWarning[] = [];
-  if (tier.tier === 'fast' && tier.evidence === 'request') warnings.push('requestedEstimate');
+  if (tier.tier !== 'std' && tier.evidence === 'request') warnings.push('requestedEstimate');
   if (tier.tier === 'std' && tier.evidence === 'assumed') warnings.push('assumedStandard');
 
   if (resolved.standard === null) {
@@ -709,21 +730,27 @@ export function estimateUsageCost(
   const contextBand = resolveContextBand(effectiveStandard, split.inputTokens);
   const standardRates = standardRatesForBand(effectiveStandard, contextBand);
   let rates = standardRates;
-  if (tier.tier === 'fast') {
-    if (resolved.fast === null && !resolved.usesCustomOverride) {
-      return {
-        amount: null,
-        status: 'unsupported',
-        modelMatch: resolved.modelMatch,
-        tier,
-        contextBand,
-        rates: null,
-        warnings,
-        modelName,
-        resolvedModel: resolved.resolvedModel,
-        tokenSplit: split,
-      };
-    }
+  const ultrafast = tier.tier === 'ultrafast'
+    ? findCatalogEntry(resolved.resolvedModel ?? modelName)?.ultrafast
+    : undefined;
+  if ((tier.tier === 'ultrafast' && !ultrafast) ||
+      (tier.tier === 'fast' && resolved.fast === null && !resolved.usesCustomOverride)) {
+    return {
+      amount: null,
+      status: 'unsupported',
+      modelMatch: resolved.modelMatch,
+      tier,
+      contextBand,
+      rates: null,
+      warnings,
+      modelName,
+      resolvedModel: resolved.resolvedModel,
+      tokenSplit: split,
+    };
+  }
+  if (ultrafast) {
+    rates = multiplyRates(standardRates, ultrafastMultiplier(ultrafast, priceProfileAsOf(profile)));
+  } else if (tier.tier === 'fast') {
     if (resolved.fast === null) {
       warnings.push('fallbackStandard');
     } else {

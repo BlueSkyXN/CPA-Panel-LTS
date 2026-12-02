@@ -281,7 +281,10 @@ export function useUsageData(): UseUsageDataReturn {
   const error = queryState.error || (queryState.mode === 'legacy' ? storeError : '') || '';
   const refreshedAt = queryState.mode === 'legacy' ? lastRefreshedAtTs : queryState.session?.now_ms;
   const lastRefreshedAt = refreshedAt ? new Date(refreshedAt) : null;
-  const preparedProfile = useMemo(() => preparePriceProfile(priceProfile), [priceProfile]);
+  const preparedProfile = useMemo(
+    () => preparePriceProfile(priceProfile, refreshedAt ?? undefined),
+    [priceProfile, refreshedAt]
+  );
 
   return {
     querySession: queryState.mode === 'query' ? queryState.session : null,

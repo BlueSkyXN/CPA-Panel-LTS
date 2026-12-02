@@ -45,7 +45,7 @@ export const isUsageQueryMetrics = (v: unknown): v is UsageQueryMetrics => {
         (p) =>
           isRecord(p) &&
           typeof p.model === 'string' &&
-          ['std', 'fast'].includes(String(p.tier)) &&
+          ['std', 'fast', 'ultrafast'].includes(String(p.tier)) &&
           ['effective', 'response', 'outbound', 'request', 'assumed'].includes(
             String(p.evidence)
           ) &&
@@ -87,6 +87,8 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
     !envelope(v) ||
     !number(v.now_ms) ||
     !number(v.max_page_size) ||
+    (v.service_tier_version !== undefined &&
+      (!Number.isSafeInteger(v.service_tier_version) || Number(v.service_tier_version) < 1)) ||
     !strings(v.models) ||
     (v.export_version !== undefined &&
       (!Number.isSafeInteger(v.export_version) || Number(v.export_version) < 1)) ||
@@ -100,7 +102,12 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
     (v.max_analytics_rows !== undefined && !number(v.max_analytics_rows))
   )
     return invalid();
-  return v as unknown as UsageQuerySession;
+  // Negotiate once. Earlier Core versions reject unknown fields in a query.
+  const { service_tier_version, ...session } = v;
+  return {
+    ...session,
+    ...(Number(service_tier_version) >= 2 ? { service_tier_version: 2 } : {}),
+  } as unknown as UsageQuerySession;
 }
 export function decodeUsageQuerySummary(v: unknown): UsageQuerySummary {
   if (!envelope(v) || !number(v.now_ms) || !isUsageQueryMetrics(v.totals) || !isRecord(v.groups))

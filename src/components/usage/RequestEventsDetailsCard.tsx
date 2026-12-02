@@ -89,16 +89,43 @@ import { queryItemDetail, useUsageQueryDetails } from './hooks/useUsageQueryDeta
 import { buildRequestEventFilterOptions } from './requestEventFilterOptions';
 import { analyticsQueryFilter, type AnalyticsFilters } from '@/utils/usage/analyticsFilters';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { preparePriceProfile } from '@/utils/usage/pricing';
 
 const ALL_FILTER = '__all__';
 const SERVICE_TIER_FAST_FILTER = '__service_tier_fast__';
 const SERVICE_TIER_STD_FILTER = '__service_tier_std__';
 const SERVICE_TIER_FILTER_VALUES = {
+  ultrafast: '__service_tier_ultrafast__',
   fast: SERVICE_TIER_FAST_FILTER,
   std: SERVICE_TIER_STD_FILTER,
   fast_to_std: '__service_tier_fast_to_std__',
   std_to_fast: '__service_tier_std_to_fast__',
 };
+const REQUEST_EVENT_FILTERS_STORAGE_KEY = 'cpa-request-event-filters-v1';
+
+function readStoredEventFilters(): Record<string, string> {
+  try {
+    const raw = sessionStorage.getItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'string'));
+    }
+  } catch { /* Storage may be unavailable. */ }
+  return {};
+}
+
+function saveStoredEventFilters(filters: Record<string, string>) {
+  const saved = { ...filters };
+  delete saved.serviceTierV2;
+  // Old panels restore All when serviceTier is absent. Their next explicit tier choice takes precedence.
+  if (saved.serviceTier === SERVICE_TIER_FILTER_VALUES.ultrafast) {
+    saved.serviceTierV2 = saved.serviceTier;
+    delete saved.serviceTier;
+  }
+  try {
+    sessionStorage.setItem(REQUEST_EVENT_FILTERS_STORAGE_KEY, JSON.stringify(saved));
+  } catch { /* Keep the selection in memory when storage is unavailable. */ }
+}
 const REASONING_EFFORT_LEGACY_UNKNOWN_FILTER = '__reasoning_effort_legacy_unknown__';
 const REASONING_EFFORT_RAW_FILTER_PREFIX = '__reasoning_effort_raw__:';
 const RESULT_SUCCESS_FILTER = '__result_success__';
@@ -740,7 +767,6 @@ export function RequestEventsDetailsCard({
 
   // 筛选状态在空结果响应触发的运行区重建后仍需存活，否则用户会看到筛选被
   // 静默清空、"筛选只剩当前页数据"的假象；与页面级 range 的 draft 保留策略一致。
-  const REQUEST_EVENT_FILTERS_STORAGE_KEY = 'cpa-request-event-filters-v1';
   const loadPersistedFilters = (): Record<string, string> => {
     if (restoreCacheView) return { ...restoreCacheView.filters };
     if (initialAnalyticsFilters) return {
@@ -754,20 +780,16 @@ export function RequestEventsDetailsCard({
           : getReasoningEffortFilterValue(normalizeReasoningEffort(initialAnalyticsFilters.effort)),
       ...(initialResultFailed ? { result: RESULT_FAILED_FILTER } : {}),
     };
-    try {
-      const raw = sessionStorage.getItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
-      const parsed: unknown = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const entries = Object.entries(parsed as Record<string, unknown>);
-        return Object.fromEntries(
-          entries.filter((entry) => typeof entry[1] === 'string') as [string, string][]
-        );
-      }
-    } catch {
-      /* 损坏的记录不影响默认筛选。 */
+    const { serviceTierV2, ...filters } = readStoredEventFilters();
+    if (filters.serviceTier === undefined && serviceTierV2 === SERVICE_TIER_FILTER_VALUES.ultrafast) {
+      filters.serviceTier = serviceTierV2;
     }
-    return {};
+    return filters;
   };
+  useEffect(() => {
+    const stored = readStoredEventFilters();
+    if (stored.serviceTier === SERVICE_TIER_FILTER_VALUES.ultrafast) saveStoredEventFilters(stored);
+  }, []);
   // 惰性初始化：useRef 的参数每次渲染都会求值，直接传入会在时钟 tick 等
   // 重渲染里反复读 sessionStorage。
   const persistedFiltersRef = useRef<Record<string, string> | null>(null);
@@ -776,14 +798,7 @@ export function RequestEventsDetailsCard({
   const persistFilter = (name: string, value: string) => {
     persistedFilters.current = { ...persistedFilters.current, [name]: value };
     if (initialAnalyticsFilters) return;
-    try {
-      sessionStorage.setItem(
-        REQUEST_EVENT_FILTERS_STORAGE_KEY,
-        JSON.stringify(persistedFilters.current)
-      );
-    } catch {
-      /* 存储不可用时仅保留内存中的筛选。 */
-    }
+    saveStoredEventFilters(persistedFilters.current);
   };
   const persisted = persistedFiltersRef.current ?? {};
   const [modelFilter, setModelFilter] = useState(persisted.model ?? ALL_FILTER);
@@ -806,6 +821,12 @@ export function RequestEventsDetailsCard({
   };
   const [timeRangeClockMs, setTimeRangeClockMs] = useState(0);
   const [cacheFilter, setCacheFilter] = useState(persisted.cache ?? ALL_FILTER);
+  const supportsRequestedUltrafast = !querySession || querySession.service_tier_version === 2;
+  const reportProfile = useMemo(
+    () => preparePriceProfile(priceProfile, referenceNowMs || undefined),
+    [priceProfile, referenceNowMs]
+  );
+  const unavailableTier = !supportsRequestedUltrafast && serviceTierFilter === SERVICE_TIER_FILTER_VALUES.ultrafast;
   const supportsCacheStates = !querySession || querySession.cache_observation_version === 1;
   const [cacheReadState, setCacheReadState] = useState((restoreCacheView ? persisted.cacheReadState : initialCacheReadState) ?? persisted.cacheReadState);
   const [cacheWriteState, setCacheWriteState] = useState((restoreCacheView ? persisted.cacheWriteState : initialCacheWriteState) ?? persisted.cacheWriteState);
@@ -1185,7 +1206,7 @@ export function RequestEventsDetailsCard({
     const duration = preset in PAGE_TIME_RANGE_MS ? PAGE_TIME_RANGE_MS[preset as UsagePresetTimeRange] : 0;
     return now > 0 && duration > 0 ? { startMs: now - duration, endMs: now } : null;
   }, [timeRangeFilter, pageTimeRange, pageTimeRangeCustom, referenceNowMs, timeRangeClockMs]);
-  const remote = useUsageQueryDetails(querySession, queryWindow ? { from_ms: queryWindow.startMs, to_ms: queryWindow.endMs } : {}, (options) => {
+  const remote = useUsageQueryDetails(unavailableTier ? null : querySession, queryWindow ? { from_ms: queryWindow.startMs, to_ms: queryWindow.endMs } : {}, (options) => {
     const filter: UsageQueryFilter = {};
     // 筛选是用户意图：窗口收窄后 options 可能不再包含已选值（该窗口内无流量）。
     // 此时仍然下推，由服务端返回真实的 0 条；丢掉条件会造成"筛选失效、
@@ -1228,8 +1249,11 @@ export function RequestEventsDetailsCard({
       }
     }
     if (authIndexFilter !== ALL_FILTER) filter.auth_index = authIndexFilter === '-' ? '' : authIndexFilter;
-    if (serviceTierFilter !== ALL_FILTER)
-      filter.tier_flow = SERVICE_TIER_FLOWS.find((flow) => SERVICE_TIER_FILTER_VALUES[flow] === serviceTierFilter) ?? 'std';
+    if (serviceTierFilter !== ALL_FILTER) {
+      const flow = SERVICE_TIER_FLOWS.find((item) => SERVICE_TIER_FILTER_VALUES[item] === serviceTierFilter);
+      if (!flow) return null;
+      filter.tier_flow = flow;
+    }
     if (reasoningEffortFilter !== ALL_FILTER) {
       const effort = reasoningEffortFilter === REASONING_EFFORT_LEGACY_UNKNOWN_FILTER ? '' : decodeURIComponent(reasoningEffortFilter.slice(REASONING_EFFORT_RAW_FILTER_PREFIX.length));
       filter.effort = effort;
@@ -1337,7 +1361,7 @@ export function RequestEventsDetailsCard({
       identityCache.set(key, resolved);
       return resolved;
     };
-    const tierLabels = { fast: t('usage_stats.request_events_tier_fast'), std: t('usage_stats.request_events_tier_standard') };
+    const tierLabels = { ultrafast: t('usage_stats.request_events_tier_ultrafast'), fast: t('usage_stats.request_events_tier_fast'), std: t('usage_stats.request_events_tier_standard') };
     const legacyEffortLabel = t('usage_stats.request_events_effort_legacy_unknown');
     const sourceCache = new Map<string, ReturnType<typeof resolveSourceDisplay>>();
     const baseRows = details.map((detail, index) => {
@@ -1373,7 +1397,7 @@ export function RequestEventsDetailsCard({
         outboundServiceTier,
         responseServiceTier,
         effectiveServiceTier,
-      });
+      }, supportsRequestedUltrafast);
       const serviceTierFilterValue =
         SERVICE_TIER_FILTER_VALUES[serviceTierFlow(resolvedServiceTier)];
       const getServiceTierLabel = (tier: DisplayServiceTier) => tierLabels[tier];
@@ -1383,7 +1407,7 @@ export function RequestEventsDetailsCard({
       const executionLabel = responseCyberProgram === 'daybreak_blue'
         ? t(`usage_stats.execution_blue_${resolvedServiceTier.tier}`)
         : serviceTierLabel + (responseCyberProgram === 'standard' ? '' : ' ?');
-      const requestDisplayServiceTier = classifyServiceTier(resolvedServiceTier.rawRequest);
+      const requestDisplayServiceTier = classifyServiceTier(resolvedServiceTier.rawRequest, supportsRequestedUltrafast);
       const requestServiceTierLabel = requestDisplayServiceTier
         ? getServiceTierLabel(requestDisplayServiceTier)
         : null;
@@ -1460,7 +1484,7 @@ export function RequestEventsDetailsCard({
         latencyMs
       );
       const reasoningRatio = calculateReasoningRatio(performanceOutputTokens, performanceReasoningTokens);
-      const costEstimate = calculateCostEstimate(detail, priceProfile);
+      const costEstimate = calculateCostEstimate(detail, reportProfile, resolvedServiceTier);
       const longContext = costEstimate.contextBand === 'long';
       const costAmount = costEstimate.status === 'priced' ? costEstimate.amount : null;
 
@@ -1571,7 +1595,7 @@ export function RequestEventsDetailsCard({
     });
     // Query pages already have a stable server order, including timestamp ties.
     return querySession ? baseRows : baseRows.sort((a, b) => b.timestampMs - a.timestampMs);
-  }, [authFileMap, i18n.language, priceProfile, requestApiKeys, sourceInfoMap, t, querySession, remote.options, remoteSourceLabels]);
+  }, [authFileMap, i18n.language, reportProfile, requestApiKeys, sourceInfoMap, t, querySession, remote.options, remoteSourceLabels, supportsRequestedUltrafast]);
   const rows = useMemo(() => buildRows(querySession ? (remote.data?.items ?? []).map(queryItemDetail) : collectUsageDetails(usage)), [buildRows, querySession, remote.data, usage]);
 
   const effectiveTimeRangeFilter = isRequestEventTimeRange(timeRangeFilter)
@@ -1738,12 +1762,20 @@ export function RequestEventsDetailsCard({
   const serviceTierOptions = useMemo(
     () => [
       { value: ALL_FILTER, label: t('usage_stats.filter_all') },
+      ...(supportsRequestedUltrafast || serviceTierFilter === SERVICE_TIER_FILTER_VALUES.ultrafast
+        ? [{
+            value: SERVICE_TIER_FILTER_VALUES.ultrafast,
+            label: t(supportsRequestedUltrafast
+              ? 'usage_stats.request_events_tier_ultrafast'
+              : 'usage_stats.request_events_tier_ultrafast_upgrade'),
+          }]
+        : []),
       { value: SERVICE_TIER_FAST_FILTER, label: t('usage_stats.request_events_tier_fast') },
       { value: SERVICE_TIER_STD_FILTER, label: t('usage_stats.request_events_tier_standard') },
       { value: SERVICE_TIER_FILTER_VALUES.fast_to_std, label: t('usage_stats.request_events_tier_fast_to_std') },
       { value: SERVICE_TIER_FILTER_VALUES.std_to_fast, label: t('usage_stats.request_events_tier_std_to_fast') },
     ],
-    [t]
+    [t, supportsRequestedUltrafast, serviceTierFilter]
   );
 
   const reasoningEffortOptions = useMemo(() => {
@@ -3123,9 +3155,11 @@ export function RequestEventsDetailsCard({
         </div>
       )}
       {remote.loading && remote.data && <div className={styles.hint} role="status">{t('usage_stats.page_loading', { page: remote.requestedPage + 1 })}</div>}
-      {performanceSummaryGrid}
+      {!unavailableTier && performanceSummaryGrid}
 
-      {loading && timeScopedRows.length === 0 ? (
+      {unavailableTier ? (
+        <div className={styles.hint} role="status">{t('usage_stats.request_events_tier_ultrafast_upgrade')}</div>
+      ) : loading && timeScopedRows.length === 0 ? (
         <div className={styles.hint}>{t('common.loading')}</div>
       ) : remote.error && timeScopedRows.length === 0 ? null : timeScopedRows.length === 0 ? (
         <EmptyState
@@ -3475,14 +3509,14 @@ export function RequestEventsDetailsCard({
                             <span
                               className={`${styles.requestEventsTierBadge} ${
                                 row.responseCyberProgram === 'daybreak_blue'
-                                  ? row.resolvedServiceTier.tier === 'fast'
+                                  ? row.resolvedServiceTier.tier !== 'std'
                                     ? styles.requestEventsTierBlueFast
                                     : styles.requestEventsTierBlue
                                   : row.responseCyberProgram === 'standard'
-                                    ? row.resolvedServiceTier.tier === 'fast'
+                                    ? row.resolvedServiceTier.tier !== 'std'
                                       ? styles.requestEventsTierFast
                                       : styles.requestEventsTierStd
-                                    : row.resolvedServiceTier.tier === 'fast'
+                                    : row.resolvedServiceTier.tier !== 'std'
                                       ? styles.requestEventsTierFastUnknown
                                       : styles.requestEventsTierStdUnknown
                               }`}

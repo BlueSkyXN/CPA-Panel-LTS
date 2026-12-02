@@ -15,7 +15,7 @@
 - request events 可显示 Core 提供的 `ttfb_ms`、`ttft_ms`、`ttfa_ms`，并派生首个有效内容、`Output TPS`、`Avg TPS`、可见平均 TPS 与 Reasoning 占比。
 - cache read、cache write、non-cache-read input 和 reasoning token 语义。
 - usage export/import、预检查、版本迁移、重复/重叠处理和失败回执。
-- 本地 pricing catalog/profile、来源链接、Fast/Std 和 long-context 策略。
+- 本地 pricing catalog/profile、来源链接、UF / Fast / Std 和 long-context 策略。
 - 依赖完整 usage 的 provider status surface。
 
 `recent-requests` 或 API-key summaries 只能补充短窗口健康信息，不能替代上述任一历史统计、导入导出或计价能力。
@@ -97,9 +97,10 @@ Panel pricing 是 **browser-local estimate**，不是 Core billing API 或服务
 
 - preset catalog 随 Panel source/release 发布，并保存来源和 `verified as of` 信息。
 - custom profile 保存在当前浏览器；它不会自动同步到 Core 或其他浏览器。
-- model matching 使用 canonical id 和显式 alias，不做模糊 substring 猜测。
+- 价格先按用量记录的完整模型名匹配预设、自定义价格或别名。未命中时，按最后一个 `/` 后的模型名使用相同规则精确匹配。例如 `gateway/gpt-6.2-sol[1m]` 默认采用 `gpt-6.2-sol` 的费率。统计分组和导出保留完整模型名。
 - `cacheWrite` 缺失表示 Auto/继承 input，显式 `0` 才表示免费。
 - Fast 可以使用独立费率或 `Standard × multiplier`；没有已验证 Fast policy 时不得默认为 Standard 价格。
+- UF 使用对应模型的 Standard 短档或长档作基数。GPT-6.2 Sol 和 Astra 在太平洋时间 2027-03-01 零点前为 3 倍，此后为 6 倍。GPT-6.1 Sol 和 GPT-6 Astra 为 6 倍。同一报表的明细、图表和分页导出均采用该次刷新的费率，继续导出时沿用这一时点。缺少 UF 价表的模型保留请求数并显示费用未覆盖。[OpenAI UF 价格](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast)
 - long-context threshold 按具体 catalog entry 决定，不是全局统一能力。
 - GPT-6.2 的 Standard 和 Fast 均在总输入超过 272,000 token 时切到长档，缓存写入采用 30 分钟价。Claude 预设采用 5 分钟写入价，Haiku 5.5 在总输入超过 100,000 token 时切到长档。Gemini 3.1 Pro Preview 和 2.5 Pro 的长档从 200,001 个输入 token 开始。
 - Gemini 预设采用供应商公开的文本 token 费率。Gemini 4 Argon 和 Carbon 采用常规标准价，3.8 Flash 采用有效至 2026-12-31 的促销价。促销价格切换随预设目录更新。DeepSeek 预设按峰时价估算。
@@ -120,8 +121,8 @@ Core 和 Panel 使用不同字段保存请求意图、实际出站和上游结�
 | `request_service_tier` | Core usage detail | 明确的客户端请求 tier | 请求意图，不证明 translator/payload rule 后仍保留 |
 | `outbound_service_tier` | Core executor | translator、payload rules 和最终 shaping 后，实际发送 payload 顶层的 raw tier | 能证明 CPA 发出了什么；不能证明 provider 最终采用 |
 | `response_service_tier` | provider response body/SSE | 上游返回的 raw tier | 非空 response 是最高运行时证据；未知值不能被下游请求意图覆盖 |
-| `effective_service_tier` | Core usage resolver | 当前 companion Core contract 中，response 优先、response 缺失时由 outbound canonicalize 得出的最终 tier | 当前 Core 只生成可识别 canonical tier，未知保持空；Panel 仍容忍 import、旧版或未来 Core 中的非空未知值，并按 `Std + assumed` 处理 |
-| `resolved_service_tier` | Panel request-event export | Panel 映射后的 `fast` 或 `std` | UI/估算结果，不是新的 Core 原始证据 |
+| `effective_service_tier` | Core usage resolver | 运行时优先使用响应档位，响应缺失时使用出站档位。Core 将可识别值规范化 | 快照导入保留非空未知值，Fast / Std 估价按 `Std + assumed` 处理 |
+| `resolved_service_tier` | Panel request-event export | Panel 用于展示和估价的 `ultrafast`、`fast` 或 `std` | UI/估算结果，不是新的 Core 原始证据 |
 | `service_tier_evidence` | Panel request-event export | `effective`、`response`、`outbound`、`request` 或 `assumed` | 说明 resolved 结果依据 |
 
 Core canonical mapping 与 Panel display mapping：
@@ -130,11 +131,18 @@ Core canonical mapping 与 Panel display mapping：
 |---|---|---|
 | `priority`、`fast` | `priority` | `Fast` |
 | `standard`、`default` | `standard` | `Std` |
+| `ultrafast` | `ultrafast` | 客户端明确请求时显示 `UF` |
 | `auto`、`flex`、`scale`、其他未知值 | 空/unknown | 不确认 Fast；按下面的保守规则处理 |
 
 ## Panel resolver 优先级
 
-[`resolveServiceTier`](../../src/utils/usage/serviceTier.ts) 使用以下顺序：
+客户端明确请求 `ultrafast` 的记录归入 **UF**。Panel 优先读取 `request_service_tier`，缺失时读取历史字段 `service_tier`。即使响应为 `default`，明细、筛选、费用和导出的解析档位均按 `ultrafast` 处理，依据为 `request`。悬停或导出可查看原始响应。按量查询由 Core 和 Panel 协商 `service_tier_version: 2`。旧版按量查询继续使用原口径，完整快照由当前 Panel 本地解析。
+
+恢复已保存的 UF 筛选时，如果 Core 的按量查询尚未支持 UF，Panel 会提示更新 Core。清除 UF 后可继续使用其他筛选。切回旧 Panel 时，旧版的档位筛选显示“全部”，其他筛选继续生效。
+
+其余请求按以下顺序解析 Fast / Std。历史记录中单独出现的 `effective_service_tier: "ultrafast"` 保留原值，继续按响应、出站和请求字段判断 Fast / Std。
+
+旧 Panel 的按量明细和筛选导出会省略它无法识别的生效值 `ultrafast`。新版按量明细和完整备份可查看该值。
 
 1. 可识别的 `effective_service_tier`。
 2. 非空但未知的 effective：立即停止 fallback，显示 `Std + assumed`。

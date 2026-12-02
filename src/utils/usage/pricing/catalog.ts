@@ -1,14 +1,15 @@
 /** Official provider catalog data is kept separate from the pricing engine and UI. */
 export const PRICE_CURRENCY = 'USD' as const;
 export const OPENAI_CATALOG_AS_OF = '2026-10-03';
-export const GPT6_ASTRA_CATALOG_AS_OF = OPENAI_CATALOG_AS_OF;
+const ULTRAFAST_CATALOG_AS_OF = '2026-12-02';
+export const GPT6_ASTRA_CATALOG_AS_OF = ULTRAFAST_CATALOG_AS_OF;
 export const ZAI_CATALOG_AS_OF = '2026-07-22';
 export const KIMI_CATALOG_AS_OF = '2026-07-28';
 export const XAI_CATALOG_AS_OF = '2026-07-23';
 export const CODEX_SPARK_CATALOG_AS_OF = '2026-07-25';
 export const ANTHROPIC_CATALOG_AS_OF = '2026-07-26';
 const NOVEMBER_2026_CATALOG_AS_OF = '2026-11-19';
-export const PRICE_CATALOG_AS_OF = NOVEMBER_2026_CATALOG_AS_OF;
+export const PRICE_CATALOG_AS_OF = ULTRAFAST_CATALOG_AS_OF;
 export const PRICE_CATALOG_VERSION = `api-${PRICE_CATALOG_AS_OF}`;
 export const OPENAI_PRICING_SOURCE_URL = 'https://developers.openai.com/api/docs/pricing';
 export const ZAI_PRICING_SOURCE_URL = 'https://docs.z.ai/guides/overview/pricing';
@@ -63,12 +64,31 @@ export type FastPricing =
   | { short: TokenRates; long?: TokenRates; multiplier?: never; longSupported: boolean }
   | { short?: never; long?: never; multiplier: number; longSupported: boolean };
 
+export const ULTRAFAST_PRICING_URL = 'https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast';
+
+interface UltrafastPricing {
+  multiplier: number;
+  introductory?: { multiplier: number; endsAt: number };
+}
+
+const ultrafastGpt62: UltrafastPricing = {
+  multiplier: 6,
+  introductory: { multiplier: 3, endsAt: Date.parse('2027-03-01T00:00:00-08:00') },
+};
+
+export function ultrafastMultiplier(pricing: UltrafastPricing, now = Date.now()): number {
+  return pricing.introductory && now < pricing.introductory.endsAt
+    ? pricing.introductory.multiplier
+    : pricing.multiplier;
+}
+
 export interface PriceCatalogEntry {
   canonicalModel: string;
   aliases: readonly string[];
   currency: typeof PRICE_CURRENCY;
   standard: StandardPricing;
   fast?: FastPricing;
+  ultrafast?: UltrafastPricing;
   sourceUrl: string;
   pricingNotesUrl?: string;
   asOf: string;
@@ -127,9 +147,10 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
       long: rateCard(32, 1.6, 40, 120),
       longSupported: true,
     },
+    ultrafast: ultrafastGpt62,
     sourceUrl: OPENAI_PRICING_SOURCE_URL,
     pricingNotesUrl: OPENAI_FAST_PRICING_SOURCE_URL,
-    asOf: NOVEMBER_2026_CATALOG_AS_OF,
+    asOf: ULTRAFAST_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'gpt-6.2-sol',
@@ -144,9 +165,10 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
       long: rateCard(8, 0.4, 10, 30),
       longSupported: true,
     },
+    ultrafast: ultrafastGpt62,
     sourceUrl: OPENAI_PRICING_SOURCE_URL,
     pricingNotesUrl: OPENAI_FAST_PRICING_SOURCE_URL,
-    asOf: NOVEMBER_2026_CATALOG_AS_OF,
+    asOf: ULTRAFAST_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'gpt-6-astra',
@@ -161,6 +183,7 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
       long: rateCard(40, 4, 50, 150),
       longSupported: true,
     },
+    ultrafast: { multiplier: 6 },
     sourceUrl: OPENAI_PRICING_SOURCE_URL,
     pricingNotesUrl: modelPricingNotesUrl('gpt-6-astra'),
     asOf: GPT6_ASTRA_CATALOG_AS_OF,
@@ -195,8 +218,9 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
       long: rateCard(8, 0.4, 10, 30),
       longSupported: true,
     },
+    ultrafast: { multiplier: 6 },
     sourceUrl: OPENAI_PRICING_SOURCE_URL,
-    asOf: OPENAI_CATALOG_AS_OF,
+    asOf: ULTRAFAST_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'gpt-6-sol',

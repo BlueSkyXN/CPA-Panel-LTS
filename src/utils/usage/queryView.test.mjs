@@ -288,3 +288,26 @@ test('credential pricing coverage is keyed by normalized source and auth index',
   assert.equal(plainPriced.pricedRequests, 0);
   assert.equal(plainPriced.totalRequests, 0);
 });
+
+test('Core UF pricing groups match a local requested-UF estimate', (t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-02T00:00:00Z'));
+  const group = {model: 'gpt-6.2-sol[1m]', tier: 'ultrafast', evidence: 'request', band: 'short',
+    requests: 1, tokens: 1100, prompt: 850, cache_read: 100, cache_write: 50, output: 100};
+  const coverage = query.queryCoverage({prices: [group]}, pricing.createDefaultPriceProfileV3());
+  assert.equal(coverage.pricedRequests, 1);
+  assert.equal(coverage.assumedTierRequests, 0);
+  assert.ok(Math.abs(coverage.estimatedAmount - (850 * 6 + 100 * 0.3 + 50 * 7.5 + 100 * 30) / 1e6) < 1e-12);
+});
+
+test('split and combined UF pricing groups use one valuation time', (t) => {
+  const cutoff = Date.parse('2027-03-01T08:00:00Z');
+  let reads = 0;
+  t.mock.method(Date, 'now', () => reads++ === 0 ? cutoff - 1 : cutoff);
+  const group = { model: 'gpt-6.2-sol', tier: 'ultrafast', evidence: 'request', band: 'short',
+    requests: 1, tokens: 1000, prompt: 1000, cache_read: 0, cache_write: 0, output: 0 };
+  const profile = pricing.createDefaultPriceProfileV3();
+  assert.equal(query.queryCoverage({ prices: [group, group] }, profile).estimatedAmount, 0.012);
+  reads = 0;
+  assert.equal(query.queryCoverage({ prices: [{ ...group, requests: 2, tokens: 2000, prompt: 2000 }] }, profile).estimatedAmount, 0.012);
+  assert.equal(query.queryCoverage({ prices: [group, group] }, profile).estimatedAmount, 0.024);
+});

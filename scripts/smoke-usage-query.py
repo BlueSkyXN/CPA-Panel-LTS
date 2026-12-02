@@ -41,6 +41,11 @@ def seed_payload(start, stop, now):
         timestamp = now - (i * 7919) % (48 * 3600000)
         token_input = 300000 if i % 9 == 0 else 1000
         detail = {"timestamp": datetime.fromtimestamp(timestamp / 1000, timezone.utc).isoformat(), "latency_ms": 1000 + i % 7, "ttfb_ms": 0 if i % 11 == 0 else 200, "source": "query-source-" + str(i % 4), "auth_index": str(i % 4), "failed": i % 5 == 0, "generate": i % 7 != 0, "tokens": {"input_tokens": token_input, "output_tokens": 100, "reasoning_tokens": 20, "cached_tokens": 100, "cache_read_tokens": 100, "cache_creation_tokens": 30, "total_tokens": token_input + 100}, "request_service_tier": "priority" if i % 2 else "standard", "response_service_tier": "future-tier" if i % 13 == 0 else "priority" if i % 3 == 0 else "standard", "reasoning_effort": "CUSTOM" if i % 4 else "high"}
+        if i % 17 == 0:
+            name = "gateway/gpt-6.2-sol[1m]" if i % 34 == 0 else "gpt-6.2-sol[1m]"
+            detail.update(request_service_tier="ultrafast", outbound_service_tier="ultrafast",
+                          response_service_tier="default", effective_service_tier="standard",
+                          response_cyber_program="standard")
         model = models.setdefault(name, {"total_requests": 0, "total_tokens": 0, "details": []})
         model["details"].append(detail)
     return {"version": 3, "usage": {"apis": {"query-caller": {"models": models}}}}
@@ -54,6 +59,33 @@ def node_check(data, rules=False):
     if result.returncode:
         raise AssertionError(result.stderr[-5000:])
     return json.loads(result.stdout)
+
+
+def check_restored_uf_without_capability(page, requests):
+    capability_path = "**/usage/query/capabilities"
+
+    def legacy_capability(route):
+        response = route.fetch()
+        session = response.json()
+        session.pop("service_tier_version")
+        route.fulfill(response=response, json=session)
+
+    page.route(capability_path, legacy_capability)
+    try:
+        start = len(requests)
+        page.reload()
+        page.get_by_role("status").filter(has_text="requires a Core update").first.wait_for()
+        assert page.locator('[data-testid="usage-events-workspace"] tbody tr').count() == 0
+        for fmt in ["CSV", "JSON"]:
+            assert page.get_by_role("button", name=f"Export filtered {fmt}").is_disabled()
+        assert not any(path.endswith(("/usage/query/details", "/usage/query/export")) for path in requests[start:])
+        page.get_by_label("Tier", exact=True).click()
+        with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and resp.status == 200) as cleared:
+            page.get_by_role("option", name="All", exact=True).click()
+        assert "tier_flow" not in cleared.value.request.post_data_json["filter"]
+        page.locator('[data-testid="usage-events-workspace"] tbody tr').first.wait_for()
+    finally:
+        page.unroute(capability_path, legacy_capability)
 
 
 def browser_check(api, app_url, count):
@@ -92,6 +124,26 @@ def browser_check(api, app_url, count):
             assert len(payload["items"]) == 100 and payload["total"] == count
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').first.inner_text() != first
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').count() == 100
+            page.get_by_label("Tier", exact=True).click()
+            with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and
+                                      (resp.request.post_data_json or {}).get("filter", {}).get("tier_flow") == "ultrafast") as uf:
+                page.get_by_role("option", name="UF", exact=True).click()
+            assert uf.value.request.post_data_json["service_tier_version"] == 2
+            assert uf.value.json()["total"] == (count + 16) // 17
+            badge = page.locator('[data-service-tier-flow="resolved"]').filter(has_text="UF").first
+            badge.wait_for()
+            assert "Upstream response: STD (raw: default)" in badge.get_attribute("title")
+            assert "Client request: UF (raw: ultrafast)" in badge.get_attribute("title")
+            # 旧 Panel 只读 serviceTier；刷新后的新 Panel 仍应精确还原 UF。
+            stored = page.evaluate("JSON.parse(sessionStorage.getItem('cpa-request-event-filters-v1'))")
+            assert "serviceTier" not in stored and stored["serviceTierV2"] == "__service_tier_ultrafast__"
+            with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and
+                                      (resp.request.post_data_json or {}).get("filter", {}).get("tier_flow") == "ultrafast") as restored:
+                page.reload()
+            assert restored.value.json()["total"] == uf.value.json()["total"]
+            badge.wait_for()
+            if count == 10000:
+                check_restored_uf_without_capability(page, requests)
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "mobile document overflow"
             for route in ["/core", "/ai-providers", "/auth-files"]:
@@ -169,6 +221,8 @@ def main():
                 session, _ = call(api, "/usage/query/capabilities")
                 rules = node_check({"models": session["models"]}, rules=True)
                 request = {"bound": session["bound"], "now_ms": session["now_ms"], "timezone": "Asia/Shanghai", "modules": ["models", "api_models", "credentials", "hours", "days", "rates", "minutes", "status", "health"]}
+                assert session["service_tier_version"] == 2
+                request["service_tier_version"] = 2
                 summary, summary_timing = call(api, "/usage/query/summary", request)
                 pricing, _ = call(api, "/usage/query/pricing", {**request, "rules": rules})
                 snapshot, snapshot_timing = call(api, "/usage")

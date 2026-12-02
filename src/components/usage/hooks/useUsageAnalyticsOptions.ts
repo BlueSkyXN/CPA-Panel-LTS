@@ -30,6 +30,7 @@ export function useUsageAnalyticsOptions(
     void usageQueryApi
       .details(
         {
+          ...(session.service_tier_version && { service_tier_version: session.service_tier_version }),
           bound: session.bound,
           now_ms: session.now_ms,
           ...(window ? { from_ms: window.startMs, to_ms: window.endMs } : {}),

@@ -62,6 +62,7 @@
   "usage_stats": {
     "execution_blue_std": "BLUE",
     "execution_blue_fast": "BLUE FAST",
+    "execution_blue_ultrafast": "BLUE UF",
     "cyber_program_daybreak_blue": "Daybreak Blue (подтверждено ответом сервера)",
     "cyber_program_standard": "Стандартные меры защиты (подтверждено ответом сервера)",
     "cyber_program_missing": "Неизвестно: сервер не сообщил программу доступа или запись устарела",

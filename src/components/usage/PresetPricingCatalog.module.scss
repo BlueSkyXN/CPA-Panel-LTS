@@ -92,7 +92,7 @@
 
 .table {
   width: 100%;
-  min-width: 1060px;
+  min-width: 1160px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -145,6 +145,10 @@
 
   th:nth-child(5) {
     width: 116px;
+  }
+
+  th:nth-child(8) {
+    width: 100px;
   }
 
   th:nth-child(7) {

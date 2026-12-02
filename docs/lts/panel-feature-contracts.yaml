@@ -340,6 +340,8 @@ features:
       - resolveServiceTier
       - ServiceTierEvidence
       - request_events_filter_tier
+      - service_tier_version
+      - request_events_tier_ultrafast
       - /usage/pricing
       - PRICE_CATALOG
       - glm-5.2
