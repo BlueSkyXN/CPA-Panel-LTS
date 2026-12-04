@@ -3328,9 +3328,6 @@ export function RequestEventsDetailsCard({
               <tbody>
                 {renderedRows.map((row) => {
                   const cacheObservation = readCacheObservation(row.cacheObservation);
-                  const useLegacyTone = !cachePreset && !cacheObservation;
-                  const cacheRateToneClassName = useLegacyTone || row.cacheRateTone === 'anomaly'
-                    ? getCacheRateToneClassName(row.cacheRateTone) : '';
                   const cacheTokensLabel = (field: 'read' | 'write', legacy: number) => {
                     const evidence = cacheObservation?.[field];
                     if (evidence?.value !== undefined) return evidence.value.toLocaleString(i18n.language);
@@ -3344,6 +3341,13 @@ export function RequestEventsDetailsCard({
                   const cacheWriteTokensLabel = cacheTokensLabel('write', row.cacheWriteTokens);
                   const inputTokensLabel = row.inputTokens.toLocaleString();
                   const displayRate = cachePreset && cacheObservation?.read.state !== 'present' ? null : row.cacheRate;
+                  const showCacheRateTone =
+                    displayRate !== null ||
+                    row.cacheRateTone === 'anomaly' ||
+                    (!cachePreset && !cacheObservation);
+                  const cacheRateToneClassName = showCacheRateTone
+                    ? getCacheRateToneClassName(row.cacheRateTone)
+                    : '';
                   const cacheRateLabel =
                     displayRate === null
                       ? t('common.not_set')
@@ -3366,11 +3370,11 @@ export function RequestEventsDetailsCard({
                     rate: cacheRateLabel,
                     tone: cacheRateToneLabel,
                   });
-                  const cacheRateCellDescription = !useLegacyTone && !cacheAnomalyLabel
-                    ? [cacheReadTokensLabel, displayRate !== null ? cacheRateLabel : null].filter(Boolean).join(' · ')
-                    : cacheAnomalyLabel
+                  const cacheRateCellDescription = cacheAnomalyLabel
                     ? `${cacheRateCellLabel} ${cacheAnomalyLabel}`
-                    : cacheRateCellLabel;
+                    : showCacheRateTone
+                      ? cacheRateCellLabel
+                      : cacheReadTokensLabel;
                   const longContextLabel = t('usage_stats.pricing_long_context');
                   const inputTokensCellLabel = row.longContext
                     ? `${inputTokensLabel} · ${longContextLabel}`
@@ -3746,7 +3750,7 @@ export function RequestEventsDetailsCard({
                         >
                           <span className={styles.requestEventsTokenValue}>
                             {cacheReadTokensLabel}
-                            {displayRate !== null && <small className={styles.analyticsChipMeta}> · {cacheRateLabel}</small>}
+                            {displayRate !== null && <small className={styles.requestEventsCacheRate}> · {cacheRateLabel}</small>}
                             {cacheAnomalyLabel && (
                               <span
                                 className={styles.requestEventsCacheAnomalyMarker}

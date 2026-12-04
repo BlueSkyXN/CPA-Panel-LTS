@@ -7,7 +7,7 @@ import json
 import os
 import re
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
@@ -44,6 +44,37 @@ INSTANCE = "synthetic-cache-instance"
 SESSION = "c" * 64
 NOW = datetime.now(timezone.utc).isoformat()
 OBS = {"version": 1, "read": {"state": "absent"}, "write": {"state": "present", "value": 0, "source": "input_tokens_details.cache_write_tokens"}}
+
+def assert_cache_rate_colors(page):
+    preset = page.get_by_test_id("request-events-cache-preset")
+    for theme in (None, "aurora-nebula", "aurora-dawn"):
+        page.evaluate("""theme => {
+            if (theme) document.documentElement.dataset.theme = theme;
+            else delete document.documentElement.dataset.theme;
+        }""", theme)
+        for cache_view in (False, True):
+            if cache_view:
+                preset.click()
+            colors = []
+            for tone, label in (("low", "Abnormal"), ("medium", "Borderline"), ("high", "Normal")):
+                cell = page.locator(
+                    f'tr[data-request-execution="measured-{tone}"] td[data-cache-rate-tone="{tone}"]'
+                )
+                colors.append(cell.evaluate("""cell => {
+                    const {color, backgroundColor} = getComputedStyle(cell);
+                    return {color, backgroundColor, rateColor: getComputedStyle(cell.querySelector('small')).color};
+                }"""))
+                assert label in cell.get_attribute("aria-label"), (theme, cache_view, tone)
+            missing = page.locator(
+                'tr[data-request-execution="execution-B"] td[data-cache-rate-tone="unavailable"]'
+            )
+            missing_bg = missing.evaluate("cell => getComputedStyle(cell).backgroundColor")
+            assert len({color['backgroundColor'] for color in colors}) == 3, (theme, cache_view, colors)
+            assert len({color['color'] for color in colors}) == 3, (theme, cache_view, colors)
+            assert all(color['backgroundColor'] != missing_bg for color in colors), (theme, cache_view, colors)
+            assert all(color['color'] == color['rateColor'] for color in colors), (theme, cache_view, colors)
+        preset.click()
+    page.evaluate("() => delete document.documentElement.dataset.theme")
 
 def payload(effort="high"):
     return {"known": True, "bytes": 2048, "fields": {"input": {"digest": "1" * 64}, "reasoning.effort": {"digest": ("2" if effort == "high" else "3") * 64, "value": effort}, "prompt_cache_key": {"digest": "4" * 64}}}
@@ -139,6 +170,15 @@ def main(argv: list[str] | None = None):
         "gpt-5.6-sol": {"details": [{"timestamp": NOW, "source": "synthetic", "auth_index": "B", "request_id": "execution-B", "diagnostics_id": TRACE, "diagnostics_instance_id": INSTANCE, "cache_observation": OBS, "tokens": {"input_tokens": 100, "output_tokens": 1, "total_tokens": 101, "cached_tokens": 0}, "failed": False}]},
         "gpt-5.6-shared": {"details": [{"timestamp": "2026-11-25T00:00:00Z", "source": "synthetic", "auth_index": "A", "trace_id": "shared-log", "diagnostics_instance_id": INSTANCE, "cache_observation": OBS, "tokens": {"input_tokens": 90, "output_tokens": 1, "total_tokens": 91, "cached_tokens": 0}, "failed": False}]},
     }}}}}
+    details = state.usage_payload["usage"]["apis"]["POST /v1/responses"]["models"]["gpt-5.6-sol"]["details"]
+    for offset, (tone, value) in enumerate((("low", 0), ("medium", 92), ("high", 97)), start=1):
+        details.append({
+            "timestamp": (datetime.fromisoformat(NOW) - timedelta(seconds=offset)).isoformat(),
+            "request_id": f"measured-{tone}",
+            "cache_observation": {**OBS, "read": {"state": "present", "value": value}},
+            "tokens": {"input_tokens": 100, "output_tokens": 1, "total_tokens": 101, "cached_tokens": value},
+            "failed": False,
+        })
     app_port, api_port = smoke.find_free_port(), smoke.find_free_port()
     app_url, api_url = f"http://127.0.0.1:{app_port}/management.html", f"http://127.0.0.1:{api_port}"
     artifacts = resolve_artifacts_dir(args.artifacts_dir)
@@ -160,6 +200,7 @@ def main(argv: list[str] | None = None):
             page.wait_for_url(re.compile(r".*#/$"), timeout=20000)
             page.goto(app_url + "?route=cache-smoke#/usage?range=all", wait_until="domcontentloaded")
             page.get_by_role("button", name="Show details here").click()
+            assert_cache_rate_colors(page)
             row = page.locator('tr[data-request-row-expanded]').first
             row.click()
             panel = page.locator('[data-cache-diagnostics="ready"]')
