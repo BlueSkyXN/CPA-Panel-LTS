@@ -1,4 +1,4 @@
-export type ProviderPolicyField = 'disable-cooling' | 'request-retry' | 'request-scoped-errors';
+export type ProviderPolicyField = 'disable-cooling' | 'request-retry' | 'request-scoped-errors' | 'allow-vertex-signatures';
 
 export interface RequestScopedErrorRule {
   status?: number;
@@ -15,6 +15,7 @@ export interface ProviderBehaviorOptions {
 }
 
 export interface ProviderRuntimePolicy {
+  allowVertexSignatures?: boolean;
   requestRetry?: number;
   requestScopedErrors?: RequestScopedErrorRule[];
   /** Explicit form intent: remove the local override, preserving an untouched null. */
@@ -61,7 +62,10 @@ export interface ApiKeyEntry {
   authIndex?: string;
 }
 
+export type ClaudeCacheTTL = '' | '5m' | '1h';
+
 export interface CloakConfig {
+  cacheTtl?: ClaudeCacheTTL;
   mode?: string;
   strictMode?: boolean;
   sensitiveWords?: string[];

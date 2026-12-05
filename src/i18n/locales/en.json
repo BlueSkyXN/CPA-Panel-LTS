@@ -2311,6 +2311,14 @@
           "passthrough_headers_desc": "Forward filtered upstream response headers to downstream clients",
           "disable_cooling": "Disable Cooling",
           "disable_cooling_desc": "Globally disable auth/model cooldown windows after failures",
+          "affinity_target": "Release bindings by",
+          "affinity_session_id": "Session ID",
+          "affinity_auth_index": "Credential index",
+          "affinity_name": "Credential file name",
+          "affinity_clear": "Release session bindings",
+          "affinity_confirm": "Release the session bindings for {{label}} “{{value}}”? Requests in progress will continue.",
+          "affinity_result": "Released {{removed}} bindings (cache {{cache_removed}}, LCP {{lcp_removed}}).",
+          "affinity_inactive": "Session affinity is inactive.",
           "session_affinity": "Session Affinity Routing",
           "ws_auth": "WebSocket Authentication",
           "ws_auth_desc": "Enable WebSocket authentication (/v1/ws)"
@@ -3068,6 +3076,7 @@
         "max": "Maximum",
         "auto": "Allow automatic budget"
       },
+      "cloakCacheTtl": "Claude cache lifetime",
       "cloakCacheUserId": "Cache user_id",
       "cloakCacheUserIdHint": "Reuse the Claude cloak user_id per API key",
       "fingerprintProfile": "Request fingerprint",
@@ -3250,6 +3259,9 @@
       }
     },
     "runtimePolicy": {
+      "vertexSignatures": "Allow Vertex thought signatures",
+      "allow": "Allow",
+      "deny": "Disallow",
       "title": "Advanced runtime policy",
       "description": "Inherit uses the parent group policy, then backend defaults. Overrides apply only to this entry.",
       "cooling": "Cooling",

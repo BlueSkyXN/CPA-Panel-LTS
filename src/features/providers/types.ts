@@ -183,6 +183,7 @@ export interface ApiKeyEntryInput {
 }
 
 export interface CloakInput {
+  cacheTtl?: import('@/types/provider').ClaudeCacheTTL;
   mode: string;
   strictMode: boolean;
   sensitiveWordsText: string;

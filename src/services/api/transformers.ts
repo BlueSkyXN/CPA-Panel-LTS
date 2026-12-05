@@ -188,6 +188,8 @@ const normalizeProviderKeyConfig = (item: unknown): ProviderKeyConfig | null => 
     const value = normalizeBoolean(record?.[wire]);
     if (value !== undefined) config[key] = value;
   }
+  const vertex = normalizeBoolean(record?.['allow-vertex-signatures']);
+  if (vertex !== undefined) config.allowVertexSignatures = vertex;
   const weight = readCredentialWeight(record?.weight);
   if (weight !== undefined) config.weight = weight;
   const priority = record?.priority;
@@ -219,6 +221,8 @@ const normalizeProviderKeyConfig = (item: unknown): ProviderKeyConfig | null => 
   const cloakRaw = record?.cloak;
   if (isRecord(cloakRaw)) {
     const cloak: CloakConfig = {};
+    const ttl = cloakRaw['cache-ttl'];
+    if (ttl === '5m' || ttl === '1h') cloak.cacheTtl = ttl;
     const mode = cloakRaw.mode;
     if (typeof mode === 'string' && mode.trim()) {
       cloak.mode = mode.trim();
@@ -275,6 +279,8 @@ const normalizeGeminiKeyConfig = (item: unknown): GeminiKeyConfig | null => {
   if (!trimmed) return null;
 
   const config: GeminiKeyConfig = { apiKey: trimmed, ...normalizeRuntimePolicy(record) };
+  const vertex = normalizeBoolean(record?.['allow-vertex-signatures']);
+  if (vertex !== undefined) config.allowVertexSignatures = vertex;
   const weight = readCredentialWeight(record?.weight);
   if (weight !== undefined) config.weight = weight;
   const priority = record?.priority;

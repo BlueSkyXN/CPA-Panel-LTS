@@ -180,6 +180,11 @@ export const CONFIG_FIELDS = {
     fullWidth: true,
     heading: true,
   },
+  claudeCloakCacheTtl: {
+    labelKey: 'providersPage.form.cloakCacheTtl',
+    yamlKey: 'upstream.claude.cloak.cache-ttl',
+    fullWidth: false,
+  },
   claudeHeaderUserAgent: {
     labelKey: 'config_management.visual.sections.headers.user_agent',
     yamlKey: 'claude-header-defaults.user-agent',
@@ -640,6 +645,7 @@ export const CONFIG_DOMAINS = [
       {
         id: 'claude',
         fields: [
+          'claudeCloakCacheTtl',
           'claudeHeaderUserAgent',
           'claudeHeaderPackageVersion',
           'claudeHeaderRuntimeVersion',

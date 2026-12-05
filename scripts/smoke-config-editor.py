@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -53,6 +54,14 @@ def flow_payload():
 
 
 class ConfigCore(base.MockCoreHandler):
+    def do_DELETE(self):
+        url = urlsplit(self.path)
+        if url.path == "/v8/management/routing/session-affinity":
+            self.state.record("DELETE", self.path)
+            self._send_json({"status": "ok", "removed": 3, "cache_removed": 2, "lcp_removed": 1, "active": True})
+            return
+        super().do_DELETE()
+
     def do_GET(self):
         if self.path == "/v0/management/flow-control":
             self.state.record("GET", self.path)
@@ -235,6 +244,26 @@ def run_payload_integrity_smoke(page, state):
         state.config_yaml = original
         page.reload()
         page.get_by_role('button', name='Visual Editor', exact=True).click()
+
+
+def run_session_affinity_smoke(page, state):
+    locate(page, 'routingSessionAffinity', 'routing.session-affinity')
+    field = page.locator('[data-config-field="routingSessionAffinity"]')
+    for param, label in [('session_id', 'Session ID'), ('auth_index', 'Credential index'), ('name', 'Credential file name')]:
+        if param != 'session_id':
+            field.get_by_role('button', name='Release bindings by', exact=True).click()
+            page.get_by_role('option', name=label, exact=True).click()
+        field.get_by_label(label, exact=True).fill('fixture-value')
+        clear = field.get_by_role('button', name='Release session bindings')
+        sent = len([r for r in state.requests if r.startswith("DELETE /v8/management/routing/session-affinity")])
+        clear.click()
+        page.get_by_role('dialog').get_by_role('button', name='Cancel', exact=True).click()
+        assert sum(r.startswith("DELETE /v8/management/routing/session-affinity") for r in state.requests) == sent
+        clear.click()
+        page.get_by_role('dialog').get_by_role('button', name='Confirm', exact=True).click()
+        field.get_by_text('Released 3 bindings (cache 2, LCP 1).', exact=True).wait_for()
+        requests = [r for r in state.requests if r.startswith("DELETE /v8/management/routing/session-affinity")]
+        assert len(requests) == sent + 1 and parse_qs(urlsplit(requests[-1].split(' ', 1)[1]).query) == {param: ['fixture-value']}
 
 
 def run_cache_affinity_smoke(page, state):
@@ -610,6 +639,7 @@ def run():
         page.wait_for_function("!document.querySelector('button[aria-label=\"Save\"]:not([disabled])')")
 
         run_payload_integrity_smoke(page, state)
+        run_session_affinity_smoke(page, state)
         run_cache_affinity_smoke(page, state)
         run_codex_outbound_smoke(page, state)
         run_zcode_context_usage_smoke(page, state)

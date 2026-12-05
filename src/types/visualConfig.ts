@@ -201,6 +201,7 @@ export type VisualConfigValues = FlowControlValues & {
   antigravitySensitiveWords: string[];
   devinSensitiveWords: string[];
   antigravitySignatureBypassStrict: boolean;
+  claudeCloakCacheTtl: import('./provider').ClaudeCacheTTL;
   claudeHeaderUserAgent: string;
   claudeHeaderPackageVersion: string;
   claudeHeaderRuntimeVersion: string;
@@ -306,6 +307,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   antigravitySensitiveWords: [],
   devinSensitiveWords: [],
   antigravitySignatureBypassStrict: false,
+  claudeCloakCacheTtl: '',
   claudeHeaderUserAgent: '',
   claudeHeaderPackageVersion: '',
   claudeHeaderRuntimeVersion: '',

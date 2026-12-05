@@ -664,3 +664,14 @@ requests:
     assert.equal(res.error?.code, 'visual_apply_failed', field);
   }
 });
+
+
+test('Claude cache TTL preserves sibling fields and can return to inheritance', () => {
+  const source = 'config-version: 8\nupstream:\n  claude:\n    cloak:\n      future: keep\n      cache-ttl: 5m\n';
+  assert.equal(run(source).values.claudeCloakCacheTtl, '5m');
+  const saved = run(source, () => ({ claudeCloakCacheTtl: '1h' }));
+  assert.equal(saved.error, undefined);
+  assert.deepEqual(parse(saved.output).upstream.claude.cloak, { future: 'keep', 'cache-ttl': '1h' });
+  const cleared = run(saved.output, () => ({ claudeCloakCacheTtl: '' }));
+  assert.deepEqual(parse(cleared.output).upstream.claude.cloak, { future: 'keep' });
+});

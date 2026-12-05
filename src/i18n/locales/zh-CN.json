@@ -2309,6 +2309,14 @@
           "passthrough_headers_desc": "将过滤后的上游响应 Header 转发给下游客户端",
           "disable_cooling": "禁用冷却调度",
           "disable_cooling_desc": "全局禁用认证/模型失败后的冷却窗口",
+          "affinity_target": "按什么清理绑定",
+          "affinity_session_id": "会话 ID",
+          "affinity_auth_index": "凭据索引",
+          "affinity_name": "凭据文件名",
+          "affinity_clear": "清理会话绑定",
+          "affinity_confirm": "清理{{label}}“{{value}}”的会话绑定？进行中的请求会继续执行。",
+          "affinity_result": "已清理 {{removed}} 个绑定，其中缓存 {{cache_removed}} 个、LCP {{lcp_removed}} 个。",
+          "affinity_inactive": "会话亲和性未启用。",
           "session_affinity": "会话亲和性路由",
           "ws_auth": "WebSocket 认证",
           "ws_auth_desc": "启用 WebSocket 连接认证 (/v1/ws)"
@@ -3066,6 +3074,7 @@
         "max": "最大",
         "auto": "允许自动预算"
       },
+      "cloakCacheTtl": "Claude 缓存时长",
       "cloakCacheUserId": "缓存 user_id",
       "cloakCacheUserIdHint": "按 API key 复用 Claude cloak 生成的 user_id",
       "fingerprintProfile": "请求指纹",
@@ -3248,6 +3257,9 @@
       }
     },
     "runtimePolicy": {
+      "vertexSignatures": "允许 Vertex 思考签名",
+      "allow": "允许",
+      "deny": "关闭",
       "title": "高级运行策略",
       "description": "继承使用所属分组策略，再回退到后端默认值。覆盖仅作用于当前条目。",
       "cooling": "冷却策略",

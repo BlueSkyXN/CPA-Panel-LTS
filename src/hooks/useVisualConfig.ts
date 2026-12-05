@@ -1878,6 +1878,7 @@ function getNextDirtyFields(
       'authAutoRefreshWorkers',
       'antigravitySignatureCacheEnabled',
       'antigravitySignatureBypassStrict',
+      'claudeCloakCacheTtl',
       'claudeHeaderUserAgent',
       'claudeHeaderPackageVersion',
       'claudeHeaderRuntimeVersion',
@@ -2200,6 +2201,7 @@ export function useVisualConfig() {
       const codexAbnormalReasoningHedgedRetry = asRecord(
         codexAbnormalReasoningRetry?.['hedged-retry']
       );
+      const cloakCacheTtl = asRecord(asRecord(parsed.claude)?.cloak)?.['cache-ttl'];
       const claudeHeaderDefaults = asRecord(parsed['claude-header-defaults']);
       const codexHeaderDefaults = asRecord(parsed['codex-header-defaults']);
       const codexAbnormalReasoningRetryAction = parseCodexAbnormalReasoningRetryAction(
@@ -2283,6 +2285,7 @@ export function useVisualConfig() {
         antigravitySensitiveWords: parseStringList(antigravity?.['sensitive-words']),
         devinSensitiveWords: parseStringList(asRecord(parsed.devin)?.['sensitive-words']),
 
+        claudeCloakCacheTtl: cloakCacheTtl === '5m' || cloakCacheTtl === '1h' ? cloakCacheTtl : '',
         claudeHeaderUserAgent:
           typeof claudeHeaderDefaults?.['user-agent'] === 'string'
             ? claudeHeaderDefaults['user-agent']
@@ -2693,6 +2696,12 @@ export function useVisualConfig() {
             values.devinSensitiveWords
           );
           deleteIfMapEmpty(doc, ['devin']);
+        }
+
+        if (dirtyFields.has('claudeCloakCacheTtl')) {
+          const path = ['claude', 'cloak', 'cache-ttl'];
+          if (values.claudeCloakCacheTtl) doc.setIn(path, values.claudeCloakCacheTtl);
+          else doc.deleteIn(path);
         }
 
         const claudeHeadersDirty =

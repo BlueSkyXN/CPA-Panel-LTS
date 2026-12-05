@@ -26,6 +26,20 @@ export function RuntimePolicyEditor({
   return (
     <Collapsible label={t(`${key}.title`)} aria-describedby={`${id}-description`}>
       <div className={styles.section}>
+        {value.vertexSignatures !== undefined && (
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor={`${id}-vertex-signatures`}>{t(`${key}.vertexSignatures`)}</label>
+            <Select id={`${id}-vertex-signatures`} ariaLabel={t(`${key}.vertexSignatures`)}
+              value={value.vertexSignatures} disabled={disabled}
+              options={[
+                { value: 'inherit', label: t(`${key}.inherit`) },
+                { value: 'enabled', label: t(`${key}.allow`) },
+                { value: 'disabled', label: t(`${key}.deny`) },
+              ]}
+              onChange={(mode) => onChange({ ...value, vertexSignatures: mode as RuntimePolicyDraft['vertexSignatures'] })}
+            />
+          </div>
+        )}
         <p id={`${id}-description`} className={styles.sectionDesc}>
           {t(`${key}.description`)}
         </p>

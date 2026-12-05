@@ -39,7 +39,7 @@ export function ConfigGroupSheet({ ref, target, disabled, onClose, onSaved }: Pr
       apiKey: '',
       ...normalizeRuntimePolicy(group),
       source: { ...target.source, keyIndex: undefined },
-    })
+    }, target.family === 'gemini' || target.family === 'interactions')
   );
   const [policy, setPolicy] = useState(initialPolicy);
   const [generation] = useState(() => apiClient.getConnectionGeneration());

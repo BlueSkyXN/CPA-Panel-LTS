@@ -90,7 +90,7 @@ function buildInitialForm(
       prefix: '',
       disabled: false,
       disableCooling: undefined,
-      runtimePolicy: readRuntimePolicy(),
+      runtimePolicy: readRuntimePolicy(undefined, brand === 'gemini' || brand === 'interactions'),
       priority: undefined,
       weight: undefined,
       models: [emptyModel()],
@@ -175,7 +175,7 @@ function buildInitialForm(
     prefix: cfg.prefix ?? '',
     disabled,
     disableCooling: cfg.disableCooling,
-    runtimePolicy: readRuntimePolicy(cfg),
+    runtimePolicy: readRuntimePolicy(cfg, brand === 'gemini' || brand === 'interactions'),
     ...pickProviderBehavior(cfg, brand),
     priority: cfg.priority,
     weight: cfg.weight,
@@ -206,6 +206,7 @@ function buildInitialForm(
           sensitiveWordsText: (cfg as ProviderKeyConfig).cloak?.sensitiveWords?.join('\n') ?? '',
           sensitiveWordsReplace: literalDraftFromMap(cfg.cloak?.sensitiveWordsReplace ?? {}),
           sensitivePatternsReplace: cfg.cloak?.sensitivePatternsReplace ?? [],
+          cacheTtl: cfg.cloak?.cacheTtl ?? '',
           cacheUserId: (cfg as ProviderKeyConfig).cloak?.cacheUserId === true,
         }
       : undefined,
@@ -948,6 +949,13 @@ export function BaseProviderForm({
                 placeholder="auto / always / never"
                 disabled={mutating}
               />
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor={`${fid}-cache-ttl`}>{t('providersPage.form.cloakCacheTtl')}</label>
+              <Select id={`${fid}-cache-ttl`} ariaLabel={t('providersPage.form.cloakCacheTtl')}
+                value={form.cloak.cacheTtl ?? ''} disabled={mutating}
+                options={[{ value: '', label: t('providersPage.runtimePolicy.inherit') }, { value: '5m', label: '5m' }, { value: '1h', label: '1h' }]}
+                onChange={(value) => updateCloak('cacheTtl', value as import('@/types/provider').ClaudeCacheTTL)} />
             </div>
             <label className={styles.checkboxRow}>
               <input
