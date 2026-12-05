@@ -17,6 +17,8 @@
     "invalid_pat": "请输入单行有效 PAT；Qoder PAT 必须以 pt- 开头。",
     "save_failed": "保存失败。请检查插件和连接状态；已有账号必须是对应供应商的 PAT/API key 账号。",
     "saved": "认证文件已保存。请获取模型并检查账号就绪状态；保存成功不代表凭据已通过供应商验证。",
+    "invalid_ollama_key": "请填写 Ollama Cloud API Key，移除空格或换行。",
+    "hint_ollama-cloud": "填写 Ollama Cloud 账号的 API Key。",
     "hint_codebuddy": "填写 CodeBuddy CLI 的 PAT 或兼容的 WorkBuddy 凭据，不是 CPA 客户端 API key。请从对应产品提供的凭据管理入口获取。",
     "hint_qoder": "填写 Qoder 的长期 pt- PAT，账号区域必须与当前实例一致，不要填写短期 Job Token。",
     "storage_hint": "凭据仅发送到当前 CPA 的管理接口，保存为服务器上的认证文件；不会保存在浏览器存储中。",
@@ -637,6 +639,7 @@
     "filename_copied": "文件名已复制",
     "filter_qoder": "Qoder",
     "filter_copilot": "Copilot",
+    "filter_ollama-cloud": "Ollama Cloud",
     "filter_codebuddy": "CodeBuddy",
     "filter_zcode-coding-plan": "ZCode",
     "search_delete_hint": "如需删除搜索结果，请选中匹配账户后使用批量删除。",
@@ -3415,6 +3418,20 @@
     "account_section_hint": "账号名单只会在渠道策略基础上进一步收窄，不能越过渠道限制。"
   },
   "plugin_quota": {
+    "ollama": {
+      "usage_unavailable": "近 7 天用量暂时无法获取。",
+      "included_balance": "套餐余额",
+      "included_allowance": "每月套餐额度",
+      "purchased_balance": "另购余额",
+      "requests_7d": "账号近 7 天请求数",
+      "usage_usd_7d": "账号近 7 天用量金额",
+      "input_tokens_7d": "近 7 天输入 Token",
+      "cached_input_tokens_7d": "近 7 天缓存输入 Token",
+      "output_tokens_7d": "近 7 天输出 Token",
+      "session": "会话额度",
+      "weekly": "每周额度",
+      "monthly": "每月额度"
+    },
     "title": "插件额度",
     "empty_title": "暂无插件凭证",
     "empty_desc": "连接插件账户后查看剩余额度。",
