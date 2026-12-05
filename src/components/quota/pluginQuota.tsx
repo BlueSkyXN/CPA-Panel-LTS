@@ -70,6 +70,9 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
       minute: '2-digit',
     });
     const copilot = quota.groups.some((group) => group.id === 'copilot-usage');
+    const ollama = quota.summary.some((metric) => metric.key === 'ollama_purchased_balance');
+    const missingOllamaUsage =
+      ollama && !quota.summary.some((metric) => metric.key === 'ollama_requests_7d');
     const renderReset = (date: Date) => (
       <time className={styles.reset} dateTime={date.toISOString()}>
         {t('plugin_quota.reset_at', { time: dateTime.format(date) })}
@@ -96,7 +99,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                   <span className={styles.metricLabel}>
                     {copilotMetric
                       ? t(`plugin_quota.copilot.${copilotMetric.labelKey}_remaining`)
-                      : metric.label}
+                      : metric.key.startsWith('ollama_')
+                        ? t(`plugin_quota.ollama.${metric.key.slice(7)}`, {
+                            defaultValue: metric.label,
+                          })
+                        : metric.label}
                   </span>
                   <span className={styles.metricAmount}>
                     <strong>
@@ -104,6 +111,9 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                         ? new Intl.NumberFormat(language, {
                             style: 'currency',
                             currency: metric.currency,
+                            ...(metric.key === 'ollama_usage_usd_7d' && {
+                              maximumFractionDigits: 8,
+                            }),
                           }).format(metric.value)
                         : number.format(metric.value)}
                     </strong>
@@ -122,10 +132,14 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
             })}
           </div>
         )}
+        {missingOllamaUsage && (
+          <div className={styles.empty}>{t('plugin_quota.ollama.usage_unavailable')}</div>
+        )}
         {!plan && !quota.summary.length && !quota.groups.length && (
           <div className={styles.empty}>{t('plugin_quota.empty_data')}</div>
         )}
         {quota.groups.map((group) => {
+          const isOllama = group.id === 'ollama-cloud';
           const isCopilot = group.id === 'copilot-usage';
           const firstReset = resetDate(group.buckets[0]?.resetTime);
           const commonReset =
@@ -148,7 +162,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                   bucket.label === bucket.id ? bucket.description || bucket.label : bucket.label;
                 const label = definition
                   ? t(`plugin_quota.copilot.${definition.labelKey}`)
-                  : fallbackLabel;
+                  : isOllama && bucket.window
+                    ? t(`plugin_quota.ollama.${bucket.window.toLowerCase()}`, {
+                        defaultValue: fallbackLabel,
+                      })
+                    : fallbackLabel;
                 const detail = isCopilot
                   ? copilotBucketDetail(bucket)
                   : { description: bucket.description, unlimited: false };
@@ -179,9 +197,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                         />
                       </div>
                     )}
-                    {detail.description && detail.description !== label && !detail.unlimited && (
-                      <div className={styles.description}>{detail.description}</div>
-                    )}
+                    {detail.description &&
+                      detail.description !== (isOllama ? fallbackLabel : label) &&
+                      !detail.unlimited && (
+                        <div className={styles.description}>{detail.description}</div>
+                      )}
                     {reset && renderReset(reset)}
                   </div>
                 );

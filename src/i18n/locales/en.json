@@ -17,6 +17,8 @@
     "invalid_pat": "Enter a valid single-line PAT. Qoder PATs must start with pt-.",
     "save_failed": "Save failed. Check the plugin and connection. Existing accounts must use this provider's PAT/API key credentials.",
     "saved": "Auth file saved. Fetch models and check account readiness; saving does not verify the credential with the provider.",
+    "invalid_ollama_key": "Enter an Ollama Cloud API key without spaces or line breaks.",
+    "hint_ollama-cloud": "Enter the API key from your Ollama Cloud account.",
     "hint_codebuddy": "Use a CodeBuddy CLI PAT or compatible WorkBuddy credential, not a CPA client API key. Obtain it from the credential management entry provided by that product.",
     "hint_qoder": "Use a long-lived Qoder pt- PAT for this instance's region, not a short-lived Job Token.",
     "storage_hint": "Credentials are sent only to this CPA Management API and saved as a server auth file, not in browser storage.",
@@ -637,6 +639,7 @@
     "filename_copied": "File name copied",
     "filter_qoder": "Qoder",
     "filter_copilot": "Copilot",
+    "filter_ollama-cloud": "Ollama Cloud",
     "filter_codebuddy": "CodeBuddy",
     "filter_zcode-coding-plan": "ZCode",
     "search_delete_hint": "To delete search results, select matching accounts and use batch delete.",
@@ -3417,6 +3420,20 @@
     "account_section_hint": "Account lists further narrow the channel policy; they never override it."
   },
   "plugin_quota": {
+    "ollama": {
+      "usage_unavailable": "Seven-day usage is temporarily unavailable.",
+      "included_balance": "Included balance",
+      "included_allowance": "Monthly allowance",
+      "purchased_balance": "Purchased balance",
+      "requests_7d": "Account requests · 7 days",
+      "usage_usd_7d": "Account usage value · 7 days",
+      "input_tokens_7d": "Input tokens · 7 days",
+      "cached_input_tokens_7d": "Cached input tokens · 7 days",
+      "output_tokens_7d": "Output tokens · 7 days",
+      "session": "Session",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
     "title": "Plugin Quota",
     "empty_title": "No Plugin Auth Files",
     "empty_desc": "Connect a plugin account to view its remaining quota.",

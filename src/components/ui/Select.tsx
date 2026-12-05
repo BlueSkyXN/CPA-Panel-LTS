@@ -16,6 +16,17 @@ import styles from './Select.module.scss';
 export interface SelectOption {
   value: string;
   label: string;
+  iconSrc?: string;
+}
+
+function renderOptionLabel({ label, iconSrc }: SelectOption) {
+  if (!iconSrc) return label;
+  return (
+    <>
+      <img src={iconSrc} alt="" className={styles.optionIcon} />
+      {label}
+    </>
+  );
 }
 
 interface SelectProps {
@@ -176,7 +187,7 @@ export function Select({
   const resolvedHighlightedIndex =
     highlightedIndex >= 0 ? highlightedIndex : selectedIndex >= 0 ? selectedIndex : options.length > 0 ? 0 : -1;
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
-  const displayText = selected?.label ?? placeholder ?? '';
+  const displayLabel = selected ? renderOptionLabel(selected) : (placeholder ?? '');
   const isPlaceholder = !selected && placeholder;
 
   const commitSelection = useCallback(
@@ -292,7 +303,7 @@ export function Select({
                   onKeyDown={handleKeyDown}
                   onClick={() => commitSelection(index)}
                 >
-                  {opt.label}
+                  {renderOptionLabel(opt)}
                 </button>
               );
             })}
@@ -327,7 +338,7 @@ export function Select({
           disabled={disabled}
         >
           <span className={`${styles.triggerText} ${isPlaceholder ? styles.placeholder : ''}`}>
-            {displayText}
+            {displayLabel}
           </span>
           <span className={styles.triggerIcon} aria-hidden="true">
             <IconChevronDown size={14} />

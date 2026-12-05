@@ -17,7 +17,7 @@ import {
   type AccountFormProvider,
 } from '../patProviders';
 import { CodingPlanLocalCredentialsHelp } from './CodingPlanLocalCredentialsHelp';
-import { parsePriorityValue } from '@/features/authFiles/constants';
+import { AUTH_FILE_ICONS, parsePriorityValue } from '@/features/authFiles/constants';
 import {
   MAX_CREDENTIAL_WEIGHT,
   parseCredentialWeightText,
@@ -36,6 +36,11 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
   const [provider, setProvider] = useState<AccountFormProvider>(
     isAccountFormProvider(initialProvider) ? initialProvider : 'codebuddy'
   );
+  const usesApiKey = provider === 'ollama-cloud' || provider === 'zcode-coding-plan';
+  const invalidKeyMessage =
+    provider === 'ollama-cloud'
+      ? 'pat_accounts.invalid_ollama_key'
+      : 'pat_accounts.invalid_api_key';
   const [label, setLabel] = useState(String(file?.label || file?.name || ''));
   const [pat, setPat] = useState('');
   const [deviceId, setDeviceId] = useState('');
@@ -151,8 +156,8 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
             ? 'pat_accounts.invalid_extra_models'
             : error instanceof Error && error.message === 'invalid_device_id'
               ? 'pat_accounts.invalid_device_id'
-              : provider === 'zcode-coding-plan'
-                ? 'pat_accounts.invalid_api_key'
+              : usesApiKey
+                ? invalidKeyMessage
                 : 'pat_accounts.invalid_pat'
         )
       );
@@ -201,8 +206,9 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
         const validationKey =
           error instanceof Error && error.message === 'invalid_device_id'
             ? 'pat_accounts.invalid_device_id'
-            : error instanceof Error && error.message === 'invalid_api_key'
-              ? 'pat_accounts.invalid_api_key'
+            : error instanceof Error &&
+                ['invalid_api_key', 'invalid_ollama_key'].includes(error.message)
+              ? invalidKeyMessage
               : error instanceof Error && error.message === 'invalid_pat'
                 ? 'pat_accounts.invalid_pat'
                 : 'pat_accounts.save_failed';
@@ -228,9 +234,7 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           <Button
             onClick={() => void save()}
             loading={saving}
-            disabled={
-              !enabled || !config || (!pat.trim() && !(file && provider === 'zcode-coding-plan'))
-            }
+            disabled={!enabled || !config || (!pat.trim() && !(file && usesApiKey))}
           >
             {t('common.save')}
           </Button>
@@ -243,6 +247,11 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           options={[
             { value: 'codebuddy', label: 'CodeBuddy' },
             { value: 'qoder', label: 'Qoder' },
+            {
+              value: 'ollama-cloud',
+              label: 'Ollama Cloud',
+              iconSrc: AUTH_FILE_ICONS['ollama-cloud'],
+            },
             { value: 'zcode-coding-plan', label: t('auth_files.filter_zcode-coding-plan') },
           ]}
           ariaLabel={t('pat_accounts.provider')}
@@ -268,17 +277,17 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
         onChange={(e) => setLabel(e.target.value)}
       />
       <Input
-        label={provider === 'zcode-coding-plan' ? t('pat_accounts.api_key_label') : 'PAT'}
+        label={usesApiKey ? t('pat_accounts.api_key_label') : 'PAT'}
         type="password"
         value={pat}
         autoComplete="new-password"
         spellCheck={false}
+        autoCapitalize="none"
+        autoCorrect="off"
         disabled={saving}
         onChange={(e) => setPat(e.target.value)}
         hint={t(
-          file && provider === 'zcode-coding-plan'
-            ? 'pat_accounts.keep_api_key_hint'
-            : `pat_accounts.hint_${provider}`
+          file && usesApiKey ? 'pat_accounts.keep_api_key_hint' : `pat_accounts.hint_${provider}`
         )}
       />
       {provider === 'zcode-coding-plan' && (
@@ -369,7 +378,7 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           {t('pat_accounts.coding_plan_logging_required')}
         </p>
       )}
-      {file && (
+      {file && provider !== 'ollama-cloud' && (
         <p className="hint">
           {t(
             provider === 'zcode-coding-plan'
