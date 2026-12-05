@@ -7,6 +7,7 @@ import { ProxyUrlField } from '@/components/common/ProxyUrlField';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { SessionAffinityControl } from './SessionAffinityControl';
 import { ToggleRow, FieldShell } from './ConfigFieldShells';
 import type {
   PayloadFilterRule,
@@ -52,6 +53,7 @@ export function useConfigFieldControls({
   const supportsAutoModel = useAuthStore((state) => state.supportsAutoModel);
   const autoCandidatesId = useId();
   const autoCandidatesHintId = useId();
+  const cacheTtlId = useId();
   const routingStrategyLabelId = useId();
   const routingStrategyHintId = `${routingStrategyLabelId}-hint`;
   const disableImageGenerationLabelId = useId();
@@ -482,6 +484,14 @@ export function useConfigFieldControls({
         />
       </div>
     ),
+    claudeCloakCacheTtl: (
+      <FieldShell label={t('providersPage.form.cloakCacheTtl')} htmlFor={cacheTtlId}>
+        <Select id={cacheTtlId} ariaLabel={t('providersPage.form.cloakCacheTtl')}
+          value={values.claudeCloakCacheTtl} disabled={disabled}
+          options={[{ value: '', label: t('providersPage.runtimePolicy.inherit') }, { value: '5m', label: '5m' }, { value: '1h', label: '1h' }]}
+          onChange={(ttl) => onChange({ claudeCloakCacheTtl: ttl as VisualConfigValues['claudeCloakCacheTtl'] })} />
+      </FieldShell>
+    ),
     claudeHeaderUserAgent: (
       <Input
         label={t('config_management.visual.sections.headers.user_agent')}
@@ -787,12 +797,15 @@ export function useConfigFieldControls({
       />
     ),
     routingSessionAffinity: (
+      <>
       <ToggleRow
         title={t('config_management.visual.sections.network.session_affinity')}
         checked={values.routingSessionAffinity}
         disabled={disabled}
         onChange={(routingSessionAffinity) => onChange({ routingSessionAffinity })}
       />
+      <SessionAffinityControl disabled={disabled} />
+      </>
     ),
     wsAuth: (
       <ToggleRow

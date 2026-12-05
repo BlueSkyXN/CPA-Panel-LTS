@@ -585,3 +585,48 @@ test('Claude replacement fields survive native API edits and explicit clearing',
   assert.deepEqual(current.cloak.sensitiveWordsReplace ?? {}, {});
   assert.deepEqual(current.cloak.sensitivePatternsReplace ?? [], []);
 });
+
+
+for (const [family, property, update] of [
+  ['gemini', 'geminiApiKeys', 'updateGeminiKey'],
+  ['interactions', 'interactionsApiKeys', 'updateInteractionsKey'],
+]) {
+  test(`${family} keeps inherited and explicit Vertex signature settings distinct`, async () => {
+    const { readRuntimePolicy, buildRuntimePolicy } = await vite.ssrLoadModule('/src/features/providers/runtimePolicy.ts');
+    core = installFakeV8Core(client.apiClient, { 'api-keys': {
+      [family]: [{ name: 'group', 'allow-vertex-signatures': true, future: 9, keys: [{ 'api-key': 'fixture', future: 7 }] }],
+    } });
+    const get = async () => (await readConfig())[property][0];
+    for (const [mode, expected] of [['enabled', true], ['disabled', false], ['inherit', undefined]]) {
+      const current = await get();
+      const policy = readRuntimePolicy(current, true);
+      await providers.providersApi[update](current.apiKey, current.baseUrl, {
+        ...current, ...buildRuntimePolicy({ ...policy, vertexSignatures: mode }),
+      });
+      const group = core.doc['api-keys'][family][0];
+      assert.equal(group['allow-vertex-signatures'], true);
+      assert.equal(group.keys[0]['allow-vertex-signatures'], expected);
+      assert.equal(group.keys[0].future, 7);
+      assert.equal(readRuntimePolicy(await get(), true).vertexSignatures, mode);
+    }
+    const current = await get();
+    await providers.providersApi.updateGroup(family, current.source, { name: 'group', baseUrl: '', allowVertexSignatures: false });
+    assert.equal((await get()).allowVertexSignatures, false);
+    assert.equal(core.doc['api-keys'][family][0].future, 9);
+    await providers.providersApi.updateGroup(family, (await get()).source, { name: 'group', baseUrl: '', inheritFields: ['allow-vertex-signatures'] });
+    assert.equal(core.doc['api-keys'][family][0]['allow-vertex-signatures'], undefined);
+  });
+}
+
+test('Claude key cache TTL preserves unrecognized cloak settings and clears the override', async () => {
+  core = installFakeV8Core(client.apiClient, { 'api-keys': { claude: [
+    { name: 'claude', keys: [{ 'api-key': 'fixture', cloak: { 'cache-ttl': '1h', future: 7 } }] },
+  ] } });
+  for (const ttl of ['5m', '']) {
+    const entry = (await readConfig()).claudeApiKeys[0];
+    await providers.providersApi.updateClaudeConfig(entry.apiKey, entry.baseUrl, { ...entry, cloak: { ...entry.cloak, cacheTtl: ttl } });
+    const cloak = core.doc['api-keys'].claude[0].keys[0].cloak;
+    assert.equal(cloak.future, 7);
+    assert.equal(cloak['cache-ttl'], ttl || undefined);
+  }
+});

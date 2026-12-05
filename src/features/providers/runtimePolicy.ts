@@ -7,6 +7,7 @@ import {
 } from './errorRules';
 
 export interface RuntimePolicyDraft {
+  vertexSignatures?: 'inherit' | 'enabled' | 'disabled';
   cooling: 'inherit' | 'enabled' | 'disabled';
   retry: string;
   errorsMode: 'inherit' | 'override';
@@ -15,14 +16,15 @@ export interface RuntimePolicyDraft {
 
 type RuntimePolicy = Pick<
   ProviderKeyConfig,
-  'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
+  'allowVertexSignatures' | 'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
 >;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function readRuntimePolicy(
-  config?: ProviderKeyConfig | GeminiKeyConfig | OpenAIProviderConfig
+  config?: ProviderKeyConfig | GeminiKeyConfig | OpenAIProviderConfig,
+  supportsVertexSignatures = false
 ): RuntimePolicyDraft {
   const source = config?.source;
   // A key inherits missing/null fields from its group. OpenAI policies live on the group itself.
@@ -34,11 +36,13 @@ export function readRuntimePolicy(
         ? keys[source.keyIndex]
         : {}
     : undefined;
+  const vertex = raw ? raw['allow-vertex-signatures'] : config?.allowVertexSignatures;
   const cooling = raw ? raw['disable-cooling'] : config?.disableCooling;
   const retry = raw ? raw['request-retry'] : config?.requestRetry;
   const errors = raw ? raw['request-scoped-errors'] : config?.requestScopedErrors;
 
   return {
+    ...(supportsVertexSignatures ? { vertexSignatures: vertex === true ? 'enabled' as const : vertex === false ? 'disabled' as const : 'inherit' as const } : {}),
     cooling: typeof cooling === 'boolean' ? (cooling ? 'disabled' : 'enabled') : 'inherit',
     retry: typeof retry === 'number' ? String(retry) : '',
     errorsMode: errors == null ? 'inherit' : 'override',
@@ -76,6 +80,8 @@ export function buildRuntimePolicy(
     requestRetry: undefined,
     ...(supportsErrors ? { requestScopedErrors: undefined } : {}),
   };
+  if (draft.vertexSignatures === 'inherit') result.inheritFields!.push('allow-vertex-signatures');
+  else if (draft.vertexSignatures) result.allowVertexSignatures = draft.vertexSignatures === 'enabled';
   if (draft.cooling === 'inherit') result.inheritFields!.push('disable-cooling');
   else result.disableCooling = draft.cooling === 'disabled';
   if (!draft.retry.trim()) result.inheritFields!.push('request-retry');

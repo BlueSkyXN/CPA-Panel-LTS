@@ -73,7 +73,7 @@ const applyPolicyIntent = (
   after: Record<string, unknown>
 ) => {
   if (!config.inheritFields) return;
-  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors'] as const) {
+  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures'] as const) {
     if (config.inheritFields.includes(field)) {
       if (raw[field] === null) next[field] = null;
       else delete next[field];
@@ -126,6 +126,7 @@ const serializeProviderKey = (config: ProviderKeyConfig, family: ProviderFamily)
     if (config.cloak.sensitivePatternsReplace !== undefined) {
       cloakPayload['sensitive-patterns-replace'] = config.cloak.sensitivePatternsReplace;
     }
+    if (config.cloak.cacheTtl) cloakPayload['cache-ttl'] = config.cloak.cacheTtl;
     if (config.cloak.cacheUserId) {
       cloakPayload['cache-user-id'] = true;
     }
@@ -178,6 +179,7 @@ const serializeVertexKey = (config: ProviderKeyConfig) => {
 
 const serializeGeminiKey = (config: GeminiKeyConfig) => {
   const payload: Record<string, unknown> = {
+    ...(config.allowVertexSignatures !== undefined && { 'allow-vertex-signatures': config.allowVertexSignatures }),
     'api-key': config.apiKey,
     ...serializeRuntimePolicy(config),
   };
@@ -519,6 +521,10 @@ const updateKey = async (
   const rawModels = keys[keyIndex].models ?? group.models;
   const rawKey = keys[keyIndex];
   keys[keyIndex] = applyProviderChanges(rawKey, before, after, group);
+  if (family === 'claude' && isRecord(rawKey.cloak) && isRecord(before.cloak) && after.cloak === undefined) {
+    const remaining = applyProviderChanges(rawKey.cloak, before.cloak, {});
+    if (Object.keys(remaining).length) keys[keyIndex].cloak = remaining;
+  }
   applyPolicyIntent(keys[keyIndex], rawKey, config, after);
   preserveModelMetadata(
     keys[keyIndex],
@@ -580,6 +586,10 @@ export const providersApi = {
       before['disable-cooling'] = group['disable-cooling'];
     const after = { ...before, ...serializeRuntimePolicy(changes, supportsErrors) };
     if (changes.disableCooling !== undefined) after['disable-cooling'] = changes.disableCooling;
+    if (family === 'gemini' || family === 'interactions') {
+      if (typeof group['allow-vertex-signatures'] === 'boolean') before['allow-vertex-signatures'] = group['allow-vertex-signatures'];
+      if (changes.allowVertexSignatures !== undefined) after['allow-vertex-signatures'] = changes.allowVertexSignatures;
+    }
     const next = applyProviderChanges(group, before, after);
     applyPolicyIntent(next, group, changes, after);
     next.name = changes.name.trim();

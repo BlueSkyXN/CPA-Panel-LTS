@@ -2316,6 +2316,14 @@
           "passthrough_headers_desc": "Передавать отфильтрованные upstream-заголовки ответа downstream-клиентам",
           "disable_cooling": "Отключить cooldown",
           "disable_cooling_desc": "Глобально отключить окна охлаждения auth/model после ошибок",
+          "affinity_target": "Критерий сброса привязки",
+          "affinity_session_id": "ID сессии",
+          "affinity_auth_index": "Индекс учётных данных",
+          "affinity_name": "Имя файла учётных данных",
+          "affinity_clear": "Сбросить привязки сессий",
+          "affinity_confirm": "Сбросить привязки для {{label}} «{{value}}»? Текущие запросы продолжат выполнение.",
+          "affinity_result": "Сброшено привязок: {{removed}} (кэш: {{cache_removed}}, LCP: {{lcp_removed}}).",
+          "affinity_inactive": "Привязка сессий отключена.",
           "session_affinity": "Маршрутизация с привязкой к сессии",
           "ws_auth": "Аутентификация WebSocket",
           "ws_auth_desc": "Включить аутентификацию WebSocket (/v1/ws)"
@@ -3073,6 +3081,7 @@
         "max": "Максимальный",
         "auto": "Разрешить автоматический бюджет"
       },
+      "cloakCacheTtl": "Срок хранения кэша Claude",
       "cloakCacheUserId": "Кэшировать user_id",
       "cloakCacheUserIdHint": "Переиспользовать Claude cloak user_id для каждого API-ключа",
       "fingerprintProfile": "Отпечаток запроса",
@@ -3255,6 +3264,9 @@
       }
     },
     "runtimePolicy": {
+      "vertexSignatures": "Разрешить подписи рассуждений Vertex",
+      "allow": "Разрешить",
+      "deny": "Запретить",
       "title": "Расширенная политика выполнения",
       "description": "Наследование использует политику родительской группы, затем настройки сервера по умолчанию. Переопределения действуют только для этой записи.",
       "cooling": "Охлаждение",

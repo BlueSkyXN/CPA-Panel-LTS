@@ -2309,6 +2309,14 @@
           "passthrough_headers_desc": "將過濾後的上游回應 Header 轉發給下游客戶端",
           "disable_cooling": "停用冷卻調度",
           "disable_cooling_desc": "全域停用驗證/模型失敗後的冷卻視窗",
+          "affinity_target": "依何種條件清除綁定",
+          "affinity_session_id": "工作階段 ID",
+          "affinity_auth_index": "憑證索引",
+          "affinity_name": "憑證檔名",
+          "affinity_clear": "清除工作階段綁定",
+          "affinity_confirm": "清除{{label}}「{{value}}」的工作階段綁定？進行中的請求會繼續執行。",
+          "affinity_result": "已清除 {{removed}} 個綁定，其中快取 {{cache_removed}} 個、LCP {{lcp_removed}} 個。",
+          "affinity_inactive": "工作階段親和性未啟用。",
           "session_affinity": "工作階段親和性路由",
           "ws_auth": "WebSocket 驗證",
           "ws_auth_desc": "啟用 WebSocket 連線驗證（/v1/ws）"
@@ -3066,6 +3074,7 @@
         "max": "最大",
         "auto": "允許自動預算"
       },
+      "cloakCacheTtl": "Claude 快取時長",
       "cloakCacheUserId": "快取 user_id",
       "cloakCacheUserIdHint": "按 API key 複用 Claude cloak 產生的 user_id",
       "fingerprintProfile": "請求指紋",
@@ -3248,6 +3257,9 @@
       }
     },
     "runtimePolicy": {
+      "vertexSignatures": "允許 Vertex 思考簽章",
+      "allow": "允許",
+      "deny": "關閉",
       "title": "進階執行策略",
       "description": "繼承使用所屬群組策略，再回退至後端預設值。覆寫僅套用於目前項目。",
       "cooling": "冷卻策略",

@@ -187,10 +187,11 @@ export const buildCloakConfig = (
     sensitiveWords: parseTextList(input.sensitiveWordsText),
     ...(input.sensitiveWordsReplace !== undefined || existing?.sensitiveWordsReplace !== undefined ? { sensitiveWordsReplace: input.sensitiveWordsReplace !== undefined ? replacements : existing?.sensitiveWordsReplace } : {}),
     ...(input.sensitivePatternsReplace !== undefined || existing?.sensitivePatternsReplace !== undefined ? { sensitivePatternsReplace: input.sensitivePatternsReplace ?? existing?.sensitivePatternsReplace } : {}),
+    ...(input.cacheTtl ? { cacheTtl: input.cacheTtl } : {}),
     cacheUserId: input.cacheUserId === true,
   };
   const untouched =
-    !cloak.mode && cloak.strictMode !== true && !cloak.sensitiveWords?.length && !cloak.cacheUserId &&
+    !cloak.cacheTtl && !cloak.mode && cloak.strictMode !== true && !cloak.sensitiveWords?.length && !cloak.cacheUserId &&
     !Object.keys(cloak.sensitiveWordsReplace ?? {}).length && !cloak.sensitivePatternsReplace?.length;
   return existing || !untouched ? cloak : undefined;
 };
