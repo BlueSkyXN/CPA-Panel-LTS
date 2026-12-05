@@ -1,13 +1,12 @@
 export type PatProvider = 'codebuddy' | 'qoder';
 
-// 添加账号表单支持的 provider：两家 PAT + zcode-coding-plan（内联 API key）。
-export type AccountFormProvider = PatProvider | 'zcode-coding-plan';
+export type AccountFormProvider = PatProvider | 'zcode-coding-plan' | 'ollama-cloud';
 
 export const isPatProvider = (value: unknown): value is PatProvider =>
   value === 'codebuddy' || value === 'qoder';
 
 export const isAccountFormProvider = (value: unknown): value is AccountFormProvider =>
-  isPatProvider(value) || value === 'zcode-coding-plan';
+  isPatProvider(value) || value === 'zcode-coding-plan' || value === 'ollama-cloud';
 
 export function newPatAuthFileName(provider: AccountFormProvider): string {
   // getRandomValues 在普通 HTTP 管理页面也可用；randomUUID 仅限安全上下文。
@@ -86,6 +85,12 @@ export function buildAccountAuth(
   previous?: Record<string, unknown>,
   extraModels?: string[]
 ): Record<string, unknown> {
+  if (provider === 'ollama-cloud') {
+    if (previous && previous.type !== provider) throw new Error('provider_mismatch');
+    const apiKey = value.trim() || (typeof previous?.api_key === 'string' ? previous.api_key : '');
+    if (!/^[!-~]+$/.test(apiKey)) throw new Error('invalid_ollama_key');
+    return { ...previous, type: provider, api_key: apiKey, label: label.trim() };
+  }
   if (provider === 'zcode-coding-plan') {
     if (previous && previous.type !== provider) throw new Error('provider_mismatch');
     const previousKey = typeof previous?.api_key === 'string' ? previous.api_key : '';

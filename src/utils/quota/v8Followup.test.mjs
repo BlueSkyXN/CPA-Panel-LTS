@@ -370,3 +370,26 @@ test('plugin quota uses descriptions as labels for Core SDK buckets without disp
   }
   assert.ok(markup.includes('aria-label="custom-quota-legacy"'), 'buckets without a description retain their fallback label');
 });
+
+test('Ollama quota keeps balances without usage and shows small dollar amounts and localized limits', async () => {
+  const { PLUGIN_CONFIG } = await load('components/quota/pluginQuota.tsx');
+  const { buildAntigravityQuotaGroups } = await load('utils/quota/builders.ts');
+  const { default: i18n } = await load('i18n/index.ts');
+  const t = i18n.getFixedT('zh-CN');
+  const groups = buildAntigravityQuotaGroups({ groups: [{ displayName: 'Ollama Cloud', buckets: [
+    { window: 'Session', description: 'Session', remainingFraction: 0, resetTime: '2030-01-02T00:00:00Z' },
+  ] }] });
+  const balance = {key: 'ollama_purchased_balance', label: 'Purchased balance', value: 0, format: 'currency', currency: 'USD'};
+  const render = (summary) => renderToStaticMarkup(PLUGIN_CONFIG.renderQuotaItems(
+    {groups, summary, subscription: null}, t, { styles: {}, QuotaProgressBar: () => null }));
+  const partial = render([balance]);
+  assert.ok(partial.includes(t('plugin_quota.ollama.usage_unavailable')));
+  assert.ok(partial.includes(t('plugin_quota.ollama.purchased_balance')));
+  assert.ok(partial.includes(t('plugin_quota.ollama.session')));
+  assert.ok(!partial.includes('>Session<'));
+  assert.ok(partial.includes('aria-valuenow="0"'));
+  const complete = render([balance, {key: 'ollama_requests_7d', label: 'Requests', value: 0},
+    {key: 'ollama_usage_usd_7d', label: 'Usage', value: 0.0001234, format: 'currency', currency: 'USD'}]);
+  assert.ok(complete.includes('0.0001234'));
+  assert.ok(!complete.includes(t('plugin_quota.ollama.usage_unavailable')));
+});
