@@ -10,6 +10,7 @@ import iconIflow from '@/assets/icons/iflow.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import iconKimiLight from '@/assets/icons/kimi-light.svg';
+import iconOllama from '@/assets/icons/ollama.svg';
 import iconQoder from '@/assets/icons/qoder.svg';
 import iconQwen from '@/assets/icons/qwen.svg';
 import iconZai from '@/assets/icons/zai.svg';
@@ -106,6 +107,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   kimi: iconKimiLight,
   devin: iconDevin,
   meta: iconMeta,
+  'ollama-cloud': iconOllama,
   qoder: iconQoder,
   qwen: iconQwen,
   'zcode-coding-plan': iconZai,

@@ -17,7 +17,7 @@ import {
   type AccountFormProvider,
 } from '../patProviders';
 import { CodingPlanLocalCredentialsHelp } from './CodingPlanLocalCredentialsHelp';
-import { parsePriorityValue } from '@/features/authFiles/constants';
+import { AUTH_FILE_ICONS, parsePriorityValue } from '@/features/authFiles/constants';
 import {
   MAX_CREDENTIAL_WEIGHT,
   parseCredentialWeightText,
@@ -247,7 +247,11 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           options={[
             { value: 'codebuddy', label: 'CodeBuddy' },
             { value: 'qoder', label: 'Qoder' },
-            { value: 'ollama-cloud', label: 'Ollama Cloud' },
+            {
+              value: 'ollama-cloud',
+              label: 'Ollama Cloud',
+              iconSrc: AUTH_FILE_ICONS['ollama-cloud'],
+            },
             { value: 'zcode-coding-plan', label: t('auth_files.filter_zcode-coding-plan') },
           ]}
           ariaLabel={t('pat_accounts.provider')}
