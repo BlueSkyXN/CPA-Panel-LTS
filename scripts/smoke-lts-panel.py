@@ -6550,12 +6550,18 @@ def run_login_scroll_smoke(browser: Any, app_url: str) -> None:
 
     page = browser.new_page(locale="en-US", viewport={"width": 1440, "height": 480})
     try:
-        for login_url in (app_url, INDEX_HTML.as_uri()):
+        for login_url, custom_address in ((app_url, False), (app_url, True), (INDEX_HTML.as_uri(), False)):
             page.goto(f"{login_url}#/login", wait_until="domcontentloaded")
             if login_url == app_url:
                 base = app_url.removesuffix("/management.html")
                 expect(page.get_by_text(base, exact=True)).to_be_visible()
+                if custom_address:
+                    toggle = page.get_by_role("checkbox", name="Custom Connection URL:", exact=True)
+                    page.locator("label").filter(has=toggle).click()
+                    expect(toggle).to_be_checked()
+                    page.get_by_placeholder("Eg: https://example.com:8317").fill(base)
             else:
+                expect(page.get_by_role("checkbox", name="Custom Connection URL:", exact=True)).to_have_count(0)
                 address = page.get_by_role("textbox", name="Connection Address", exact=True)
                 expect(address).to_have_value("")
                 expect(address).to_have_attribute("required", "")
@@ -6566,6 +6572,7 @@ def run_login_scroll_smoke(browser: Any, app_url: str) -> None:
             expect(page.get_by_alt_text("Logo", exact=True)).to_be_in_viewport(ratio=1)
             page.mouse.wheel(0, 900)
             expect(page.get_by_role("button", name="Login", exact=True)).to_be_in_viewport(ratio=1)
+            expect(page.get_by_role("button", name="Saved instance connections", exact=True)).to_be_in_viewport(ratio=1)
     finally:
         page.close()
 
