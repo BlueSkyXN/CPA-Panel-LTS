@@ -26,10 +26,20 @@ class AuthenticatedCore(baseline.MockCoreHandler):
         if self.path in ['/v0/management/flow-control', '/v0/management/flow-control/events']:
             config_smoke.ConfigCore.do_GET(self)
             return
-        if urlparse(self.path).path == '/v8/management/config' and getattr(self.state, 'reject_config', False):
-            self._send_json({'error': 'temporarily unavailable'}, status=503)
-            return
-        if urlparse(self.path).path == '/v0/management/usage/query/capabilities' and getattr(self.state, 'query_mode', False):
+        path = urlparse(self.path).path
+        if path == '/v8/management/config.yaml':
+            if getattr(self.state, 'reject_config', False):
+                self._send_json({'error': 'temporarily unavailable'}, status=503)
+                return
+            delayed = getattr(self.state, 'pending_probe', None)
+            if delayed is not None:
+                self.state.pending_probe = None
+                started, release = delayed
+                started.set()
+                if not release.wait(timeout=10):
+                    self._send_json({'error': 'connection probe timed out'}, status=504)
+                    return
+        if path == '/v0/management/usage/query/capabilities' and getattr(self.state, 'query_mode', False):
             self._send_json({'version': 1, 'bound': 'synthetic-query-bound', 'now_ms': int(time.time() * 1000), 'models': [], 'max_page_size': 200})
             return
         try:
@@ -167,11 +177,15 @@ def run(file_mode=False, flow_only=False):
         current('Core A')
         toggle('Core B')
         b.reject_config = False
-        b.arm_delayed_config_response()
-        toggle('Core B')
-        expect(page.get_by_role('checkbox', name='Keep Core B connected')).to_be_checked()
-        toggle('Core B')
-        b.release_delayed_config.set()
+        probe_started, probe_release = threading.Event(), threading.Event()
+        b.pending_probe = (probe_started, probe_release)
+        try:
+            toggle('Core B')
+            expect(page.get_by_role('checkbox', name='Keep Core B connected')).to_be_checked()
+            assert probe_started.wait(timeout=5), 'Core B did not receive the connection probe'
+            toggle('Core B')
+        finally:
+            probe_release.set()
         expect(page.locator('iframe[title="Core B"]')).to_have_count(0)
 
         # Independent on/off is not selection. B connects in the background.
@@ -192,7 +206,7 @@ def run(file_mode=False, flow_only=False):
 
         # Keeping a session connected must not keep a hidden observation stream running.
         fa = frame('Core A')
-        fa.evaluate("location.hash = '#/flow-control'")
+        fa.evaluate("location.hash = '#/analytics/flow'")
         fa.get_by_role('button', name='Observe live', exact=True).click()
         fa.wait_for_function('flowConnections.started === 1')
         for resume_count in [2, 3]:
