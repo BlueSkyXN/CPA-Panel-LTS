@@ -2833,7 +2833,11 @@
     "clear_login_title": "Локальные данные входа",
     "clear_login_desc": "Очистите локально сохранённые данные входа и выполните выход.",
     "clear_login_button": "Очистить данные входа",
-    "clear_login_confirm": "Очистить локальные данные входа и выйти?"
+    "clear_login_confirm": "Очистить локальные данные входа и выйти?",
+    "models_search": "Поиск по модели или псевдониму",
+    "models_no_matches": "Подходящих моделей нет",
+    "other_models": "Другие",
+    "copy_value": "Скопировать {{value}}"
   },
   "notification": {
     "debug_updated": "Настройки отладки обновлены",

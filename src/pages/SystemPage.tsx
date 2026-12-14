@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { IconGithub, IconBookOpen, IconExternalLink, IconCode } from '@/components/ui/icons';
+import { copyToClipboard } from '@/utils/clipboard';
 import {
   useAuthStore,
   useConfigStore,
@@ -68,15 +70,40 @@ export function SystemPage() {
   const [requestLogTouched, setRequestLogTouched] = useState(false);
   const [requestLogSaving, setRequestLogSaving] = useState(false);
   const [checkingVersion, setCheckingVersion] = useState(false);
+  const [modelSearch, setModelSearch] = useState('');
 
   const versionTapCount = useRef(0);
   const versionTapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const otherLabel = useMemo(
-    () => (i18n.language?.toLowerCase().startsWith('zh') ? '其他' : 'Other'),
-    [i18n.language]
+    () => t('system_info.other_models', { defaultValue: i18n.language?.toLowerCase().startsWith('zh') ? '其他' : 'Other' }),
+    [i18n.language, t]
   );
-  const groupedModels = useMemo(() => classifyModels(models, { otherLabel }), [models, otherLabel]);
+  const filteredModels = useMemo(() => {
+    const query = modelSearch.trim().toLowerCase();
+    if (!query) return models;
+    return models.filter(
+      (model) =>
+        model.name.toLowerCase().includes(query) ||
+        (model.alias ?? '').toLowerCase().includes(query) ||
+        (model.displayName ?? '').toLowerCase().includes(query) ||
+        (model.description ?? '').toLowerCase().includes(query)
+    );
+  }, [models, modelSearch]);
+  const groupedModels = useMemo(
+    () => classifyModels(filteredModels, { otherLabel }),
+    [filteredModels, otherLabel]
+  );
+
+  const handleCopyModelName = useCallback(
+    async (name: string) => {
+      const copied = await copyToClipboard(name);
+      if (copied) {
+        showNotification(t('notification.link_copied', { defaultValue: 'Copied to clipboard' }), 'success', 1800);
+      }
+    },
+    [showNotification, t]
+  );
   const requestLogEnabled = config?.requestLog ?? false;
   const requestLogDirty = requestLogDraft !== requestLogEnabled;
   const canEditRequestLog = auth.connectionStatus === 'connected' && Boolean(config);
@@ -451,6 +478,17 @@ export function SystemPage() {
           }
         >
           <p className={styles.sectionDescription}>{t('system_info.models_desc')} {t('system_info.models_refresh_hint')}</p>
+          {models.length > 0 && (
+            <div className={styles.modelSearchRow}>
+              <Input
+                type="search"
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                placeholder={t('system_info.models_search')}
+                aria-label={t('system_info.models_search')}
+              />
+            </div>
+          )}
           {modelStatus && (
             <div className={`status-badge ${modelStatus.type}`}>{modelStatus.message}</div>
           )}
@@ -459,6 +497,8 @@ export function SystemPage() {
             <div className="hint">{t('common.loading')}</div>
           ) : models.length === 0 ? (
             <div className="hint">{t('system_info.models_empty')}</div>
+          ) : groupedModels.length === 0 ? (
+            <div className="hint">{t('system_info.models_no_matches')}</div>
           ) : (
             <div className="item-list">
               {groupedModels.map((group) => {
@@ -476,10 +516,13 @@ export function SystemPage() {
                     </div>
                     <div className={styles.modelTags}>
                       {group.items.map((model) => (
-                        <span
+                        <button
+                          type="button"
                           key={`${model.name}-${model.alias ?? 'default'}`}
                           className={styles.modelTag}
-                          title={model.description || ''}
+                          title={model.description || t('system_info.copy_value', { value: model.name })}
+                          aria-label={t('system_info.copy_value', { value: model.name })}
+                          onClick={() => void handleCopyModelName(model.name)}
                         >
                           <span className={styles.modelName}>{model.name}</span>
                           {(model.alias || model.displayName) && (
@@ -487,7 +530,7 @@ export function SystemPage() {
                               {model.alias || model.displayName}
                             </span>
                           )}
-                        </span>
+                        </button>
                       ))}
                     </div>
                   </div>

@@ -2826,7 +2826,11 @@
     "clear_login_title": "本地登录信息",
     "clear_login_desc": "清理本地保存的登录信息并退出登录。",
     "clear_login_button": "清理登录信息",
-    "clear_login_confirm": "确认清理本地登录信息并退出登录？"
+    "clear_login_confirm": "确认清理本地登录信息并退出登录？",
+    "models_search": "搜索模型或别名",
+    "models_no_matches": "没有匹配的模型",
+    "other_models": "其他",
+    "copy_value": "复制 {{value}}"
   },
   "notification": {
     "debug_updated": "调试设置已更新",
