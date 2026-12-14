@@ -95,88 +95,141 @@ const normalizeRequestedAuthFileNames = (names: string[]): string[] => {
   return normalized;
 };
 
-const normalizeBatchFileNames = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return [];
-  return normalizeRequestedAuthFileNames(value.map((item) => String(item ?? '')));
-};
+const normalizeBatchReceipt = (
+  kind: 'upload' | 'delete',
+  payload: AuthFileBatchUploadResponse | AuthFileBatchDeleteResponse | undefined,
+  requestedNames: string[]
+): { status: 'ok' | 'partial'; count: number; files: string[]; failed: AuthFileBatchFailure[] } => {
+  const errorMessage =
+    kind === 'upload' ? 'Invalid credential upload receipt' : 'Invalid credential delete receipt';
+  if (!isRecord(payload)) {
+    throw new TypeError(errorMessage);
+  }
+  const rawCount =
+    kind === 'upload'
+      ? (payload as AuthFileBatchUploadResponse).uploaded
+      : (payload as AuthFileBatchDeleteResponse).deleted;
+  const rawFiles = payload.files;
+  const rawFailed = payload.failed;
 
-const normalizeBatchFailures = (value: unknown): AuthFileBatchFailure[] => {
-  if (!Array.isArray(value)) return [];
+  // The v8 single-file handler acknowledges success with `{ status: "ok" }` without list/count fields.
+  if (
+    requestedNames.length === 1 &&
+    payload.status === 'ok' &&
+    rawCount === undefined &&
+    rawFiles === undefined &&
+    rawFailed === undefined
+  ) {
+    return { status: 'ok', count: 1, files: [requestedNames[0].trim()], failed: [] };
+  }
 
-  return value.reduce<AuthFileBatchFailure[]>((result, item) => {
-    if (!item || typeof item !== 'object') return result;
-    const entry = item as Record<string, unknown>;
-    const name = String(entry.name ?? '').trim();
-    const error =
-      typeof entry.error === 'string'
-        ? entry.error.trim()
-        : typeof entry.message === 'string'
-          ? entry.message.trim()
-          : '';
+  if (rawFailed !== undefined && !Array.isArray(rawFailed)) {
+    throw new TypeError(errorMessage);
+  }
+  const failed: AuthFileBatchFailure[] = [];
+  if (Array.isArray(rawFailed)) {
+    for (const item of rawFailed) {
+      if (!isRecord(item) || typeof item.name !== 'string') {
+        throw new TypeError(errorMessage);
+      }
+      const name = item.name.trim();
+      if (!name) {
+        throw new TypeError(errorMessage);
+      }
+      const error =
+        typeof item.error === 'string'
+          ? item.error.trim()
+          : typeof item.message === 'string'
+            ? item.message.trim()
+            : '';
+      failed.push({ name, error: error || 'Unknown error' });
+    }
+  }
 
-    if (!name && !error) return result;
-    result.push({ name, error: error || 'Unknown error' });
-    return result;
-  }, []);
+  if (!Array.isArray(rawFiles)) {
+    throw new TypeError(errorMessage);
+  }
+  const files: string[] = [];
+  for (const item of rawFiles) {
+    if (typeof item !== 'string') {
+      throw new TypeError(errorMessage);
+    }
+    const name = item.trim();
+    if (!name) {
+      throw new TypeError(errorMessage);
+    }
+    files.push(name);
+  }
+
+  if (typeof rawCount !== 'number' || !Number.isSafeInteger(rawCount) || rawCount !== files.length) {
+    throw new TypeError(errorMessage);
+  }
+  const expectedStatus: 'ok' | 'partial' = failed.length > 0 ? 'partial' : 'ok';
+  if (payload.status !== expectedStatus) {
+    throw new TypeError(errorMessage);
+  }
+
+  const requestedCounts = new Map<string, number>();
+  for (const rawName of requestedNames) {
+    const name = rawName.trim();
+    if (!name) {
+      throw new TypeError(errorMessage);
+    }
+    requestedCounts.set(name, (requestedCounts.get(name) ?? 0) + 1);
+  }
+
+  const succeededSet = new Set<string>();
+  const seenCounts = new Map<string, number>();
+  for (const name of files) {
+    if (!requestedCounts.has(name)) {
+      throw new TypeError(errorMessage);
+    }
+    succeededSet.add(name);
+    seenCounts.set(name, (seenCounts.get(name) ?? 0) + 1);
+  }
+
+  for (const entry of failed) {
+    if (!requestedCounts.has(entry.name) || succeededSet.has(entry.name)) {
+      throw new TypeError(errorMessage);
+    }
+    seenCounts.set(entry.name, (seenCounts.get(entry.name) ?? 0) + 1);
+  }
+
+  if (files.length + failed.length !== requestedNames.length || seenCounts.size !== requestedCounts.size) {
+    throw new TypeError(errorMessage);
+  }
+  for (const [name, expectedCount] of requestedCounts.entries()) {
+    if (seenCounts.get(name) !== expectedCount) {
+      throw new TypeError(errorMessage);
+    }
+  }
+
+  return { status: expectedStatus, count: files.length, files, failed };
 };
 
 const normalizeBatchUploadResponse = (
   payload: AuthFileBatchUploadResponse | undefined,
   requestedNames: string[]
 ): AuthFileBatchUploadResult => {
-  // The v8 single-file handler acknowledges success without a file list.
-  if (
-    requestedNames.length === 1 &&
-    payload?.status === 'ok' &&
-    payload.uploaded === undefined &&
-    payload.files === undefined &&
-    payload.failed === undefined
-  ) {
-    return { status: 'ok', uploaded: 1, files: [...requestedNames], failed: [] };
-  }
-  const failed = normalizeBatchFailures(payload?.failed);
-  if (
-    !payload ||
-    typeof payload !== 'object' ||
-    payload.status !== (failed.length ? 'partial' : 'ok') ||
-    !Array.isArray(payload.files) ||
-    !payload.files.every((name): name is string => typeof name === 'string') ||
-    payload.uploaded !== payload.files.length ||
-    payload.uploaded + failed.length !== requestedNames.length
-  ) {
-    throw new TypeError('Invalid credential upload receipt');
-  }
-  return { status: payload.status, uploaded: payload.uploaded, files: payload.files, failed };
+  const receipt = normalizeBatchReceipt('upload', payload, requestedNames);
+  return {
+    status: receipt.status,
+    uploaded: receipt.count,
+    files: receipt.files,
+    failed: receipt.failed,
+  };
 };
 
 const normalizeBatchDeleteResponse = (
   payload: AuthFileBatchDeleteResponse | undefined,
   requestedNames: string[]
 ): AuthFileBatchDeleteResult => {
-  const failed = normalizeBatchFailures(payload?.failed);
-  const filesFromPayload = normalizeBatchFileNames(payload?.files);
-  // Only the single-name endpoint confirms success without returning names or a count.
-  const singleOk =
-    requestedNames.length === 1 &&
-    payload?.status === 'ok' &&
-    payload.deleted === undefined &&
-    payload.files === undefined &&
-    failed.length === 0;
-  const requested = new Set(requestedNames);
-  const failedNames = new Set(failed.map((item) => item.name));
-  const confirmed = filesFromPayload.filter(
-    (name) => requested.has(name) && !failedNames.has(name)
-  );
-  const files = singleOk
-    ? [...requestedNames]
-    : payload?.deleted === filesFromPayload.length
-      ? confirmed
-      : [];
+  const receipt = normalizeBatchReceipt('delete', payload, requestedNames);
   return {
-    status: payload?.status ?? (failed.length > 0 ? 'partial' : 'ok'),
-    deleted: files.length,
-    files,
-    failed,
+    status: receipt.status,
+    deleted: receipt.count,
+    files: receipt.files,
+    failed: receipt.failed,
   };
 };
 

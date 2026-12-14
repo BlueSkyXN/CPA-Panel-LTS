@@ -183,6 +183,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
     async (options?: LoadFilesOptions) => {
       const background = options?.background === true;
       const requestId = ++loadRequestIdRef.current;
+      const revision = apiClient.getConnectionRevision();
 
       if (background) {
         setRefreshing(true);
@@ -193,15 +194,19 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
       try {
         const data = await authFilesApi.list();
-        if (requestId !== loadRequestIdRef.current) return;
+        if (requestId !== loadRequestIdRef.current || revision !== apiClient.getConnectionRevision()) {
+          return;
+        }
         setFiles(data?.files || []);
         setError('');
       } catch (err: unknown) {
-        if (requestId !== loadRequestIdRef.current) return;
+        if (requestId !== loadRequestIdRef.current || revision !== apiClient.getConnectionRevision()) {
+          return;
+        }
         const errorMessage = err instanceof Error ? err.message : t('notification.refresh_failed');
         setError(errorMessage);
       } finally {
-        if (requestId === loadRequestIdRef.current) {
+        if (requestId === loadRequestIdRef.current && revision === apiClient.getConnectionRevision()) {
           setLoading(false);
           setRefreshing(false);
         }
@@ -283,6 +288,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         if (revision !== apiClient.getConnectionRevision()) return;
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         showNotification(`${t('notification.upload_failed')}: ${errorMessage}`, 'error');
+        await loadFiles({ background: true });
       } finally {
         uploadPendingRef.current = false;
         setUploading(false);
@@ -308,6 +314,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
             if (revision !== apiClient.getConnectionRevision()) return;
             if (!result.files.length) {
               showNotification(t('notification.delete_failed'), 'error');
+              await loadFiles({ background: true });
               return;
             }
             applyDeletedFiles(result.files);
@@ -316,13 +323,14 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
             if (revision !== apiClient.getConnectionRevision()) return;
             const errorMessage = err instanceof Error ? err.message : '';
             showNotification(`${t('notification.delete_failed')}: ${errorMessage}`, 'error');
+            await loadFiles({ background: true });
           } finally {
             setDeleting(null);
           }
         },
       });
     },
-    [applyDeletedFiles, showConfirmation, showNotification, t]
+    [applyDeletedFiles, loadFiles, showConfirmation, showNotification, t]
   );
 
   const handleDeleteAll = useCallback(
@@ -401,7 +409,12 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
             if (success === 0) {
               showNotification(t('notification.delete_failed'), 'error');
+              await loadFiles({ background: true });
               return;
+            }
+            if (failed > 0) {
+              await loadFiles({ background: true });
+              if (revision !== apiClient.getConnectionRevision()) return;
             }
 
             if (!isFiltered && !isProblemOnly && !isDisabledOnly) {
@@ -476,13 +489,14 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
             if (revision !== apiClient.getConnectionRevision()) return;
             const errorMessage = err instanceof Error ? err.message : '';
             showNotification(`${t('notification.delete_failed')}: ${errorMessage}`, 'error');
+            await loadFiles({ background: true });
           } finally {
             setDeletingAll(false);
           }
         },
       });
     },
-    [applyDeletedFiles, files, showConfirmation, showNotification, t]
+    [applyDeletedFiles, files, loadFiles, showConfirmation, showNotification, t]
   );
 
   const handleDownload = useCallback(
@@ -704,6 +718,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
             if (success === 0) {
               showNotification(t('notification.delete_failed'), 'error');
+              await loadFiles({ background: true });
             } else if (failed === 0) {
               showNotification(
                 `${t('auth_files.delete_all_success')} (${success})`,
@@ -718,18 +733,20 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
                 }),
                 'warning'
               );
+              await loadFiles({ background: true });
             }
           } catch (err: unknown) {
             if (revision !== apiClient.getConnectionRevision()) return;
             const errorMessage = err instanceof Error ? err.message : '';
             showNotification(`${t('notification.delete_failed')}: ${errorMessage}`, 'error');
+            await loadFiles({ background: true });
           } finally {
             setDeletingAll(false);
           }
         },
       });
     },
-    [applyDeletedFiles, showConfirmation, showNotification, t]
+    [applyDeletedFiles, loadFiles, showConfirmation, showNotification, t]
   );
 
   return {
