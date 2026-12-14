@@ -114,11 +114,15 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
         })
         .catch((error: unknown) => {
           if (current === generation.current) {
-            setAccountLoadError(error instanceof Error && error.message === 'account_load_failed');
+            const isAccountLoadFailed =
+              error instanceof Error && error.message === 'account_load_failed';
+            setAccountLoadError(isAccountLoadFailed);
             setConfigError(
-              error instanceof Error && error.message === 'coding_plan_upgrade_required'
-                ? 'coding_plan_upgrade_required'
-                : 'plugin_unavailable'
+              isAccountLoadFailed
+                ? ''
+                : error instanceof Error && error.message === 'coding_plan_upgrade_required'
+                  ? 'coding_plan_upgrade_required'
+                  : 'plugin_unavailable'
             );
           }
         });
@@ -396,8 +400,10 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           })}
         </p>
       )}
-      {enabled && !config && !configError && <p role="status">{t('pat_accounts.loading')}</p>}
-      {(!enabled || configError) && (
+      {enabled && !config && !configError && !accountLoadError && (
+        <p role="status">{t('pat_accounts.loading')}</p>
+      )}
+      {(!enabled || configError || accountLoadError) && (
         <div className="error-box" role="alert">
           {t(
             accountLoadError && !configError

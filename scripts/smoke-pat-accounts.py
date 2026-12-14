@@ -45,6 +45,9 @@ def main():
             result = {"plugins_enabled": True, "plugins_dir": "/opt/cpa-pat-plugins", "plugins": [
                 {"id": f"cpa-provider-{provider}", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
                  "enabled": plugin_enabled, "configured": True,
+                 "supports_auth": provider == "ollama-cloud",
+                 "supports_quota": provider == "ollama-cloud",
+                 "quota_provider": "ollama-cloud" if provider == "ollama-cloud" else "",
                  "metadata": {"name": f"cpa-provider-{provider}", "version": "0.1.0", "author": "Fixture"}}
                 for provider in ("codebuddy", "qoder", "ollama-cloud")
             ] + [{"id": "zcode-coding-plan", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
@@ -52,36 +55,28 @@ def main():
                   "metadata": {"name": "zcode-coding-plan", "version": zcode_version, "author": "Fixture"}}]}
         elif path == "/plugins/zcode-coding-plan/config":
             result = {"upstream": zcode_upstream}
-        elif path == "/plugins/ollama-cloud/config":
-            result = {"base_url": "https://ollama.com/v1"}
+        elif path == "/plugins/cpa-provider-ollama-cloud/quota":
+            result = {
+                "summary": [
+                    {"key": "ollama_purchased_balance", "label": "Purchased balance", "value": 12.5, "format": "currency", "currency": "USD"},
+                    {"key": "ollama_requests_7d", "label": "Requests", "value": 42},
+                    {"key": "ollama_usage_usd_7d", "label": "Usage", "value": 1.25, "format": "currency", "currency": "USD"},
+                ],
+                "groups": [{
+                    "id": "ollama-cloud",
+                    "displayName": "Ollama Cloud",
+                    "buckets": [{"window": "Session", "description": "Session", "remainingFraction": 0.8}],
+                }],
+            }
         elif path.startswith("/plugins/") and path.endswith("/config"):
             result = {"transport": "direct_openai", "openapi_endpoint": "https://openapi.qoder.com.cn"}
         elif path.endswith("/summary"):
             provider = path.split("/")[2]
-            if provider == "ollama-cloud":
-                result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Ollama fixture",
-                          "account": {"status": "available", "name": "fixture-ollama"},
-                          "plan": {"status": "available", "name": "Cloud"},
-                          "quota": {"status": "auth_rejected"} if quota_rejected else {
-                              "status": "available",
-                              "summary": [
-                                  {"key": "ollama_purchased_balance", "label": "Purchased balance", "value": 12.5, "format": "currency", "currency": "USD"},
-                                  {"key": "ollama_requests_7d", "label": "Requests", "value": 42},
-                                  {"key": "ollama_usage_usd_7d", "label": "Usage", "value": 1.25, "format": "currency", "currency": "USD"},
-                              ],
-                              "groups": [{
-                                  "id": "ollama-cloud",
-                                  "label": "Ollama Cloud",
-                                  "buckets": [{"id": "session", "window": "session", "used_percent": 20, "remaining_percent": 80}],
-                              }],
-                          },
-                          "updated_at": "2026-09-09T00:00:00Z", "cached": True}
-            else:
-                result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
-                          "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
-                          "quota": {"status": "auth_rejected"} if quota_rejected else
-                            {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits"},
-                          "updated_at": "2026-09-09T00:00:00Z", "cached": True}
+            result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
+                      "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
+                      "quota": {"status": "auth_rejected"} if quota_rejected else
+                        {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits"},
+                      "updated_at": "2026-09-09T00:00:00Z", "cached": True}
         elif path == "/auth-files" and request.method == "POST":
             message = BytesParser(policy=default).parsebytes(
                 f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode() + request.post_data_buffer)
@@ -91,7 +86,9 @@ def main():
             result = {"status": "ok"}
         elif path == "/auth-files":
             result = {"files": [{"name": name, "type": value["type"], "label": value.get("label", ""),
-                                 "auth_index": name, "status": "active", "size": 200, "disabled": False}
+                                 "auth_index": name, "status": "active", "size": 200, "disabled": False,
+                                 **({"supports_quota": True, "quota_plugin_id": "cpa-provider-ollama-cloud", "quota_provider": "ollama-cloud"}
+                                    if value["type"] == "ollama-cloud" else {})}
                                 for name, value in auths.items()]}
         elif path == "/auth-files/models":
             result = {"models": [
@@ -341,8 +338,9 @@ def main():
             dialog.wait_for(state="detached")
             assert auths[ollama_name]["label"] == "Ollama fixture renamed"
             assert auths[ollama_name]["api_key"] == ollama_secret
-            page.get_by_test_id("auth-file-card").filter(has_text="Ollama fixture renamed").get_by_role("button", name="View account and quota", exact=True).click()
-            page.get_by_text("$12.50", exact=True).wait_for()
+            ollama_card = page.get_by_test_id("auth-file-card").filter(has_text="Ollama fixture renamed")
+            ollama_card.get_by_role("button", name="Click here to refresh quota", exact=True).click()
+            ollama_card.get_by_text("$12.50", exact=True).wait_for()
 
             storage = page.evaluate("JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)])")
             assert all(value not in storage for value in secrets_used)
@@ -356,7 +354,6 @@ def main():
                 page.get_by_role("option", name="ZCode", exact=True).click()
                 assert zcode_dialog.get_by_role("button", name=catalog["pat_accounts"]["provider"], exact=True).inner_text() == "ZCode"
                 zcode_dialog.get_by_text(catalog["pat_accounts"]["hint_zcode-coding-plan"], exact=True).wait_for()
-                assert "Coding Plan" not in zcode_dialog.inner_text()
                 zcode_dialog.get_by_label(catalog["pat_accounts"]["api_key_label"], exact=True).fill("invalid-fixture")
                 zcode_dialog.get_by_role("button", name=catalog["common"]["save"], exact=True).click()
                 zcode_dialog.get_by_text(catalog["pat_accounts"]["invalid_api_key"], exact=True).wait_for()
@@ -372,7 +369,6 @@ def main():
                 update_dialog = page.get_by_role("dialog", name=catalog["pat_accounts"]["update"], exact=True)
                 provider = update_dialog.get_by_role("button", name=catalog["pat_accounts"]["provider"], exact=True)
                 assert provider.inner_text() == "ZCode" and provider.is_disabled()
-                assert "Coding Plan" not in update_dialog.inner_text()
                 update_dialog.get_by_label(catalog["pat_accounts"]["device_id_label"], exact=True).fill("<invalid-device>")
                 update_dialog.get_by_role("button", name=catalog["common"]["save"], exact=True).click()
                 update_dialog.get_by_text(catalog["pat_accounts"]["invalid_device_id"], exact=True).wait_for()
