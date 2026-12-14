@@ -1,4 +1,5 @@
 import { obfuscatedStorage } from './secureStorage';
+import { optionalLocalStorage, optionalSessionStorage } from './optionalStorage';
 import { STORAGE_KEY_AUTH } from '@/utils/constants';
 import { normalizeApiBase } from '@/utils/connection';
 import { generateId, isRecord } from '@/utils/helpers';
@@ -124,7 +125,7 @@ export function writeResidentLock(locked: boolean): void {
 
 /** 先成功写入档案，再清理旧认证存储；不把一个标签页的选择广播给其他标签页。 */
 export function migrateLegacyConnection(): void {
-  if (localStorage.getItem(PROFILES_KEY) !== null) return;
+  if (optionalLocalStorage.getItem(PROFILES_KEY) !== null) return;
   const raw = obfuscatedStorage.getItem(STORAGE_KEY_AUTH);
   const state = isRecord(raw) && isRecord(raw.state) ? raw.state : {};
   const legacyBase = obfuscatedStorage.getItem('apiBase') || obfuscatedStorage.getItem('apiUrl');
@@ -153,18 +154,20 @@ export function migrateLegacyConnection(): void {
     ...(remember ? { managementKey: key } : {}),
   };
   saveProfile(profile);
-  if (!sessionStorage.getItem(TAB_SESSION_KEY)) {
-    sessionStorage.setItem(
+  if (!optionalSessionStorage.getItem(TAB_SESSION_KEY)) {
+    optionalSessionStorage.setItem(
       TAB_SESSION_KEY,
       JSON.stringify({
         state: { profileId: profile.id, apiBase: profile.apiBase, rememberPassword: remember },
         version: 1,
       })
     );
-    if (localStorage.getItem('isLoggedIn') === 'true') sessionStorage.setItem('isLoggedIn', 'true');
+    if (optionalLocalStorage.getItem('isLoggedIn') === 'true') {
+      optionalSessionStorage.setItem('isLoggedIn', 'true');
+    }
   }
   [STORAGE_KEY_AUTH, 'apiBase', 'apiUrl', 'managementKey', 'isLoggedIn'].forEach((key) =>
-    localStorage.removeItem(key)
+    optionalLocalStorage.removeItem(key)
   );
 }
 
@@ -176,7 +179,7 @@ export function prepareHandoff(
   previousId?: string
 ): void {
   // 旧文档仍可持久化自己的状态；只写独立交接记录，由新文档接管普通会话。
-  sessionStorage.setItem(
+  optionalSessionStorage.setItem(
     HANDOFF_KEY,
     JSON.stringify({
       profileId: profile.id,
@@ -191,8 +194,8 @@ export function prepareHandoff(
 }
 
 function restoreHandoff(): string | null {
-  const raw = sessionStorage.getItem(HANDOFF_KEY);
-  sessionStorage.removeItem(HANDOFF_KEY);
+  const raw = optionalSessionStorage.getItem(HANDOFF_KEY);
+  optionalSessionStorage.removeItem(HANDOFF_KEY);
   if (!raw) return null;
   let handoff: Record<string, unknown>;
   let apiBase: string;
@@ -223,12 +226,12 @@ function restoreHandoff(): string | null {
     apiBase,
     rememberPassword: handoff.rememberPassword,
   };
-  sessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify({ state, version: 1 }));
-  sessionStorage.setItem('isLoggedIn', 'true');
-  sessionStorage.setItem('cpa-session-path', handoff.path as string);
+  optionalSessionStorage.setItem(TAB_SESSION_KEY, JSON.stringify({ state, version: 1 }));
+  optionalSessionStorage.setItem('isLoggedIn', 'true');
+  optionalSessionStorage.setItem('cpa-session-path', handoff.path as string);
   if (typeof handoff.previousId === 'string')
-    sessionStorage.setItem('cpa-previous-profile', handoff.previousId);
-  else sessionStorage.removeItem('cpa-previous-profile');
+    optionalSessionStorage.setItem('cpa-previous-profile', handoff.previousId);
+  else optionalSessionStorage.removeItem('cpa-previous-profile');
   return JSON.stringify({ state: { ...state, managementKey: handoff.managementKey }, version: 1 });
 }
 
@@ -252,11 +255,10 @@ export const tabAuthStorage = {
         : null;
       return frameAuthState;
     }
-    if (typeof sessionStorage === 'undefined') return null;
     const handoff = restoreHandoff();
     if (handoff) return handoff;
     migrateLegacyConnection();
-    const raw = sessionStorage.getItem(TAB_SESSION_KEY);
+    const raw = optionalSessionStorage.getItem(TAB_SESSION_KEY);
     if (!raw) return null;
     try {
       const data: unknown = JSON.parse(raw);
@@ -278,16 +280,14 @@ export const tabAuthStorage = {
       frameAuthState = value;
       return;
     }
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(TAB_SESSION_KEY, value);
+    optionalSessionStorage.setItem(TAB_SESSION_KEY, value);
   },
   removeItem: () => {
     if (isConnectionFrame()) {
       frameAuthState = null;
       return;
     }
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.removeItem(TAB_SESSION_KEY);
-      sessionStorage.removeItem(HANDOFF_KEY);
-    }
+    optionalSessionStorage.removeItem(TAB_SESSION_KEY);
+    optionalSessionStorage.removeItem(HANDOFF_KEY);
   },
 };

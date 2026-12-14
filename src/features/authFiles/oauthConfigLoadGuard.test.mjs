@@ -267,23 +267,59 @@ test('disables OAuth card writes and exposes retry after a load failure', () => 
   }
 });
 
-test('preserves OAuth model-alias force mapping in both wire variants', () => {
+test('preserves OAuth model-alias force mapping, displayName, and openapi in both wire variants', () => {
   const normalized = normalizeOauthModelAlias({
     'oauth-model-alias': {
       codex: [
-        { name: 'gpt-source', alias: 'gpt-alias', 'force-mapping': true },
-        { name: 'gpt-source-2', alias: 'gpt-alias-2', forceMapping: false },
+        {
+          name: 'gpt-source',
+          alias: 'gpt-alias',
+          'force-mapping': true,
+          'display-name': 'GPT Source',
+          openapi: true,
+        },
+        {
+          name: 'gpt-source-2',
+          alias: 'GPT-Source-2',
+          forceMapping: false,
+          displayName: 'GPT Source 2',
+          openapi: false,
+        },
       ],
     },
   });
 
   assert.deepEqual(normalized.codex, [
-    { name: 'gpt-source', alias: 'gpt-alias', forceMapping: true },
-    { name: 'gpt-source-2', alias: 'gpt-alias-2', forceMapping: false },
+    {
+      name: 'gpt-source',
+      alias: 'gpt-alias',
+      forceMapping: true,
+      displayName: 'GPT Source',
+      openapi: true,
+    },
+    {
+      name: 'gpt-source-2',
+      alias: 'GPT-Source-2',
+      forceMapping: false,
+      displayName: 'GPT Source 2',
+      openapi: false,
+    },
   ]);
   assert.deepEqual(serializeOauthModelAliases(normalized.codex), [
-    { name: 'gpt-source', alias: 'gpt-alias', 'force-mapping': true },
-    { name: 'gpt-source-2', alias: 'gpt-alias-2', 'force-mapping': false },
+    {
+      name: 'gpt-source',
+      alias: 'gpt-alias',
+      'force-mapping': true,
+      'display-name': 'GPT Source',
+      openapi: true,
+    },
+    {
+      name: 'gpt-source-2',
+      alias: 'GPT-Source-2',
+      'force-mapping': false,
+      'display-name': 'GPT Source 2',
+      openapi: false,
+    },
   ]);
 });
 

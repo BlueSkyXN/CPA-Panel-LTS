@@ -1,5 +1,6 @@
 import type { ConnectionStatus } from '@/types';
 import type { ConnectionProfile } from '@/services/storage/connectionProfiles';
+import { optionalSessionStorage } from '@/services/storage/optionalStorage';
 
 export const SESSION_PARAM = 'cpa-session';
 
@@ -88,13 +89,13 @@ export function getManagedConnection() {
 export function sessionWasLoggedIn(): boolean {
   return isConnectionFrame()
     ? Boolean(getManagedConnection())
-    : sessionStorage.getItem('isLoggedIn') === 'true';
+    : optionalSessionStorage.getItem('isLoggedIn') === 'true';
 }
 
 export function setSessionLoggedIn(value: boolean): void {
   if (isConnectionFrame()) return;
-  if (value) sessionStorage.setItem('isLoggedIn', 'true');
-  else sessionStorage.removeItem('isLoggedIn');
+  if (value) optionalSessionStorage.setItem('isLoggedIn', 'true');
+  else optionalSessionStorage.removeItem('isLoggedIn');
 }
 
 export function connectionFrameUrl(id: string, path: string): string {

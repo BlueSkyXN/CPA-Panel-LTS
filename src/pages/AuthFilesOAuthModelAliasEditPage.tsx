@@ -392,6 +392,8 @@ export function AuthFilesOAuthModelAliasEditPage() {
         seenAlias.add(aliasKey);
         const normalizedEntry: OAuthModelAliasEntry = { name, alias };
         if (entry.fork) normalizedEntry.fork = true;
+        if (entry.displayName !== undefined) normalizedEntry.displayName = entry.displayName;
+        if (entry.openapi !== undefined) normalizedEntry.openapi = entry.openapi;
         if (typeof entry.forceMapping === 'boolean') {
           normalizedEntry.forceMapping = entry.forceMapping;
         }

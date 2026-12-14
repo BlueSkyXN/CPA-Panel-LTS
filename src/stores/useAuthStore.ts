@@ -20,6 +20,7 @@ import { pluginsApi } from '@/services/api/plugins';
 import { flowControlApi } from '@/services/api/flowControl';
 import { parseFlowCapabilities } from '@/lts/flowControl/model';
 import { useConfigStore } from './useConfigStore';
+import { useNotificationStore } from './useNotificationStore';
 import { useUsageStatsStore } from './useUsageStatsStore';
 import { useModelsStore } from './useModelsStore';
 import { useQuotaStore } from './useQuotaStore';
@@ -319,12 +320,14 @@ export const useAuthStore = create<AuthStoreState>()(
         // 新标签页多一次注定失败的认证请求。
         if (managed && reason !== 'unauthorized') {
           writeResidentLock(true);
+          useNotificationStore.getState().clearSession();
           usePluginMutationStore.getState().clearLocks();
           managed.host.disconnect(managed.id, window);
           return;
         }
         const wasAuthenticated = get().isAuthenticated;
         restoreSessionPromise = null;
+        useNotificationStore.getState().clearSession();
         apiClient.clearConfig();
         usePluginMutationStore.getState().clearLocks();
         useConfigStore.getState().clearCache();

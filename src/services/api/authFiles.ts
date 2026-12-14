@@ -456,8 +456,11 @@ export const normalizeOauthModelAlias = (
         if (!name || !alias) return null;
         const fork = entry.fork === true;
         const forceMappingValue = entry['force-mapping'] ?? entry.forceMapping;
+        const displayName = entry['display-name'] ?? entry.displayName;
         const normalizedEntry: OAuthModelAliasEntry = { name, alias };
         if (fork) normalizedEntry.fork = true;
+        if (typeof displayName === 'string') normalizedEntry.displayName = displayName;
+        if (typeof entry.openapi === 'boolean') normalizedEntry.openapi = entry.openapi;
         if (typeof forceMappingValue === 'boolean') {
           normalizedEntry.forceMapping = forceMappingValue;
         }
@@ -489,6 +492,8 @@ export const serializeOauthModelAliases = (
       alias: entry.alias,
     };
     if (entry.fork) payload.fork = true;
+    if (entry.displayName !== undefined) payload['display-name'] = entry.displayName;
+    if (entry.openapi !== undefined) payload.openapi = entry.openapi;
     if (typeof entry.forceMapping === 'boolean') {
       payload['force-mapping'] = entry.forceMapping;
     }
