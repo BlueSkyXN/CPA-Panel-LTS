@@ -87,6 +87,7 @@ export const TYPE_COLORS: Record<string, ThemeColors> = {
   vertex: { bg: '#e4edfd', text: '#2b5fbc' },
   'zcode-coding-plan': { bg: '#e3f4ea', text: '#137a4d' },
   codebuddy: { bg: '#efeafd', text: '#5b3df0' },
+  'ollama-cloud': { bg: '#f1f5f9', text: '#1e293b', border: '1px solid #cbd5e1' },
   qoder: { bg: '#e5f9ec', text: '#14964b' },
   copilot: { bg: '#eaeef2', text: '#24292f' },
   empty: { bg: '#f5f5f5', text: '#616161' },

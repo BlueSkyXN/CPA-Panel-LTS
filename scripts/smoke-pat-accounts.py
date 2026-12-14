@@ -46,21 +46,42 @@ def main():
                 {"id": f"cpa-provider-{provider}", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
                  "enabled": plugin_enabled, "configured": True,
                  "metadata": {"name": f"cpa-provider-{provider}", "version": "0.1.0", "author": "Fixture"}}
-                for provider in ("codebuddy", "qoder")
+                for provider in ("codebuddy", "qoder", "ollama-cloud")
             ] + [{"id": "zcode-coding-plan", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
                   "enabled": plugin_enabled, "configured": True,
                   "metadata": {"name": "zcode-coding-plan", "version": zcode_version, "author": "Fixture"}}]}
         elif path == "/plugins/zcode-coding-plan/config":
             result = {"upstream": zcode_upstream}
+        elif path == "/plugins/ollama-cloud/config":
+            result = {"base_url": "https://ollama.com/v1"}
         elif path.startswith("/plugins/") and path.endswith("/config"):
             result = {"transport": "direct_openai", "openapi_endpoint": "https://openapi.qoder.com.cn"}
         elif path.endswith("/summary"):
             provider = path.split("/")[2]
-            result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
-                      "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
-                      "quota": {"status": "auth_rejected"} if quota_rejected else
-                        {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits"},
-                      "updated_at": "2026-09-09T00:00:00Z", "cached": True}
+            if provider == "ollama-cloud":
+                result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Ollama fixture",
+                          "account": {"status": "available", "name": "fixture-ollama"},
+                          "plan": {"status": "available", "name": "Cloud"},
+                          "quota": {"status": "auth_rejected"} if quota_rejected else {
+                              "status": "available",
+                              "summary": [
+                                  {"key": "ollama_purchased_balance", "label": "Purchased balance", "value": 12.5, "format": "currency", "currency": "USD"},
+                                  {"key": "ollama_requests_7d", "label": "Requests", "value": 42},
+                                  {"key": "ollama_usage_usd_7d", "label": "Usage", "value": 1.25, "format": "currency", "currency": "USD"},
+                              ],
+                              "groups": [{
+                                  "id": "ollama-cloud",
+                                  "label": "Ollama Cloud",
+                                  "buckets": [{"id": "session", "window": "session", "used_percent": 20, "remaining_percent": 80}],
+                              }],
+                          },
+                          "updated_at": "2026-09-09T00:00:00Z", "cached": True}
+            else:
+                result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
+                          "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
+                          "quota": {"status": "auth_rejected"} if quota_rejected else
+                            {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits"},
+                          "updated_at": "2026-09-09T00:00:00Z", "cached": True}
         elif path == "/auth-files" and request.method == "POST":
             message = BytesParser(policy=default).parsebytes(
                 f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode() + request.post_data_buffer)
@@ -125,8 +146,8 @@ def main():
             page.get_by_role("button", name=re.compile(r"^(Login|Connect)$", re.I)).click()
             page.wait_for_url(re.compile(r".*#/$"))
             page.goto(base + "#/auth-files")
-            page.get_by_role("button", name="Add account", exact=True).click()
-            dialog = page.get_by_role("dialog", name="Add account")
+            page.get_by_role("button", name="Add plugin account", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_label("Account label").fill("Fixture account")
             dialog.get_by_label("PAT", exact=True).fill(secrets_used[0])
             dialog.get_by_role("button", name="Save", exact=True).click()
@@ -152,8 +173,8 @@ def main():
             page.get_by_text("Credential rejected; update PAT", exact=True).wait_for()
             assert page.get_by_text("0 credits", exact=True).count() == 0
 
-            page.get_by_role("button", name="Add account", exact=True).click()
-            dialog = page.get_by_role("dialog", name="Add account")
+            page.get_by_role("button", name="Add plugin account", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_role("button", name="Provider", exact=True).click()
             page.get_by_role("option", name="Qoder", exact=True).click()
             dialog.get_by_label("PAT", exact=True).fill("invalid-fixture")
@@ -212,8 +233,8 @@ def main():
             page.screenshot(path=str(output / "auth-file-models-mobile.png"), animations="disabled")
             models_dialog.get_by_role("button", name="Close", exact=True).last.click()
             models_dialog.wait_for(state="detached")
-            page.get_by_role("button", name="Add account", exact=True).click()
-            dialog = page.get_by_role("dialog", name="Add account")
+            page.get_by_role("button", name="Add plugin account", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_text(re.compile("Core plugin support is unconfirmed")).wait_for()
             assert dialog.get_by_role("button", name="Save", exact=True).is_disabled()
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
@@ -224,8 +245,8 @@ def main():
             dialog.get_by_text(re.compile("Instance: direct_https")).wait_for()
             dialog.get_by_role("button", name="Cancel", exact=True).click()
             # 新建、编辑及清除额外模型；编辑不重新填写账号凭据。
-            page.get_by_role("button", name="Add account", exact=True).click()
-            dialog = page.get_by_role("dialog", name="Add account")
+            page.get_by_role("button", name="Add plugin account", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_role("button", name="Provider", exact=True).click()
             page.get_by_role("option", name="ZCode", exact=True).click()
             dialog.get_by_label("Account label").fill("ZCode fixture")
@@ -293,6 +314,36 @@ def main():
             dialog.get_by_role("button", name="Save", exact=True).click()
             dialog.wait_for(state="detached")
             assert auths[zcode_name]["exmodel"] == ["glm-5.3-flashx"], "unedited list overwrote newer server settings"
+            # Ollama Cloud: create, validate blank/space key, preserve key on label-only edit, verify quota & icon.
+            quota_rejected = False
+            page.get_by_role("button", name="Add plugin account", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Add plugin account")
+            dialog.get_by_role("button", name="Provider", exact=True).click()
+            page.get_by_role("option", name="Ollama Cloud", exact=True).click()
+            dialog.get_by_label("Account label").fill("Ollama fixture")
+            dialog.get_by_label("API key", exact=True).fill("invalid key with space")
+            dialog.get_by_role("button", name="Save", exact=True).click()
+            dialog.get_by_text("Enter an Ollama Cloud API key without spaces or line breaks.", exact=True).wait_for()
+            ollama_secret = "ollama-fixture-api-key"
+            secrets_used.append(ollama_secret)
+            dialog.get_by_label("API key", exact=True).fill(ollama_secret)
+            dialog.get_by_role("button", name="Save", exact=True).click()
+            dialog.wait_for(state="detached")
+            ollama_name = next(name for name, value in auths.items() if value["type"] == "ollama-cloud")
+            assert auths[ollama_name]["api_key"] == ollama_secret
+            page.get_by_role("button", name="Ollama Cloud 1", exact=True).click()
+            ollama_card = page.get_by_test_id("auth-file-card").filter(has_text="Ollama fixture")
+            ollama_card.get_by_role("button", name="Update credentials", exact=True).click()
+            dialog = page.get_by_role("dialog", name="Update credentials", exact=True)
+            assert dialog.get_by_label("API key", exact=True).input_value() == ""
+            dialog.get_by_label("Account label").fill("Ollama fixture renamed")
+            dialog.get_by_role("button", name="Save", exact=True).click()
+            dialog.wait_for(state="detached")
+            assert auths[ollama_name]["label"] == "Ollama fixture renamed"
+            assert auths[ollama_name]["api_key"] == ollama_secret
+            page.get_by_test_id("auth-file-card").filter(has_text="Ollama fixture renamed").get_by_role("button", name="View account and quota", exact=True).click()
+            page.get_by_text("$12.50", exact=True).wait_for()
+
             storage = page.evaluate("JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)])")
             assert all(value not in storage for value in secrets_used)
             for locale in ("en", "zh-CN", "zh-TW", "ru"):
