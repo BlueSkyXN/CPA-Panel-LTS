@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import type { Theme } from '@/types';
 import { STORAGE_KEY_THEME } from '@/utils/constants';
 
@@ -39,6 +40,7 @@ export const useThemeStore = create<ThemeState>()(
     }),
     {
       name: STORAGE_KEY_THEME,
+      storage: createJSONStorage(() => optionalLocalStorage),
       version: 4,
       partialize: (state) => ({ theme: state.theme }),
       migrate: (persistedState) => {

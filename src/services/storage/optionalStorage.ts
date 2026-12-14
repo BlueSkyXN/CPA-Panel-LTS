@@ -1,3 +1,12 @@
+function isStorageSecurityError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'SecurityError') return true;
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'SecurityError'
+  );
+}
+
 // Browser policy can deny either the storage getter or an individual operation.
 function withStorage<T>(
   resolve: () => Storage | undefined,
@@ -8,7 +17,7 @@ function withStorage<T>(
     const storage = resolve();
     return storage ? operation(storage) : unavailable;
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'SecurityError') return unavailable;
+    if (isStorageSecurityError(error)) return unavailable;
     throw error;
   }
 }

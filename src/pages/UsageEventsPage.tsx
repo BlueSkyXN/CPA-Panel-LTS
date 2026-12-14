@@ -22,6 +22,7 @@ import { providersApi } from '@/services/api';
 import { useConfigStore } from '@/stores';
 import type { OpenAIProviderConfig } from '@/types';
 import { USAGE_PRESET_TIME_RANGES, type UsageTimeRange } from '@/utils/usage';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { buildUsageEventsSearch, resolveUsageEventsScope } from '@/utils/usage/eventWorkspace';
 import styles from './UsagePage.module.scss';
 
@@ -34,15 +35,10 @@ export function UsageEventsPage() {
     [location.state]
   );
   const [searchParams, setSearchParams] = useSearchParams();
-  const scope = useMemo(() => {
-    let storage: Storage | undefined;
-    try {
-      storage = window.localStorage;
-    } catch {
-      /* Storage may be unavailable. */
-    }
-    return resolveUsageEventsScope(searchParams, storage);
-  }, [searchParams]);
+  const scope = useMemo(
+    () => resolveUsageEventsScope(searchParams, optionalLocalStorage),
+    [searchParams]
+  );
   const config = useConfigStore((state) => state.config);
   const providerSource = config?.openaiCompatibility;
   const [providerState, setProviderState] = useState<{

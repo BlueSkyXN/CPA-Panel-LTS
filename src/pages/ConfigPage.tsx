@@ -29,6 +29,7 @@ import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { registerSessionBusyCheck } from '@/services/connectionSession';
 import { getManagedConnection } from '@/services/connectionRuntime';
 import { readProfiles } from '@/services/storage/connectionProfiles';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { useVisualConfig } from '@/hooks/useVisualConfig';
 import { useNotificationStore, useAuthStore, useConfigStore } from '@/stores';
 import { configFileApi } from '@/services/api/configFile';
@@ -82,7 +83,7 @@ export function ConfigPage() {
 
   const [activeTab, setActiveTab] = useState<ConfigEditorTab>(() => {
     if (searchParams.get('tab') === 'source') return 'source';
-    const saved = localStorage.getItem('config-management:tab');
+    const saved = optionalLocalStorage.getItem('config-management:tab');
     if (saved === 'visual' || saved === 'source') return saved;
     return 'visual';
   });
@@ -170,7 +171,7 @@ export function ConfigPage() {
     if (effectiveTab !== 'visual' || !visualParseError) return;
 
     setActiveTab('source');
-    localStorage.setItem('config-management:tab', 'source');
+    optionalLocalStorage.setItem('config-management:tab', 'source');
     showNotification(
       t('config_management.visual_mode_unavailable_detail', { message: visualParseError }),
       'error'
@@ -389,7 +390,7 @@ export function ConfigPage() {
       }
 
       setActiveTab(tab);
-      localStorage.setItem('config-management:tab', tab);
+      optionalLocalStorage.setItem('config-management:tab', tab);
       if (tab === 'source' && requestedSection) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('section');

@@ -87,7 +87,7 @@ export function deleteProfile(id: string): void {
 /** 多实例管理默认关闭；开启状态只记录在本机 localStorage，不含任何敏感数据。 */
 export function readMultiInstanceEnabled(): boolean {
   try {
-    return localStorage.getItem(MULTI_INSTANCE_KEY) === 'true';
+    return optionalLocalStorage.getItem(MULTI_INSTANCE_KEY) === 'true';
   } catch {
     return false;
   }
@@ -95,8 +95,8 @@ export function readMultiInstanceEnabled(): boolean {
 
 export function writeMultiInstanceEnabled(enabled: boolean): void {
   try {
-    if (enabled) localStorage.setItem(MULTI_INSTANCE_KEY, 'true');
-    else localStorage.removeItem(MULTI_INSTANCE_KEY);
+    if (enabled) optionalLocalStorage.setItem(MULTI_INSTANCE_KEY, 'true');
+    else optionalLocalStorage.removeItem(MULTI_INSTANCE_KEY);
   } catch {
     /* 存储不可用时保持本会话默认。 */
   }
@@ -108,7 +108,7 @@ export function writeMultiInstanceEnabled(enabled: boolean): void {
  */
 export function readResidentLock(): boolean {
   try {
-    return localStorage.getItem(RESIDENT_LOCK_KEY) === 'true';
+    return optionalLocalStorage.getItem(RESIDENT_LOCK_KEY) === 'true';
   } catch {
     return false;
   }
@@ -116,8 +116,8 @@ export function readResidentLock(): boolean {
 
 export function writeResidentLock(locked: boolean): void {
   try {
-    if (locked) localStorage.setItem(RESIDENT_LOCK_KEY, 'true');
-    else localStorage.removeItem(RESIDENT_LOCK_KEY);
+    if (locked) optionalLocalStorage.setItem(RESIDENT_LOCK_KEY, 'true');
+    else optionalLocalStorage.removeItem(RESIDENT_LOCK_KEY);
   } catch {
     /* 存储不可用时保持本会话默认。 */
   }

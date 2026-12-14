@@ -1,3 +1,4 @@
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import type { Language } from '@/types';
 import { STORAGE_KEY_LANGUAGE, SUPPORTED_LANGUAGES } from '@/utils/constants';
 
@@ -26,7 +27,7 @@ const getStoredLanguage = (): Language | null => {
     return null;
   }
   try {
-    const stored = localStorage.getItem(STORAGE_KEY_LANGUAGE);
+    const stored = optionalLocalStorage.getItem(STORAGE_KEY_LANGUAGE);
     if (!stored) {
       return null;
     }

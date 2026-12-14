@@ -1,3 +1,4 @@
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import {
   createDefaultPriceProfileV3,
   migrateModelPricesV2ToV3,
@@ -21,8 +22,7 @@ type PriceProfileStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const resolveStorage = (storage?: PriceProfileStorage): PriceProfileStorage | null => {
   if (storage) return storage;
-  if (typeof localStorage === 'undefined') return null;
-  return localStorage;
+  return optionalLocalStorage;
 };
 
 export function loadPriceProfileV3(storage?: PriceProfileStorage): PriceProfileLoadResult {
