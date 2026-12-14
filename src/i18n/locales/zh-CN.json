@@ -866,7 +866,8 @@
     "cooldown_reason_unknown": "其他或未知原因",
     "meta_total": "{{count}} 个凭证",
     "meta_active": "{{count}} 个启用",
-    "meta_problem": "{{count}} 个异常"
+    "meta_problem": "{{count}} 个异常",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity 额度",
@@ -1315,7 +1316,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "清除",
     "login_proxy_invalid": "代理 URL 无效。请使用 http、https、socks5 或 socks5h 并填写主机（socks5 需要端口），不能包含路径或查询参数。",
-    "login_proxy_in_use": "本次登录通过代理"
+    "login_proxy_in_use": "本次登录通过代理",
+    "google_ultra_config_required": "使用 Google(SIWG) 登录前，请先配置客户端 ID、密钥和版本。",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "开始 Google(SIWG) 登录",
+    "google_ultra_open_link": "打开链接",
+    "google_ultra_copy_link": "复制链接",
+    "google_ultra_oauth_status_waiting": "等待认证中…",
+    "google_ultra_oauth_status_success": "认证成功",
+    "google_ultra_oauth_status_error": "认证失败:",
+    "google_ultra_oauth_start_error": "启动 Google(SIWG) OAuth 失败:",
+    "google_ultra_oauth_polling_error": "检查认证状态失败:",
+    "config_required_title": "需要先配置 OAuth 客户端",
+    "go_to_config": "前往配置",
+    "google_ultra_oauth_hint": "开始 Google(SIWG) OAuth 登录前，请先在配置页填写客户端 ID、客户端密钥与客户端版本。",
+    "google_ultra_oauth_url_label": "Google(SIWG) 授权链接"
   },
   "stats": {
     "success": "成功",
@@ -2541,7 +2556,12 @@
           "codex": "Codex 目录",
           "devin": "Devin 目录",
           "placeholder": "默认"
-        }
+        },
+        "googleUltraClientId": "客户端 ID",
+        "googleUltraClientSecret": "客户端密钥",
+        "googleUltraClientVersion": "客户端版本",
+        "googleUltraClientVersionHint": "随 x-goog-api-client 和 User-Agent 请求头发送的客户端归属版本。",
+        "googleUltraHint": "三项都填写并保存后才会启用；缺少任意一项时，此提供商的登录与请求都不可用。"
       }
     },
     "meta_fields": "{{count}} 项配置",
@@ -3696,5 +3716,12 @@
     "move_up": "上移第 {{row}} 行正则规则",
     "move_down": "下移第 {{row}} 行正则规则",
     "invalid_literal": "匹配文字不能为空，且不能重复。"
+  },
+  "google_ultra_quota": {
+    "empty_title": "暂无 Google(SIWG) OAuth 认证",
+    "empty_desc": "使用 Google(SIWG) OAuth 登录后即可查看额度。",
+    "idle": "查询额度",
+    "loading": "正在加载额度…",
+    "load_failed": "额度加载失败：{{message}}"
   }
 }

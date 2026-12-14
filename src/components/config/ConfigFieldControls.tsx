@@ -286,6 +286,34 @@ export function useConfigFieldControls({
         hint={t('config_management.visual.sections.auth.auth_dir_hint')}
       />
     ),
+    googleUltraClientId: (
+      <Input
+        label={`Google(SIWG) · ${t('config_management.visual.additions.googleUltraClientId')}`}
+        value={values.googleUltraClientId}
+        onChange={(e) => onChange({ googleUltraClientId: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.googleUltraHint')}
+      />
+    ),
+    googleUltraClientSecret: (
+      <Input
+        label={`Google(SIWG) · ${t('config_management.visual.additions.googleUltraClientSecret')}`}
+        type="password"
+        autoComplete="new-password"
+        value={values.googleUltraClientSecret}
+        onChange={(e) => onChange({ googleUltraClientSecret: e.target.value })}
+        disabled={disabled}
+      />
+    ),
+    googleUltraClientVersion: (
+      <Input
+        label={`Google(SIWG) · ${t('config_management.visual.additions.googleUltraClientVersion')}`}
+        value={values.googleUltraClientVersion}
+        onChange={(e) => onChange({ googleUltraClientVersion: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.googleUltraClientVersionHint')}
+      />
+    ),
     apiKeysText: (
       <ApiKeysCardEditor
         value={values.apiKeysText}

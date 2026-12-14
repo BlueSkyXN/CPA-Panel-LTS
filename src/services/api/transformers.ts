@@ -501,6 +501,16 @@ export const normalizeConfigResponse = (raw: unknown): Config => {
   const transientCooldown = at('routing.cooldown.transient-error-cooldown-seconds');
   if (typeof transientCooldown === 'number')
     config.transientErrorCooldownSeconds = transientCooldown;
+  for (const [key, field] of [
+    ['client-id', 'googleUltraClientId'],
+    ['client-secret', 'googleUltraClientSecret'],
+    ['client-version', 'googleUltraClientVersion'],
+  ] as const) {
+    const value = at(`oauth.providers.google-ultra.${key}`);
+    const normalized = value == null || typeof value === 'object' ? '' : String(value).trim();
+    if (!normalized) config.googleUltraMissingField ??= field;
+    else if (field === 'googleUltraClientVersion') config.googleUltraClientVersion = normalized;
+  }
   // LTS: full usage statistics and plugin runtime toggles.
   config.usageStatisticsEnabled = normalizeBoolean(at('observability.usage.usage-statistics-enabled'));
   config.pluginsEnabled = normalizeBoolean(at('plugins.enabled'));

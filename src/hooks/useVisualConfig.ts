@@ -1953,6 +1953,9 @@ function getNextDirtyFields(
       'rmPanelRepo',
       'authDir',
       'apiKeysText',
+      'googleUltraClientId',
+      'googleUltraClientSecret',
+      'googleUltraClientVersion',
       'debug',
       'commercialMode',
       'loggingToFile',
@@ -2258,6 +2261,7 @@ export function useVisualConfig() {
       const plugins = asRecord(parsed.plugins);
       const antigravity = asRecord(parsed.antigravity);
       const devin = asRecord(parsed.devin);
+      const googleUltra = asRecord(parsed['google-ultra']);
       const codex = asRecord(parsed.codex);
       const codexAbnormalReasoningRetry = asRecord(codex?.['abnormal-reasoning-retry']);
       const codexAbnormalReasoningHedgedRetry = asRecord(
@@ -2299,6 +2303,15 @@ export function useVisualConfig() {
 
         authDir: typeof parsed['auth-dir'] === 'string' ? parsed['auth-dir'] : '',
         apiKeysText: resolveApiKeysText(parsed),
+        googleUltraClientId:
+          typeof googleUltra?.['client-id'] === 'string' ? googleUltra['client-id'] : '',
+        googleUltraClientSecret:
+          typeof googleUltra?.['client-secret'] === 'string' ? googleUltra['client-secret'] : '',
+        googleUltraClientVersion:
+          googleUltra?.['client-version'] != null &&
+          typeof googleUltra['client-version'] !== 'object'
+            ? String(googleUltra['client-version'])
+            : '',
         pluginsEnabled: readConfigBoolean(plugins?.enabled),
         pluginStoreSources: parsePluginStoreSources(plugins?.['store-sources']),
         pluginStoreAuth: parsePluginStoreAuthRules(plugins?.['store-auth']),
@@ -2610,6 +2623,23 @@ export function useVisualConfig() {
         }
 
         if (dirtyFields.has('authDir')) setStringInDoc(doc, ['auth-dir'], values.authDir);
+        const googleUltraDirty =
+          dirtyFields.has('googleUltraClientId') ||
+          dirtyFields.has('googleUltraClientSecret') ||
+          dirtyFields.has('googleUltraClientVersion');
+        if (googleUltraDirty) {
+          ensureMapInDoc(doc, ['google-ultra']);
+          if (dirtyFields.has('googleUltraClientId')) {
+            setStringInDoc(doc, ['google-ultra', 'client-id'], values.googleUltraClientId);
+          }
+          if (dirtyFields.has('googleUltraClientSecret')) {
+            setStringInDoc(doc, ['google-ultra', 'client-secret'], values.googleUltraClientSecret);
+          }
+          if (dirtyFields.has('googleUltraClientVersion')) {
+            setStringInDoc(doc, ['google-ultra', 'client-version'], values.googleUltraClientVersion);
+          }
+          deleteIfMapEmpty(doc, ['google-ultra']);
+        }
         if (dirtyFields.has('apiKeysText')) {
           const apiKeys = values.apiKeysText
             .split('\n')

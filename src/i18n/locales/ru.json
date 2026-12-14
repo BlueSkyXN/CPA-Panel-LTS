@@ -873,7 +873,8 @@
     "cooldown_reason_unknown": "Другая или неизвестная причина",
     "meta_total": "{{count}} учётных данных",
     "meta_active": "{{count}} активно",
-    "meta_problem": "{{count}} с проблемами"
+    "meta_problem": "{{count}} с проблемами",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Квота Antigravity",
@@ -1322,7 +1323,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "Очистить",
     "login_proxy_invalid": "Недопустимый URL прокси. Укажите http, https, socks5 или socks5h с хостом (для socks5 нужен порт), без пути и параметров запроса.",
-    "login_proxy_in_use": "Вход выполняется через прокси"
+    "login_proxy_in_use": "Вход выполняется через прокси",
+    "google_ultra_config_required": "Перед входом через Google(SIWG) укажите ID, секрет и версию клиента.",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "Начать вход Google(SIWG)",
+    "google_ultra_open_link": "Открыть ссылку",
+    "google_ultra_copy_link": "Скопировать ссылку",
+    "google_ultra_oauth_status_waiting": "Ожидание аутентификации...",
+    "google_ultra_oauth_status_success": "Аутентификация успешна!",
+    "google_ultra_oauth_status_error": "Ошибка аутентификации:",
+    "google_ultra_oauth_start_error": "Не удалось запустить Google(SIWG) OAuth:",
+    "google_ultra_oauth_polling_error": "Не удалось проверить статус аутентификации:",
+    "config_required_title": "Сначала настройте OAuth-клиент",
+    "go_to_config": "Перейти к настройкам",
+    "google_ultra_oauth_hint": "Перед входом через Google(SIWG) OAuth укажите ID, секрет и версию клиента в настройках.",
+    "google_ultra_oauth_url_label": "URL авторизации Google(SIWG)"
   },
   "stats": {
     "success": "Успех",
@@ -2548,7 +2563,12 @@
           "codex": "Каталог Codex",
           "devin": "Каталог Devin",
           "placeholder": "По умолчанию"
-        }
+        },
+        "googleUltraClientId": "ID клиента",
+        "googleUltraClientSecret": "Секрет клиента",
+        "googleUltraClientVersion": "Версия клиента",
+        "googleUltraClientVersionHint": "Версия клиента, передаваемая в заголовках запроса x-goog-api-client и User-Agent.",
+        "googleUltraHint": "Нужны все три значения. Пока они не сохранены, вход и запросы для этого провайдера отключены."
       }
     },
     "meta_fields": "Настроек: {{count}}",
@@ -3703,5 +3723,12 @@
     "move_up": "Переместить правило regex {{row}} вверх",
     "move_down": "Переместить правило regex {{row}} вниз",
     "invalid_literal": "Введите непустой уникальный текст для поиска."
+  },
+  "google_ultra_quota": {
+    "empty_title": "Файлы авторизации Google(SIWG) OAuth отсутствуют",
+    "empty_desc": "Войдите через Google(SIWG) OAuth, чтобы увидеть квоту.",
+    "idle": "Проверить квоту",
+    "loading": "Загрузка квоты…",
+    "load_failed": "Не удалось загрузить квоту: {{message}}"
   }
 }

@@ -428,6 +428,24 @@ export const CONFIG_FIELDS = {
     yamlKey: 'auth-auto-refresh-workers',
     fullWidth: false,
   },
+  googleUltraClientId: {
+    labelKey: 'config_management.visual.additions.googleUltraClientId',
+    yamlKey: 'oauth.providers.google-ultra.client-id',
+    fullWidth: false,
+    aliases: ['google-ultra', 'siwg', 'client-id', 'Google(SIWG)'],
+  },
+  googleUltraClientSecret: {
+    labelKey: 'config_management.visual.additions.googleUltraClientSecret',
+    yamlKey: 'oauth.providers.google-ultra.client-secret',
+    fullWidth: false,
+    aliases: ['google-ultra', 'siwg', 'client-secret', 'Google(SIWG)'],
+  },
+  googleUltraClientVersion: {
+    labelKey: 'config_management.visual.additions.googleUltraClientVersion',
+    yamlKey: 'oauth.providers.google-ultra.client-version',
+    fullWidth: true,
+    aliases: ['google-ultra', 'siwg', 'client-version', 'Google(SIWG)'],
+  },
   autoModelEnabled: {
     labelKey: 'config_management.visual.sections.network.auto_model',
     yamlKey: 'routing.auto-model.enabled',
@@ -627,7 +645,15 @@ export const CONFIG_DOMAINS = [
       },
       {
         id: 'credentials',
-        fields: ['apiKeysText', 'authDir', 'wsAuth', 'authAutoRefreshWorkers'],
+        fields: [
+          'apiKeysText',
+          'authDir',
+          'wsAuth',
+          'authAutoRefreshWorkers',
+          'googleUltraClientId',
+          'googleUltraClientSecret',
+          'googleUltraClientVersion',
+        ],
       },
     ],
   },

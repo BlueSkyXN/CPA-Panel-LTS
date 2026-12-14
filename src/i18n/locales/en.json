@@ -868,7 +868,8 @@
     "cooldown_reason_unknown": "Other or unknown reason",
     "meta_total": "{{count}} credentials",
     "meta_active": "{{count}} active",
-    "meta_problem": "{{count}} problem"
+    "meta_problem": "{{count}} problem",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity Quota",
@@ -1317,7 +1318,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "Clear",
     "login_proxy_invalid": "Invalid proxy URL. Use http, https, socks5 or socks5h with a host (socks5 needs a port), and no path or query.",
-    "login_proxy_in_use": "Signing in through proxy"
+    "login_proxy_in_use": "Signing in through proxy",
+    "google_ultra_config_required": "Configure the client ID, client secret and client version before signing in with Google(SIWG).",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "Start Google(SIWG) Login",
+    "google_ultra_open_link": "Open Link",
+    "google_ultra_copy_link": "Copy Link",
+    "google_ultra_oauth_status_waiting": "Waiting for authentication...",
+    "google_ultra_oauth_status_success": "Authentication successful!",
+    "google_ultra_oauth_status_error": "Authentication failed:",
+    "google_ultra_oauth_start_error": "Failed to start Google(SIWG) OAuth:",
+    "google_ultra_oauth_polling_error": "Failed to check authentication status:",
+    "config_required_title": "Set up the OAuth client first",
+    "go_to_config": "Go to settings",
+    "google_ultra_oauth_hint": "Configure client ID, client secret, and client version in Config before starting Google(SIWG) OAuth login.",
+    "google_ultra_oauth_url_label": "Google(SIWG) authorization URL"
   },
   "stats": {
     "success": "Success",
@@ -2543,7 +2558,12 @@
           "codex": "Codex catalog",
           "devin": "Devin catalog",
           "placeholder": "Default"
-        }
+        },
+        "googleUltraClientId": "Client ID",
+        "googleUltraClientSecret": "Client secret",
+        "googleUltraClientVersion": "Client version",
+        "googleUltraClientVersionHint": "Client attribution version sent in the x-goog-api-client and User-Agent request headers.",
+        "googleUltraHint": "All three values are required. Sign-in and requests for this provider stay disabled until they are saved."
       }
     },
     "meta_fields": "{{count}} settings",
@@ -3698,5 +3718,12 @@
     "move_up": "Move regex row {{row}} up",
     "move_down": "Move regex row {{row}} down",
     "invalid_literal": "Enter a non-empty, unique match."
+  },
+  "google_ultra_quota": {
+    "empty_title": "No Google(SIWG) OAuth Files",
+    "empty_desc": "Log in with Google(SIWG) OAuth to view quota.",
+    "idle": "Check quota",
+    "loading": "Loading quota...",
+    "load_failed": "Failed to load quota: {{message}}"
   }
 }

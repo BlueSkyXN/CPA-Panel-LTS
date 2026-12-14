@@ -28,7 +28,17 @@ export type AuthFileModelItem = {
 };
 export type AuthFileIconAsset = string;
 
-export type QuotaProviderType = 'antigravity' | 'claude' | 'codex' | 'gemini-cli' | 'kimi' | 'xai' | 'devin' | 'meta' | 'plugin';
+export type QuotaProviderType =
+  | 'antigravity'
+  | 'claude'
+  | 'codex'
+  | 'gemini-cli'
+  | 'google-ultra'
+  | 'kimi'
+  | 'xai'
+  | 'devin'
+  | 'meta'
+  | 'plugin';
 export type OAuthConfigLoadError = 'loading' | 'unsupported' | 'load' | null;
 
 export const canWriteOAuthConfig = (options: {
@@ -42,6 +52,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'claude',
   'codex',
   'gemini-cli',
+  'google-ultra',
   'kimi',
   'devin',
   'meta',
@@ -78,6 +89,7 @@ export const TYPE_COLORS: Record<string, ThemeColors> = {
   kimi: { bg: '#dce8ff', text: '#0560cf' },
   gemini: { bg: '#e3f2fd', text: '#1565c0' },
   'gemini-cli': { bg: '#e0e8ff', text: '#1e4fa3' },
+  'google-ultra': { bg: '#e6f4ea', text: '#137333' },
   aistudio: { bg: '#f0f2f5', text: '#2f343c' },
   claude: { bg: '#fbece4', text: '#c05621' },
   codex: { bg: '#eae7ff', text: '#3538d4' },
@@ -103,6 +115,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   copilot: iconCopilot,
   gemini: iconGemini,
   'gemini-cli': iconGemini,
+  'google-ultra': iconGemini,
   xai: iconGrok,
   iflow: iconIflow,
   kimi: iconKimiLight,

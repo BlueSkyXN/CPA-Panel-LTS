@@ -27,6 +27,11 @@ export interface Config {
   wsAuth?: boolean;
   forceModelPrefix?: boolean;
   routingStrategy?: string;
+  googleUltraClientVersion?: string;
+  googleUltraMissingField?:
+    | 'googleUltraClientId'
+    | 'googleUltraClientSecret'
+    | 'googleUltraClientVersion';
   apiKeys?: string[];
   ampcode?: AmpcodeConfig;
   geminiApiKeys?: GeminiKeyConfig[];

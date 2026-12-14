@@ -9,6 +9,7 @@ export type OAuthProvider =
   | 'anthropic'
   | 'antigravity'
   | 'gemini-cli'
+  | 'google-ultra'
   | 'kimi'
   | 'kimi-ai'
   | 'xai'
@@ -35,7 +36,15 @@ export interface CopilotLoginInfo {
   interval_seconds?: number;
 }
 
-const WEBUI_SUPPORTED: OAuthProvider[] = ['codex', 'anthropic', 'antigravity', 'gemini-cli', 'xai', 'devin'];
+const WEBUI_SUPPORTED: OAuthProvider[] = [
+  'codex',
+  'anthropic',
+  'antigravity',
+  'gemini-cli',
+  'google-ultra',
+  'xai',
+  'devin',
+];
 const V8_AUTH_PROVIDER_MAP: Partial<Record<OAuthProvider, string>> = {
   anthropic: 'claude',
 };

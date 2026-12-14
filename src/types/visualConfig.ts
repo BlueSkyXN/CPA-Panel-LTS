@@ -172,6 +172,9 @@ export type VisualConfigValues = FlowControlValues & {
   rmPanelRepo: string;
   authDir: string;
   apiKeysText: string;
+  googleUltraClientId: string;
+  googleUltraClientSecret: string;
+  googleUltraClientVersion: string;
   pluginsEnabled: boolean;
   pluginStoreSources: string[];
   pluginStoreAuth: PluginStoreAuthRule[];
@@ -286,6 +289,9 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   rmPanelRepo: '',
   authDir: '',
   apiKeysText: '',
+  googleUltraClientId: '',
+  googleUltraClientSecret: '',
+  googleUltraClientVersion: '',
   pluginsEnabled: false,
   pluginStoreSources: [],
   pluginStoreAuth: [],

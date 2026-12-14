@@ -866,7 +866,8 @@
     "cooldown_reason_unknown": "其他或未知原因",
     "meta_total": "{{count}} 個憑證",
     "meta_active": "{{count}} 個啟用",
-    "meta_problem": "{{count}} 個異常"
+    "meta_problem": "{{count}} 個異常",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity 配額",
@@ -1315,7 +1316,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "清除",
     "login_proxy_invalid": "代理 URL 無效。請使用 http、https、socks5 或 socks5h 並填寫主機（socks5 需要連接埠），不能包含路徑或查詢參數。",
-    "login_proxy_in_use": "本次登入透過代理"
+    "login_proxy_in_use": "本次登入透過代理",
+    "google_ultra_config_required": "使用 Google(SIWG) 登入前，請先設定用戶端 ID、密鑰及版本。",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "開始 Google(SIWG) 登入",
+    "google_ultra_open_link": "開啟連結",
+    "google_ultra_copy_link": "複製連結",
+    "google_ultra_oauth_status_waiting": "等待驗證中…",
+    "google_ultra_oauth_status_success": "驗證成功",
+    "google_ultra_oauth_status_error": "驗證失敗:",
+    "google_ultra_oauth_start_error": "啟動 Google(SIWG) OAuth 失敗:",
+    "google_ultra_oauth_polling_error": "檢查驗證狀態失敗:",
+    "config_required_title": "需要先設定 OAuth 用戶端",
+    "go_to_config": "前往設定",
+    "google_ultra_oauth_hint": "開始 Google(SIWG) OAuth 登入前，請先在設定頁填寫用戶端 ID、用戶端密鑰與用戶端版本。",
+    "google_ultra_oauth_url_label": "Google(SIWG) 授權連結"
   },
   "stats": {
     "success": "成功",
@@ -2541,7 +2556,12 @@
           "codex": "Codex 目錄",
           "devin": "Devin 目錄",
           "placeholder": "預設"
-        }
+        },
+        "googleUltraClientId": "用戶端 ID",
+        "googleUltraClientSecret": "用戶端密鑰",
+        "googleUltraClientVersion": "用戶端版本",
+        "googleUltraClientVersionHint": "隨 x-goog-api-client 與 User-Agent 請求標頭傳送的用戶端歸屬版本。",
+        "googleUltraHint": "三項都填寫並儲存後才會啟用；缺少任一項時，此供應商的登入與請求都無法使用。"
       }
     },
     "meta_fields": "{{count}} 項設定",
@@ -3696,5 +3716,12 @@
     "move_up": "上移第 {{row}} 列正規規則",
     "move_down": "下移第 {{row}} 列正規規則",
     "invalid_literal": "比對文字不能為空，且不能重複。"
+  },
+  "google_ultra_quota": {
+    "empty_title": "暫無 Google(SIWG) OAuth 驗證",
+    "empty_desc": "使用 Google(SIWG) OAuth 登入後即可查看配額。",
+    "idle": "查詢配額",
+    "loading": "正在載入配額…",
+    "load_failed": "配額取得失敗：{{message}}"
   }
 }

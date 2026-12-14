@@ -393,3 +393,43 @@ test('Ollama quota keeps balances without usage and shows small dollar amounts a
   assert.ok(complete.includes('0.0001234'));
   assert.ok(!complete.includes(t('plugin_quota.ollama.usage_unavailable')));
 });
+
+test('Google AI Ultra parses proto3 zero quotas, normalizes client version, and keeps built-in quota priority', async () => {
+  const { parseGoogleUltraGroup } = await load('components/quota/additionalQuota.tsx');
+  const { normalizeConfigResponse } = await load('services/api/transformers.ts');
+  const { isPluginQuotaFile } = await load('utils/quota/validators.ts');
+  const group = parseGoogleUltraGroup('gemini-3.1-pro', {
+    quotaItems: [
+      { type: 'REQUESTS_PER_DAY' },
+      { type: 'TOKENS_PER_MINUTE', remainingPercentage: 75.5, resetTime: '2030-01-02T00:00:00Z' },
+    ],
+  });
+  assert.ok(group);
+  assert.equal(group.buckets.length, 2);
+  assert.equal(group.buckets[0].remainingFraction, 0);
+  assert.equal(group.buckets[1].remainingFraction, 0.755);
+  assert.equal(group.buckets[1].resetTime, '2030-01-02T00:00:00Z');
+  assert.equal(parseGoogleUltraGroup('gemini-3.1-pro', { quotaItems: [] }), null);
+
+  const normalized = normalizeConfigResponse({
+    oauth: {
+      providers: {
+        'google-ultra': {
+          'client-id': 'cid',
+          'client-secret': 'csec',
+          'client-version': 2.1,
+        },
+      },
+    },
+  });
+  assert.equal(normalized.googleUltraClientVersion, '2.1');
+  assert.equal(normalized.googleUltraMissingField, undefined);
+
+  const incomplete = normalizeConfigResponse({
+    oauth: { providers: { 'google-ultra': { 'client-id': 'cid', 'client-version': 'app/1.0' } } },
+  });
+  assert.equal(incomplete.googleUltraClientVersion, 'app/1.0');
+  assert.equal(incomplete.googleUltraMissingField, 'googleUltraClientSecret');
+
+  assert.equal(isPluginQuotaFile({ name: 'gu.json', type: 'google-ultra', supportsQuota: true }), false);
+});
