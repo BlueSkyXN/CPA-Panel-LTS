@@ -56,6 +56,8 @@ export function useConfigFieldControls({
   const cacheTtlId = useId();
   const routingStrategyLabelId = useId();
   const routingStrategyHintId = `${routingStrategyLabelId}-hint`;
+  const sessionRebindLabelId = useId();
+  const sessionRebindHintId = `${sessionRebindLabelId}-hint`;
   const disableImageGenerationLabelId = useId();
   const disableImageGenerationHintId = `${disableImageGenerationLabelId}-hint`;
 
@@ -72,6 +74,14 @@ export function useConfigFieldControls({
     values.streaming.nonstreamKeepaliveInterval === '0';
 
   const portError = getValidationMessage(t, validationErrors?.port);
+  const maxRequestBodyBytesError = getValidationMessage(t, validationErrors?.maxRequestBodyBytes);
+  const tlsHandshakeTimeoutSecondsError = getValidationMessage(
+    t,
+    validationErrors?.tlsHandshakeTimeoutSeconds
+  );
+  const modelsCatalogError = getValidationMessage(t, validationErrors?.modelsCatalog);
+  const modelsCodexCatalogError = getValidationMessage(t, validationErrors?.modelsCodexCatalog);
+  const modelsDevinCatalogError = getValidationMessage(t, validationErrors?.modelsDevinCatalog);
   const logsMaxSizeError = getValidationMessage(t, validationErrors?.logsMaxTotalSizeMb);
   const errorLogsMaxFilesError = getValidationMessage(t, validationErrors?.errorLogsMaxFiles);
   const redisUsageQueueRetentionError = getValidationMessage(
@@ -174,6 +184,19 @@ export function useConfigFieldControls({
         onChange={(e) => onChange({ port: e.target.value })}
         disabled={disabled}
         error={portError}
+      />
+    ),
+    maxRequestBodyBytes: (
+      <Input
+        label={t('config_management.visual.additions.maxRequestBodyBytes.label')}
+        type="text"
+        inputMode="numeric"
+        placeholder="0"
+        value={values.maxRequestBodyBytes}
+        onChange={(e) => onChange({ maxRequestBodyBytes: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.maxRequestBodyBytes.hint')}
+        error={maxRequestBodyBytesError}
       />
     ),
     tlsEnable: (
@@ -286,6 +309,39 @@ export function useConfigFieldControls({
         checked={values.commercialMode}
         disabled={disabled}
         onChange={(commercialMode) => onChange({ commercialMode })}
+      />
+    ),
+    modelsCatalog: (
+      <Input
+        label={t('config_management.visual.additions.modelCatalogs.general')}
+        placeholder={t('config_management.visual.additions.modelCatalogs.placeholder')}
+        value={values.modelsCatalog}
+        onChange={(e) => onChange({ modelsCatalog: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.modelCatalogs.hint')}
+        error={modelsCatalogError}
+      />
+    ),
+    modelsCodexCatalog: (
+      <Input
+        label={t('config_management.visual.additions.modelCatalogs.codex')}
+        placeholder={t('config_management.visual.additions.modelCatalogs.placeholder')}
+        value={values.modelsCodexCatalog}
+        onChange={(e) => onChange({ modelsCodexCatalog: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.modelCatalogs.hint')}
+        error={modelsCodexCatalogError}
+      />
+    ),
+    modelsDevinCatalog: (
+      <Input
+        label={t('config_management.visual.additions.modelCatalogs.devin')}
+        placeholder={t('config_management.visual.additions.modelCatalogs.placeholder')}
+        value={values.modelsDevinCatalog}
+        onChange={(e) => onChange({ modelsDevinCatalog: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.modelCatalogs.hint')}
+        error={modelsDevinCatalogError}
       />
     ),
     loggingToFile: (
@@ -605,6 +661,18 @@ export function useConfigFieldControls({
         disabled={disabled}
       />
     ),
+    tlsHandshakeTimeoutSeconds: (
+      <Input
+        label={t('config_management.visual.additions.tlsHandshakeTimeoutSeconds.label')}
+        type="number"
+        placeholder="0"
+        value={values.tlsHandshakeTimeoutSeconds}
+        onChange={(e) => onChange({ tlsHandshakeTimeoutSeconds: e.target.value })}
+        disabled={disabled}
+        hint={t('config_management.visual.additions.tlsHandshakeTimeoutSeconds.hint')}
+        error={tlsHandshakeTimeoutSecondsError}
+      />
+    ),
     requestRetry: (
       <Input
         label={t('config_management.visual.sections.network.request_retry')}
@@ -807,6 +875,77 @@ export function useConfigFieldControls({
       <SessionAffinityControl disabled={disabled} />
       </>
     ),
+    routingSessionAffinitySubagents: (
+      <ToggleRow
+        title={t('config_management.visual.additions.routingSessionAffinitySubagents.label')}
+        description={t('config_management.visual.additions.routingSessionAffinitySubagents.hint')}
+        checked={values.routingSessionAffinitySubagents}
+        disabled={disabled}
+        onChange={(routingSessionAffinitySubagents) =>
+          onChange({ routingSessionAffinitySubagents })
+        }
+      />
+    ),
+    routingSessionAffinityRebindOn: (
+      <FieldShell
+        label={t('config_management.visual.additions.routingSessionAffinityRebindOn.label')}
+        labelId={sessionRebindLabelId}
+        hint={t('config_management.visual.additions.routingSessionAffinityRebindOn.hint')}
+        hintId={sessionRebindHintId}
+      >
+        <Select
+          id={`${sessionRebindLabelId}-select`}
+          ariaLabelledBy={sessionRebindLabelId}
+          ariaDescribedBy={sessionRebindHintId}
+          value={values.routingSessionAffinityRebindOn || 'any'}
+          disabled={disabled}
+          options={[
+            {
+              value: 'any',
+              label: t('config_management.visual.additions.routingSessionAffinityRebindOn.any'),
+            },
+            {
+              value: 'quota',
+              label: t('config_management.visual.additions.routingSessionAffinityRebindOn.quota'),
+            },
+            {
+              value: 'never',
+              label: t('config_management.visual.additions.routingSessionAffinityRebindOn.never'),
+            },
+            ...(values.routingSessionAffinityRebindOn &&
+            !['any', 'quota', 'never'].includes(values.routingSessionAffinityRebindOn)
+              ? [
+                  {
+                    value: values.routingSessionAffinityRebindOn,
+                    label: values.routingSessionAffinityRebindOn,
+                  },
+                ]
+              : []),
+          ]}
+          onChange={(routingSessionAffinityRebindOn) =>
+            onChange({ routingSessionAffinityRebindOn })
+          }
+        />
+      </FieldShell>
+    ),
+    routingSessionAffinityRebindOnModels: (
+      <div className={styles.fieldShell}>
+        <label className={styles.fieldLabel}>
+          {t('config_management.visual.additions.routingSessionAffinityRebindOnModels.label')}
+        </label>
+        <StringListEditor
+          value={values.routingSessionAffinityRebindOnModels}
+          disabled={disabled}
+          placeholder="claude-fable-5-2"
+          onChange={(routingSessionAffinityRebindOnModels) =>
+            onChange({ routingSessionAffinityRebindOnModels })
+          }
+        />
+        <div className={styles.fieldHint}>
+          {t('config_management.visual.additions.routingSessionAffinityRebindOnModels.hint')}
+        </div>
+      </div>
+    ),
     wsAuth: (
       <ToggleRow
         title={t('config_management.visual.sections.network.ws_auth')}
@@ -875,6 +1014,22 @@ export function useConfigFieldControls({
           ) : null}
         </div>
       </FieldShell>
+    ),
+    'streaming.sendKeepaliveBeforeFt': (
+      <ToggleRow
+        title={t('config_management.visual.additions.sendKeepaliveBeforeFt.label')}
+        description={t('config_management.visual.additions.sendKeepaliveBeforeFt.hint')}
+        checked={values.streaming.sendKeepaliveBeforeFt}
+        disabled={disabled}
+        onChange={(sendKeepaliveBeforeFt) =>
+          onChange({
+            streaming: {
+              ...values.streaming,
+              sendKeepaliveBeforeFt,
+            },
+          })
+        }
+      />
     ),
     'streaming.bootstrapRetries': (
       <Input

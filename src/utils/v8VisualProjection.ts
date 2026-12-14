@@ -1,5 +1,41 @@
-import { isMap, isNode, isScalar, isSeq, parseDocument } from 'yaml';
+import { isMap, isNode, isScalar, isSeq, Parser, parseAllDocuments, parseDocument } from 'yaml';
 type ConfigDocument = ReturnType<typeof parseDocument>;
+
+// The Go reader also recognizes bare CR and YAML 1.1 line separators. Each
+// replacement is one UTF-16 code unit, so parser offsets still index source.
+function parserView(source: string): string {
+  return source.replace(/\r(?!\n)|[\u0085\u2028\u2029]/g, '\n');
+}
+
+// Match the backend boundary: the first explicit end marker, otherwise the next
+// document start. Parser offsets distinguish actual markers from scalar text.
+export function splitConfigStream(source: string): { first: string; tail: string } {
+  const view = parserView(source);
+  let seenDocument = false;
+  for (const token of new Parser().parse(view)) {
+    if (token.type === 'doc-end' || (seenDocument && token.type === 'document')) {
+      return { first: view.slice(0, token.offset), tail: source.slice(token.offset) };
+    }
+    if (token.type === 'document') seenDocument = true;
+  }
+  return { first: view, tail: '' };
+}
+
+export function validateConfigStream(source: string): void {
+  const docs = parseAllDocuments(parserView(source));
+  if ('empty' in docs && Array.isArray(docs.errors) && docs.errors.length) {
+    throw docs.errors[0];
+  }
+  for (const doc of docs) {
+    if (doc.errors.length) throw doc.errors[0];
+    doc.toJS({ mapAsMap: true });
+  }
+}
+
+export function serializeConfigHead(doc: ConfigDocument, first: string): string {
+  const bom = first.startsWith('\uFEFF') ? '\uFEFF' : '';
+  return bom + doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+}
 
 /**
  * The Panel pairs only with v8 Core: `/v8/management/config.yaml` always returns the canonical
@@ -11,6 +47,7 @@ const paths: [string, string][] = [
   ['host', 'server.host'],
   ['github-token', 'server.github-token'],
   ['port', 'server.port'],
+  ['max-request-body-bytes', 'server.max-request-body-bytes'],
   ['tls', 'server.tls'],
   ['trusted-proxies', 'server.trusted-proxies'],
   ['commercial-mode', 'server.commercial-mode'],
@@ -34,6 +71,7 @@ const paths: [string, string][] = [
   ['save-cooldown-status', 'routing.cooldown.save-cooldown-status'],
   ['transient-error-cooldown-seconds', 'routing.cooldown.transient-error-cooldown-seconds'],
   ['proxy-url', 'requests.proxy-url'],
+  ['tls-handshake-timeout-seconds', 'requests.tls-handshake-timeout-seconds'],
   ['passthrough-headers', 'requests.passthrough-headers'],
   ['nonstream-keepalive-interval', 'requests.nonstream-keepalive-interval'],
   ['streaming', 'requests.streaming'],
@@ -63,6 +101,7 @@ const paths: [string, string][] = [
   ['disable-claude-cloak-mode', 'upstream.claude.disable-claude-cloak-mode'],
   ['xai', 'upstream.xai'],
   ['devin', 'oauth.providers.devin'],
+  ['google-ultra', 'oauth.providers.google-ultra'],
   ['disable-image-generation', 'multimedia.disable-image-generation'],
   ['gpt-image-2-base-model', 'multimedia.gpt-image-2-base-model'],
   ['video-result-auth-cache-ttl', 'multimedia.video-result-auth-cache-ttl'],
@@ -87,7 +126,9 @@ const paths: [string, string][] = [
 ];
 
 export function parseConfigDocument(content: string): ConfigDocument {
-  const doc = parseDocument(content);
+  validateConfigStream(content);
+  const { first } = splitConfigStream(content);
+  const doc = parseDocument(first);
   if (doc.errors.length || !isMap(doc.contents)) throw new Error('Invalid configuration mapping');
   return doc;
 }
@@ -135,6 +176,7 @@ export function applyVisualProjection(
   before: ConfigDocument,
   after: ConfigDocument
 ): string {
+  const { first, tail } = splitConfigStream(originalYaml);
   const original = parseConfigDocument(originalYaml);
   const visit = (a: unknown, b: unknown, path: string[]) => {
     if ((isMap(a) && (isMap(b) || b === undefined)) || (isMap(b) && a === undefined)) {
@@ -182,5 +224,5 @@ export function applyVisualProjection(
     }
   };
   visit(before.contents, after.contents, []);
-  return original.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+  return serializeConfigHead(original, first) + tail;
 }

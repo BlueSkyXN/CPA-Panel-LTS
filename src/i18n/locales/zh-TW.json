@@ -2454,7 +2454,9 @@
         "payload_replace_invalid_paths": "請至少輸入一個非空的 JSON 路徑。路徑不可與角色、all 或 positions 同時指定。",
         "payload_replace_invalid_models": "請至少新增一個模型，模型名稱不可為空，且條件必須有效。",
         "payload_replace_invalid_replacements": "請至少新增一項有效替換。字面值來源文字不可為空；正規表示式使用 Go RE2。替換文字為空時會刪除符合的文字。",
-        "sensitive_replacements_invalid": "請檢查替換規則：比對文字不能為空，字面比對不能重複。"
+        "sensitive_replacements_invalid": "請檢查替換規則：比對文字不能為空，字面比對不能重複。",
+        "unsafe_integer_use_source": "此整數超出視覺化編輯器可精確處理的範圍，請在 YAML 原始碼模式中編輯此設定。",
+        "invalid_catalog_source": "請輸入 http(s) URL 或絕對檔案路徑。"
       },
       "common": {
         "edit": "編輯",
@@ -2503,6 +2505,43 @@
         "literal": "字面值",
         "regex": "正規表示式 (RE2)",
         "pattern": "RE2 正規表示式"
+      },
+      "additions": {
+        "routingSessionAffinitySubagents": {
+          "label": "子代理工作階段親和性",
+          "hint": "預設開啟，僅在啟用工作階段親和性時生效。子代理繼承父工作階段的憑證以重用快取；關閉後透過憑證池分散子代理請求，提高並行能力。"
+        },
+        "routingSessionAffinityRebindOn": {
+          "label": "工作階段重新綁定條件",
+          "hint": "僅在啟用工作階段親和性時生效。任何失敗（預設）：憑證的任何失敗都會把工作階段改綁到容錯移轉憑證。僅配額或驗證錯誤：暫時性錯誤只讓當前請求轉移，工作階段仍綁定原憑證；配額、驗證與模型錯誤才改綁。永不：已綁定的工作階段永不轉到其他憑證，直接回傳錯誤。",
+          "any": "任何失敗",
+          "quota": "僅配額或驗證錯誤",
+          "never": "永不"
+        },
+        "routingSessionAffinityRebindOnModels": {
+          "label": "永不重新綁定的模型",
+          "hint": "列出的模型一律依「永不」處理，不受重新綁定條件影響。比對時忽略大小寫與 (high) 這類思考後綴。僅在啟用工作階段親和性時生效。"
+        },
+        "maxRequestBodyBytes": {
+          "label": "請求本文上限（位元組）",
+          "hint": "服務接受的傳入請求本文最大位元組數。0、負數或留空表示不限制。"
+        },
+        "tlsHandshakeTimeoutSeconds": {
+          "label": "上游 TLS 交握逾時（秒）",
+          "hint": "僅限制內建上游 TLS 用戶端（用於 Claude Code 與 Codex/ChatGPT）的 TLS 交握。不影響建立連線、代理 CONNECT 以及已建立的串流。0、負數或留空表示關閉。"
+        },
+        "sendKeepaliveBeforeFt": {
+          "label": "首個 token 前傳送心跳",
+          "hint": "等待首個 token 時也傳送 SSE 心跳。僅當 Keepalive 秒數大於 0 時生效。"
+        },
+        "modelCatalogs": {
+          "title": "模型目錄來源",
+          "hint": "每個來源可填 http(s) URL，或後端主機上的絕對檔案路徑。留空則使用預設目錄。",
+          "general": "通用目錄",
+          "codex": "Codex 目錄",
+          "devin": "Devin 目錄",
+          "placeholder": "預設"
+        }
       }
     },
     "meta_fields": "{{count}} 項設定",

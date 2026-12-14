@@ -104,3 +104,14 @@ test('configuration without a revision fails closed (no unconditional write path
   );
   assert.equal(writes, 0);
 });
+
+test('multi-document YAML streams are accepted when first doc is v8 and rejected when second doc is invalid', async () => {
+  apiClient.setConfig({ apiBase: 'https://example.invalid', managementKey: 'synthetic' });
+  const multi = `${canonical}---\nextra-doc: true\n`;
+  const invalidTail = `${canonical}---\n[unterminated\n`;
+  instance.defaults.adapter = async config => response(config, multi);
+  const snap = await configFileApi.fetchConfigYaml();
+  assert.equal(snap.content, multi);
+  instance.defaults.adapter = async config => response(config, invalidTail);
+  await assert.rejects(configFileApi.fetchConfigYaml(), /Invalid v8 configuration mapping/);
+});

@@ -1,4 +1,5 @@
-import { parseDocument, isMap } from 'yaml';
+import { isMap } from 'yaml';
+import { parseConfigDocument } from '@/utils/v8VisualProjection';
 import { apiClient } from './client';
 import { configRevision, configRevisionUnavailable } from './configRevision';
 
@@ -18,8 +19,13 @@ function guardConnection(generation: number): void {
 
 export function assertV8ConfigMapping(content: unknown): asserts content is string {
   if (typeof content !== 'string') throw new Error('Invalid configuration response');
-  const doc = parseDocument(content);
-  if (doc.errors.length || !isMap(doc.contents) || doc.get('config-version') !== 8)
+  let doc: ReturnType<typeof parseConfigDocument>;
+  try {
+    doc = parseConfigDocument(content);
+  } catch {
+    throw new Error('Invalid v8 configuration mapping');
+  }
+  if (!isMap(doc.contents) || doc.get('config-version') !== 8)
     throw new Error('Invalid v8 configuration mapping');
 }
 

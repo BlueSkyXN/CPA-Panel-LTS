@@ -2454,7 +2454,9 @@
         "payload_replace_invalid_paths": "请至少输入一个非空 JSON 路径。路径不能与角色、all 或 positions 同时指定。",
         "payload_replace_invalid_models": "请至少添加一个模型，模型名称不能为空，且条件必须有效。",
         "payload_replace_invalid_replacements": "请至少添加一项有效替换。字面量源文本不能为空；正则使用 Go RE2。替换文本为空时会删除匹配文本。",
-        "sensitive_replacements_invalid": "请检查替换规则：匹配文字不能为空，字面匹配不能重复。"
+        "sensitive_replacements_invalid": "请检查替换规则：匹配文字不能为空，字面匹配不能重复。",
+        "unsafe_integer_use_source": "该整数超出可视化编辑器可精确处理的范围，请在 YAML 源码模式中编辑此设置。",
+        "invalid_catalog_source": "请输入 http(s) URL 或绝对文件路径。"
       },
       "common": {
         "edit": "编辑",
@@ -2503,6 +2505,43 @@
         "literal": "字面量",
         "regex": "正则 (RE2)",
         "pattern": "RE2 正则表达式"
+      },
+      "additions": {
+        "routingSessionAffinitySubagents": {
+          "label": "子代理会话亲和性",
+          "hint": "默认开启，仅在启用会话亲和性时生效。子代理继承父会话的凭证以复用缓存；关闭后通过凭证池分散子代理请求，提高并发能力。"
+        },
+        "routingSessionAffinityRebindOn": {
+          "label": "会话重新绑定条件",
+          "hint": "仅在启用会话亲和性时生效。任意失败（默认）：凭证的任何失败都会把会话改绑到故障转移凭证。仅配额或认证错误：临时错误只让当前请求转移，会话仍绑定原凭证；配额、认证和模型错误才改绑。从不：已绑定的会话永不转到其他凭证，直接返回错误。",
+          "any": "任意失败",
+          "quota": "仅配额或认证错误",
+          "never": "从不"
+        },
+        "routingSessionAffinityRebindOnModels": {
+          "label": "从不重新绑定的模型",
+          "hint": "列出的模型始终按“从不”处理，不受重新绑定条件影响。匹配时忽略大小写和 (high) 这类思考后缀。仅在启用会话亲和性时生效。"
+        },
+        "maxRequestBodyBytes": {
+          "label": "请求体上限（字节）",
+          "hint": "服务接受的入站请求体最大字节数。0、负数或留空表示不限制。"
+        },
+        "tlsHandshakeTimeoutSeconds": {
+          "label": "上游 TLS 握手超时（秒）",
+          "hint": "仅限制内置上游 TLS 客户端（用于 Claude Code 与 Codex/ChatGPT）的 TLS 握手。不影响建立连接、代理 CONNECT 以及已建立的流。0、负数或留空表示关闭。"
+        },
+        "sendKeepaliveBeforeFt": {
+          "label": "首个 token 前发送心跳",
+          "hint": "等待首个 token 时也发送 SSE 心跳。仅当 Keepalive 秒数大于 0 时生效。"
+        },
+        "modelCatalogs": {
+          "title": "模型目录来源",
+          "hint": "每个来源可填 http(s) URL，或后端主机上的绝对文件路径。留空则使用默认目录。",
+          "general": "通用目录",
+          "codex": "Codex 目录",
+          "devin": "Devin 目录",
+          "placeholder": "默认"
+        }
       }
     },
     "meta_fields": "{{count}} 项配置",

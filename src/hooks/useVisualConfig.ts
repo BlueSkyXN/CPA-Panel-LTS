@@ -439,6 +439,31 @@ function getRedisRetentionError(value: string): 'integer_range_1_3600' | undefin
   return parsed >= 1 && parsed <= 3600 ? undefined : 'integer_range_1_3600';
 }
 
+function getSafeIntegerError(
+  value: string
+): 'integer' | 'unsafe_integer_use_source' | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (!/^[+-]?\d+$/.test(trimmed)) return 'integer';
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? undefined : 'unsafe_integer_use_source';
+}
+
+function getCatalogSourceError(value: string): 'invalid_catalog_source' | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\/\S+$/i.test(trimmed)) {
+    try {
+      const url = new URL(trimmed);
+      if (url.protocol === 'http:' || url.protocol === 'https:') return undefined;
+    } catch {
+      return 'invalid_catalog_source';
+    }
+  }
+  if (trimmed.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(trimmed)) return undefined;
+  return 'invalid_catalog_source';
+}
+
 export function getVisualConfigValidationErrors(
   values: VisualConfigValues,
   dirtyFields: ReadonlySet<string> = new Set()
@@ -470,6 +495,11 @@ export function getVisualConfigValidationErrors(
         ? 'reasoning_effort_rules'
         : undefined,
     port: getPortError(values.port),
+    maxRequestBodyBytes: getSafeIntegerError(values.maxRequestBodyBytes),
+    tlsHandshakeTimeoutSeconds: getIntegerError(values.tlsHandshakeTimeoutSeconds),
+    modelsCatalog: getCatalogSourceError(values.modelsCatalog),
+    modelsCodexCatalog: getCatalogSourceError(values.modelsCodexCatalog),
+    modelsDevinCatalog: getCatalogSourceError(values.modelsDevinCatalog),
     errorLogsMaxFiles: getNonNegativeIntegerError(values.errorLogsMaxFiles),
     logsMaxTotalSizeMb: getNonNegativeIntegerError(values.logsMaxTotalSizeMb),
     redisUsageQueueRetentionSeconds: getRedisRetentionError(values.redisUsageQueueRetentionSeconds),
@@ -1912,6 +1942,7 @@ function getNextDirtyFields(
       'codexAbnormalReasoningRetryRequireDistinctAuth',
       'host',
       'port',
+      'maxRequestBodyBytes',
       'tlsEnable',
       'tlsCert',
       'tlsKey',
@@ -1927,6 +1958,7 @@ function getNextDirtyFields(
       'loggingToFile',
       'logsMaxTotalSizeMb',
       'proxyUrl',
+      'tlsHandshakeTimeoutSeconds',
       'forceModelPrefix',
       'requestRetry',
       'maxRetryCredentials',
@@ -1941,8 +1973,23 @@ function getNextDirtyFields(
       'autoModelCandidates',
       'routingSessionAffinity',
       'routingSessionAffinityTTL',
+      'routingSessionAffinitySubagents',
+      'routingSessionAffinityRebindOn',
+      'modelsCatalog',
+      'modelsCodexCatalog',
+      'modelsDevinCatalog',
     ] as Array<keyof VisualConfigValues>
   ).forEach(updateScalarDirty);
+
+  if (Object.prototype.hasOwnProperty.call(patch, 'routingSessionAffinityRebindOnModels')) {
+    updateDirty(
+      'routingSessionAffinityRebindOnModels',
+      areStringArraysEqual(
+        nextValues.routingSessionAffinityRebindOnModels,
+        baselineValues.routingSessionAffinityRebindOnModels
+      )
+    );
+  }
 
   if (Object.prototype.hasOwnProperty.call(patch, 'pluginStoreSources')) {
     updateDirty(
@@ -2077,6 +2124,12 @@ function getNextDirtyFields(
         nextValues.streaming.keepaliveSeconds === baselineValues.streaming.keepaliveSeconds
       );
     }
+    if (Object.prototype.hasOwnProperty.call(streamingPatch, 'sendKeepaliveBeforeFt')) {
+      updateDirty(
+        'streaming.sendKeepaliveBeforeFt',
+        nextValues.streaming.sendKeepaliveBeforeFt === baselineValues.streaming.sendKeepaliveBeforeFt
+      );
+    }
     if (Object.prototype.hasOwnProperty.call(streamingPatch, 'bootstrapRetries')) {
       updateDirty(
         'streaming.bootstrapRetries',
@@ -2193,6 +2246,15 @@ export function useVisualConfig() {
       const autoModel = asRecord(routing?.['auto-model']);
       const payload = asRecord(parsed.payload);
       const streaming = asRecord(parsed.streaming);
+      const models = asRecord(parsed.models);
+      const maxBodyScalar = document.get('max-request-body-bytes', true);
+      const rawMaxRequestBodyBytes =
+        isScalar(maxBodyScalar) &&
+        typeof maxBodyScalar.value === 'number' &&
+        !Number.isSafeInteger(maxBodyScalar.value) &&
+        maxBodyScalar.source
+          ? maxBodyScalar.source
+          : parsed['max-request-body-bytes'];
       const plugins = asRecord(parsed.plugins);
       const antigravity = asRecord(parsed.antigravity);
       const devin = asRecord(parsed.devin);
@@ -2212,6 +2274,7 @@ export function useVisualConfig() {
       const newValues: VisualConfigValues = {
         host: typeof parsed.host === 'string' ? parsed.host : '',
         port: String(parsed.port ?? ''),
+        maxRequestBodyBytes: String(rawMaxRequestBodyBytes ?? ''),
 
         tlsEnable: readConfigBoolean(tls?.enable),
         tlsCert: typeof tls?.cert === 'string' ? tls.cert : '',
@@ -2251,6 +2314,7 @@ export function useVisualConfig() {
         ),
 
         proxyUrl: typeof parsed['proxy-url'] === 'string' ? parsed['proxy-url'] : '',
+        tlsHandshakeTimeoutSeconds: String(parsed['tls-handshake-timeout-seconds'] ?? ''),
         forceModelPrefix: readConfigBoolean(parsed['force-model-prefix']),
         passthroughHeaders: readConfigBoolean(parsed['passthrough-headers']),
         requestRetry: String(parsed['request-retry'] ?? ''),
@@ -2407,6 +2471,22 @@ export function useVisualConfig() {
               : typeof routing?.['sessionAffinityTTL'] === 'string'
                 ? routing['sessionAffinityTTL']
                 : '',
+        routingSessionAffinitySubagents: readConfigBoolean(
+          routing?.['session-affinity-subagents'],
+          DEFAULT_VISUAL_VALUES.routingSessionAffinitySubagents
+        ),
+        routingSessionAffinityRebindOn:
+          typeof routing?.['session-affinity-rebind-on'] === 'string'
+            ? routing['session-affinity-rebind-on']
+            : '',
+        routingSessionAffinityRebindOnModels: parseStringList(
+          routing?.['session-affinity-rebind-on-models']
+        ),
+        modelsCatalog: typeof models?.catalog === 'string' ? models.catalog : '',
+        modelsCodexCatalog:
+          typeof models?.['codex-catalog'] === 'string' ? models['codex-catalog'] : '',
+        modelsDevinCatalog:
+          typeof models?.['devin-catalog'] === 'string' ? models['devin-catalog'] : '',
 
         payloadDefaultRules: parsePayloadRules(payload?.default),
         reasoningEffortRules: parseReasoningEffortRules(parsed['reasoning-effort']),
@@ -2418,6 +2498,7 @@ export function useVisualConfig() {
 
         streaming: {
           keepaliveSeconds: String(streaming?.['keepalive-seconds'] ?? ''),
+          sendKeepaliveBeforeFt: readConfigBoolean(streaming?.['send-keepalive-before-ft']),
           bootstrapRetries: String(streaming?.['bootstrap-retries'] ?? ''),
           nonstreamKeepaliveInterval: String(parsed['nonstream-keepalive-interval'] ?? ''),
         },
@@ -2469,6 +2550,9 @@ export function useVisualConfig() {
 
         if (dirtyFields.has('host')) setStringInDoc(doc, ['host'], values.host);
         if (dirtyFields.has('port')) setIntFromStringInDoc(doc, ['port'], values.port);
+        if (dirtyFields.has('maxRequestBodyBytes')) {
+          setIntFromStringInDoc(doc, ['max-request-body-bytes'], values.maxRequestBodyBytes);
+        }
 
         const tlsDirty =
           dirtyFields.has('tlsEnable') || dirtyFields.has('tlsCert') || dirtyFields.has('tlsKey');
@@ -2587,6 +2671,13 @@ export function useVisualConfig() {
         }
 
         if (dirtyFields.has('proxyUrl')) setStringInDoc(doc, ['proxy-url'], values.proxyUrl);
+        if (dirtyFields.has('tlsHandshakeTimeoutSeconds')) {
+          setIntFromStringInDoc(
+            doc,
+            ['tls-handshake-timeout-seconds'],
+            values.tlsHandshakeTimeoutSeconds
+          );
+        }
         if (dirtyFields.has('forceModelPrefix')) {
           setBooleanInDoc(doc, ['force-model-prefix'], values.forceModelPrefix);
         }
@@ -3013,7 +3104,10 @@ export function useVisualConfig() {
           dirtyFields.has('autoModelEnabled') ||
           dirtyFields.has('autoModelCandidates') ||
           dirtyFields.has('routingSessionAffinity') ||
-          dirtyFields.has('routingSessionAffinityTTL');
+          dirtyFields.has('routingSessionAffinityTTL') ||
+          dirtyFields.has('routingSessionAffinitySubagents') ||
+          dirtyFields.has('routingSessionAffinityRebindOn') ||
+          dirtyFields.has('routingSessionAffinityRebindOnModels');
         if (routingDirty) {
           const autoDirty = dirtyFields.has('autoModelEnabled') || dirtyFields.has('autoModelCandidates');
           if (autoDirty && (isAlias(doc.getIn(['routing'], true)) || isAlias(doc.getIn(['routing', 'auto-model'], true)))) {
@@ -3047,7 +3141,46 @@ export function useVisualConfig() {
               values.routingSessionAffinityTTL
             );
           }
+          if (dirtyFields.has('routingSessionAffinitySubagents')) {
+            setBooleanInDoc(
+              doc,
+              ['routing', 'session-affinity-subagents'],
+              values.routingSessionAffinitySubagents
+            );
+          }
+          if (dirtyFields.has('routingSessionAffinityRebindOn')) {
+            setStringInDoc(
+              doc,
+              ['routing', 'session-affinity-rebind-on'],
+              values.routingSessionAffinityRebindOn
+            );
+          }
+          if (dirtyFields.has('routingSessionAffinityRebindOnModels')) {
+            setStringListInDoc(
+              doc,
+              ['routing', 'session-affinity-rebind-on-models'],
+              values.routingSessionAffinityRebindOnModels
+            );
+          }
           deleteIfMapEmpty(doc, ['routing']);
+        }
+
+        const modelsCatalogDirty =
+          dirtyFields.has('modelsCatalog') ||
+          dirtyFields.has('modelsCodexCatalog') ||
+          dirtyFields.has('modelsDevinCatalog');
+        if (modelsCatalogDirty) {
+          ensureMapInDoc(doc, ['models']);
+          if (dirtyFields.has('modelsCatalog')) {
+            setStringInDoc(doc, ['models', 'catalog'], values.modelsCatalog);
+          }
+          if (dirtyFields.has('modelsCodexCatalog')) {
+            setStringInDoc(doc, ['models', 'codex-catalog'], values.modelsCodexCatalog);
+          }
+          if (dirtyFields.has('modelsDevinCatalog')) {
+            setStringInDoc(doc, ['models', 'devin-catalog'], values.modelsDevinCatalog);
+          }
+          deleteIfMapEmpty(doc, ['models']);
         }
 
         const keepaliveSeconds =
@@ -3065,11 +3198,19 @@ export function useVisualConfig() {
 
         const streamingDirty =
           dirtyFields.has('streaming.keepaliveSeconds') ||
+          dirtyFields.has('streaming.sendKeepaliveBeforeFt') ||
           dirtyFields.has('streaming.bootstrapRetries');
         if (streamingDirty) {
           ensureMapInDoc(doc, ['streaming']);
           if (dirtyFields.has('streaming.keepaliveSeconds')) {
             setIntFromStringInDoc(doc, ['streaming', 'keepalive-seconds'], keepaliveSeconds);
+          }
+          if (dirtyFields.has('streaming.sendKeepaliveBeforeFt')) {
+            setBooleanInDoc(
+              doc,
+              ['streaming', 'send-keepalive-before-ft'],
+              Boolean(values.streaming?.sendKeepaliveBeforeFt)
+            );
           }
           if (dirtyFields.has('streaming.bootstrapRetries')) {
             setIntFromStringInDoc(doc, ['streaming', 'bootstrap-retries'], bootstrapRetries);
