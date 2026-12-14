@@ -346,7 +346,8 @@ test('multi-document YAML streams preserve tail documents across visual edits', 
   assert.ok(rebased.includes('max-request-body-bytes: 16777216'));
   assert.ok(rebased.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
 
-  // Source repair of broken server YAML is unblocked once the user edits in source mode.
+  // Source edits remain unblocked when visual projection fails on an editor draft or non-visual YAML.
+  // (Corrupted on-disk server YAML stays rejected fail-closed by Core /v8/management/config.yaml & configFileApi.)
   assert.equal(blockingVisualParseError('visual', true, 'Invalid YAML'), 'Invalid YAML');
   assert.equal(blockingVisualParseError('source', false, 'Invalid YAML'), 'Invalid YAML');
   assert.equal(blockingVisualParseError('source', true, 'Invalid YAML'), null);

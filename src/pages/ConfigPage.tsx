@@ -267,8 +267,11 @@ export function ConfigPage() {
       const latestServerYaml = snapshot.content;
       if (!apiClient.isCurrentConnection(generation)) return;
 
-      const isSourceRepair = effectiveTab === 'source' && dirty;
-      if (isSourceRepair) {
+      // Source mode allows saving reviewed YAML drafts even when visual projection is unavailable
+      // (e.g. valid v8 YAML with unsupported visual structures or a repaired editor draft).
+      // Corrupted on-disk server YAML remains rejected fail-closed by Core /v8/management/config.yaml.
+      const isSourceEdit = effectiveTab === 'source' && dirty;
+      if (isSourceEdit) {
         // Validate the edited source text (including multi-document streams) before preview/PUT.
         parseConfigDocument(content);
         let baselineValid = true;
@@ -323,7 +326,7 @@ export function ConfigPage() {
       const visualBaseYaml = dirty ? content : latestServerYaml;
 
       // 只有真正编辑过源码才保存完整草稿；查看生成的源码仍按字段合并最新服务端配置。
-      const nextMergedYaml = isSourceRepair ? content : applyVisualChangesToYaml(visualBaseYaml);
+      const nextMergedYaml = isSourceEdit ? content : applyVisualChangesToYaml(visualBaseYaml);
 
       // In visual mode, applyVisualChangesToYaml re-serializes YAML via parseDocument → toString,
       // which may reformat comments/whitespace. Normalize the server YAML through the same pipeline

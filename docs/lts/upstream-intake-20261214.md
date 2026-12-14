@@ -22,9 +22,9 @@
 | 多文档 YAML 与 Core v8.1.17–v8.1.25 配置项 | `738f01f4` | `ef9c3e9a`、`5419a6f6`、`5c2f57db`、`d8e1ad49`、`2412ac54`、`d4c948e9` | `v8VisualProjection` 与 `configFile` 接入 `splitConfigStream`/`validateConfigStream` 保留多文档尾段；新增 `server.max-request-body-bytes`、`requests.tls-handshake-timeout-seconds`、`requests.streaming.send-keepalive-before-ft`、`routing.session-affinity-subagents`、`routing.session-affinity-rebind-on`、`routing.session-affinity-rebind-on-models`、`models.{catalog,codex-catalog,devin-catalog}` 及四语配置导航 |
 | Google AI Ultra (SIWG) | `760fe51f` | `ddcdf7ca`、`34951f81` | `oauth.providers.google-ultra.{client-id,client-secret,client-version}` 可视化配置与版本字段规范化、OAuth 登录卡片（带配置缺失前置拦截）、AuthFile 图标/颜色、内置 Quota 解析与展示（含 proto3 省略 0% 处理）及四语翻译 |
 | SystemPage 模型搜索与复制 | `e1d3ce39` | `2f5ab0ed` | 在保留 LTS 卡片结构与受保护契约前提下，为可用模型区新增按模型名/别名/描述过滤与点击一键复制模型 ID（含四语） |
-| 多文档 YAML 全链路与配置草稿修复 | `20372d4d` | `ef9c3e9a`（补齐）、`dc68269e`、`6e387713` | `configListConflict`、`ConfigPage`、`FlowControlPage`、`configDraftYaml`、`configPatch`、`authFiles` 全部接入多文档流解析与尾段保留；允许源码模式修复损坏服务端 YAML；切语言不重拉覆盖配置草稿 |
-| 全仓禁用浏览器存储兼容 | `1f4adfd3` | `1b317ef4`（补齐） | `PanelShell`、`ConfigPage`、`connectionProfiles`、3 个 Zustand persist store、`Usage`/`SystemPage`/`RequestEventsDetailsCard`、`uiState`/`language`/`pricing` 全部统一经 `optionalStorage` 捕获（含跨 realm `SecurityError`），并加静态守护单测 |
-| 凭据、导航、OAuth、Provider 与 CSS 安全修复 | `8ba9003e` | `57dcc78e`、`965c97b9`、`3c7a11a7`、`afd65840`、`293b6f24`、`b0184e90`、`a223ad70`、`1be0b8b1`、`d68a779f`、`b8a94c66` | 严格校验凭据上传/删除回执与列表响应；批量/全量删除只提交确认快照文件名；单/批下载与 CRUD 全程绑定连接代际；脏草稿补 `beforeunload` 退出确认；Vertex 拒绝非 JSON 时清空旧选文件；OpenAI-compatible 空白行不按位置复活已删 key；Providers 默认打开首个已连接品牌；修复 4 处未定义 CSS 自定义属性并加全仓守护测试 |
+| 多文档 YAML 全链路与配置草稿修复 | `20372d4d` | `ef9c3e9a`（补齐）、`dc68269e`、`6e387713` | `configListConflict`、`ConfigPage`、`FlowControlPage`、`configDraftYaml`、`configPatch`、`authFiles` 全部接入多文档流解析与尾段保留；源码模式支持编辑/修复编辑器草稿与无法可视化投影的合法 YAML（注：磁盘已语法损坏的服务端配置文件仍由 Core `/v8/management/config.yaml` 与 `configFileApi` 严格拦截，尚未实现服务端坏文件在线恢复）；切语言不重拉覆盖配置草稿 |
+| 全仓禁用浏览器存储兼容 | `1f4adfd3`、`affa0498` | `1b317ef4`（补齐） | `PanelShell`、`ConfigPage`、`connectionProfiles`、3 个 Zustand persist store、`Usage`/`SystemPage`/`RequestEventsDetailsCard`、`uiState`/`language`/`pricing` 全部统一经 `optionalStorage` 捕获（含跨 realm `SecurityError` 与 `window` 优先解析），并加静态守护单测 |
+| 凭据、导航、OAuth、Provider 与 CSS 安全修复 | `8ba9003e`、`18ffcaa6`、`49df3ae5` | `57dcc78e`、`965c97b9`、`3c7a11a7`、`afd65840`、`293b6f24`、`b0184e90`、`a223ad70`、`1be0b8b1`、`d68a779f`、`b8a94c66` | 严格校验凭据上传/删除回执（状态、请求文件名双射、去重、成功/失败零交叉，保留单文件 `{status:"ok"}` 简略回执，异常回执禁止假成功并重新同步服务端状态）与列表响应；批量/全量删除只提交确认快照文件名；单/批下载与 CRUD 全程绑定连接代际；脏草稿补 `beforeunload` 退出确认；Vertex 拒绝非 JSON 时清空旧选文件；OpenAI-compatible 空白行不按位置复活已删 key；Providers 默认打开首个已连接品牌；修复 4 处未定义 CSS 自定义属性并加全仓守护测试；同步更新 `scripts/smoke-auth-files.py` 适配 `/v8/management/credentials`、5 项菜单与异常回执 Chrome 回归并纳入 `validate:lts` 与 CI |
 
 ## 受保护契约核对
 
@@ -34,7 +34,7 @@
 
 ## 验证
 
-- `npm run validate:lts`（全部单元 suites、`check:lts` 特征与 LTS 契约守卫、`type-check`、`lint`、`build`、`guard-provider-switch.py`、`guard-config-replacements.py`、`smoke-cache-diagnostics.py`）通过。
+- `npm run validate:lts`（全部单元 suites、`check:lts` 特征与 LTS 契约守卫、`type-check`、`lint`、`build`、`guard-provider-switch.py`、`guard-config-replacements.py`、`smoke-cache-diagnostics.py`、`smoke-auth-files.py`）通过。
 - `npm run test:quota`（57/57）通过。
 - 真实 Chrome Playwright 冒烟：`smoke:lts`、`smoke:connections`（HTTP + `file://`）、`smoke:pat-accounts`（含 Ollama Cloud 与 `PatAccountModal` 加载失败重试修复）全部通过。
 - 三向真实 Core × Panel Chrome 兼容矩阵（候选 Panel × 候选 Core、候选 Panel × 已发布 Core `13a4a4ced`、已发布 Panel `4616c636` × 候选 Core）按验收清单单独执行并留存结果。
