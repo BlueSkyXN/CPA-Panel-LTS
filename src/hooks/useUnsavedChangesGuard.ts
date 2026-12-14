@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import type { BlockerFunction } from 'react-router';
-import { useBlocker, useLocation } from 'react-router';
+import type { BlockerFunction, Location } from 'react-router';
+import { NavigationType, useBlocker, useLocation } from 'react-router';
 import { useNotificationStore } from '@/stores';
 import { registerSessionLeaveCheck } from '@/services/connectionSession';
 
@@ -20,6 +20,34 @@ export type UseUnsavedChangesGuardOptions = {
   dialog: UnsavedChangesDialog;
 };
 
+export function guardDocumentExit(
+  target: EventTarget,
+  enabled: boolean,
+  shouldBlock: UseUnsavedChangesGuardOptions['shouldBlock'],
+  currentLocation: Location
+) {
+  if (!enabled) return;
+  // A document exit leaves every app route, even when reloading the same URL.
+  // An empty pathname represents no in-app destination for route-aware predicates.
+  const dirty =
+    typeof shouldBlock === 'function'
+      ? shouldBlock({
+          currentLocation,
+          nextLocation: { pathname: '', search: '', hash: '', state: null, key: '' },
+          historyAction: NavigationType.Pop,
+        })
+      : shouldBlock;
+  if (!dirty) return;
+
+  const confirmExit = (event: Event) => {
+    event.preventDefault();
+    // Legacy browsers also require a non-empty returnValue on BeforeUnloadEvent.
+    (event as BeforeUnloadEvent).returnValue = '1';
+  };
+  target.addEventListener('beforeunload', confirmExit);
+  return () => target.removeEventListener('beforeunload', confirmExit);
+}
+
 export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   const { enabled = true, shouldBlock, dialog } = options;
   const { showConfirmation } = useNotificationStore();
@@ -30,6 +58,11 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
   useEffect(() => registerSessionLeaveCheck(() => enabled && (typeof shouldBlock === 'boolean' ? shouldBlock : shouldBlock({
     currentLocation: location, nextLocation: { ...location, pathname: '/login' }, historyAction: 'REPLACE' as Parameters<BlockerFunction>[0]['historyAction'],
   }))), [enabled, shouldBlock, location]);
+
+  useEffect(
+    () => (typeof window !== 'undefined' ? guardDocumentExit(window, enabled, shouldBlock, location) : undefined),
+    [enabled, shouldBlock, location]
+  );
 
   const allowNextNavigation = useCallback(() => {
     // Allow one programmatic navigation after successful save.

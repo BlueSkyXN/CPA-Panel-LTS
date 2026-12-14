@@ -124,17 +124,29 @@ const normalizeBatchUploadResponse = (
   payload: AuthFileBatchUploadResponse | undefined,
   requestedNames: string[]
 ): AuthFileBatchUploadResult => {
+  // The v8 single-file handler acknowledges success without a file list.
+  if (
+    requestedNames.length === 1 &&
+    payload?.status === 'ok' &&
+    payload.uploaded === undefined &&
+    payload.files === undefined &&
+    payload.failed === undefined
+  ) {
+    return { status: 'ok', uploaded: 1, files: [...requestedNames], failed: [] };
+  }
   const failed = normalizeBatchFailures(payload?.failed);
-  const filesFromPayload = normalizeBatchFileNames(payload?.files);
-  // Backend single-file success path returns only {status:"ok"} (auth_files.go:680).
-  // Derive count + names from the request when no failures and counts are absent.
-  const inferFromRequest = payload?.uploaded === undefined && failed.length === 0;
-  return {
-    status: payload?.status ?? (failed.length > 0 ? 'partial' : 'ok'),
-    uploaded: payload?.uploaded ?? (inferFromRequest ? requestedNames.length : 0),
-    files: filesFromPayload.length ? filesFromPayload : inferFromRequest ? [...requestedNames] : [],
-    failed,
-  };
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    payload.status !== (failed.length ? 'partial' : 'ok') ||
+    !Array.isArray(payload.files) ||
+    !payload.files.every((name): name is string => typeof name === 'string') ||
+    payload.uploaded !== payload.files.length ||
+    payload.uploaded + failed.length !== requestedNames.length
+  ) {
+    throw new TypeError('Invalid credential upload receipt');
+  }
+  return { status: payload.status, uploaded: payload.uploaded, files: payload.files, failed };
 };
 
 const normalizeBatchDeleteResponse = (
@@ -143,12 +155,27 @@ const normalizeBatchDeleteResponse = (
 ): AuthFileBatchDeleteResult => {
   const failed = normalizeBatchFailures(payload?.failed);
   const filesFromPayload = normalizeBatchFileNames(payload?.files);
-  // Backend single-name delete returns only {status:"ok"} (auth_files.go:794).
-  const inferFromRequest = payload?.deleted === undefined && failed.length === 0;
+  // Only the single-name endpoint confirms success without returning names or a count.
+  const singleOk =
+    requestedNames.length === 1 &&
+    payload?.status === 'ok' &&
+    payload.deleted === undefined &&
+    payload.files === undefined &&
+    failed.length === 0;
+  const requested = new Set(requestedNames);
+  const failedNames = new Set(failed.map((item) => item.name));
+  const confirmed = filesFromPayload.filter(
+    (name) => requested.has(name) && !failedNames.has(name)
+  );
+  const files = singleOk
+    ? [...requestedNames]
+    : payload?.deleted === filesFromPayload.length
+      ? confirmed
+      : [];
   return {
     status: payload?.status ?? (failed.length > 0 ? 'partial' : 'ok'),
-    deleted: payload?.deleted ?? (inferFromRequest ? requestedNames.length : 0),
-    files: filesFromPayload.length ? filesFromPayload : inferFromRequest ? [...requestedNames] : [],
+    deleted: files.length,
+    files,
     failed,
   };
 };
@@ -297,13 +324,18 @@ export const normalizeAuthFilesResponse = (
   payload: AuthFilesResponse,
   receivedAtMs = Date.now()
 ): AuthFilesResponse => {
-  const observedAt = normalizeCooldownTimestamp(payload?.observed_at);
-  const files = Array.isArray(payload?.files) ? payload.files : [];
+  if (!isRecord(payload) || !Array.isArray(payload.files)) {
+    throw new TypeError('Invalid credential list response');
+  }
+  const observedAt = normalizeCooldownTimestamp(payload.observed_at);
+  const files = payload.files;
   const grouped = new Map<string, AuthFileEntry[]>();
 
   files.forEach((entry) => {
-    const name = readTextField(entry, 'name');
-    const key = name || JSON.stringify(entry);
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !entry.name.trim()) {
+      throw new TypeError('Invalid credential list entry');
+    }
+    const key = entry.name.trim();
     const bucket = grouped.get(key);
     if (bucket) {
       bucket.push(entry);

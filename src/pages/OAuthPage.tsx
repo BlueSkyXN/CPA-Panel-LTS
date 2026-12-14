@@ -652,8 +652,16 @@ export function OAuthPage() {
   const handleVertexFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.name.endsWith('.json')) {
-      showNotification(t('vertex_import.file_required'), 'warning');
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      const message = t('vertex_import.file_required');
+      setVertexState((prev) => ({
+        ...prev,
+        file: undefined,
+        fileName: '',
+        result: undefined,
+        error: message,
+      }));
+      showNotification(message, 'warning');
       event.target.value = '';
       return;
     }

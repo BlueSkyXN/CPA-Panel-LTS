@@ -172,11 +172,13 @@ export function ProvidersWorkbenchPage() {
   );
 
   const groups = useMemo(() => workbench.snapshot?.groups ?? [], [workbench.snapshot]);
-  const firstVisibleBrand = groups[0]?.id ?? 'gemini';
+  const firstConnectedBrand = groups.find((group) => group.resources.length > 0)?.id ?? null;
+  const firstVisibleBrand = firstConnectedBrand ?? groups[0]?.id ?? 'gemini';
   const preferredBrand = requestedBrand ?? uiState.activeBrand;
-  const activeBrand = groups.some((group) => group.id === preferredBrand)
-    ? preferredBrand
-    : firstVisibleBrand;
+  const activeBrand: ProviderBrand =
+    preferredBrand && groups.some((group) => group.id === preferredBrand)
+      ? preferredBrand
+      : firstVisibleBrand;
   const activeFilterState = getProviderFilterState(uiState, activeBrand);
   const filter = activeFilterState.filter;
   const providerSortBy = activeFilterState.sortBy;
