@@ -267,7 +267,27 @@ test('disables OAuth card writes and exposes retry after a load failure', () => 
   }
 });
 
-test('preserves OAuth model-alias force mapping, displayName, and openapi in both wire variants', () => {
+test('preserves OAuth model-alias force mapping in both wire variants', () => {
+  const normalized = normalizeOauthModelAlias({
+    'oauth-model-alias': {
+      codex: [
+        { name: 'gpt-source', alias: 'gpt-alias', 'force-mapping': true },
+        { name: 'gpt-source-2', alias: 'gpt-alias-2', forceMapping: false },
+      ],
+    },
+  });
+
+  assert.deepEqual(normalized.codex, [
+    { name: 'gpt-source', alias: 'gpt-alias', forceMapping: true },
+    { name: 'gpt-source-2', alias: 'gpt-alias-2', forceMapping: false },
+  ]);
+  assert.deepEqual(serializeOauthModelAliases(normalized.codex), [
+    { name: 'gpt-source', alias: 'gpt-alias', 'force-mapping': true },
+    { name: 'gpt-source-2', alias: 'gpt-alias-2', 'force-mapping': false },
+  ]);
+});
+
+test('preserves OAuth model-alias displayName, openapi, and case-only aliases', () => {
   const normalized = normalizeOauthModelAlias({
     'oauth-model-alias': {
       codex: [
