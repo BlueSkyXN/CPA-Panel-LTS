@@ -1,4 +1,5 @@
-import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
+import { isAlias, isMap, isScalar, isSeq } from 'yaml';
+import { parseConfigDocument } from './v8VisualProjection';
 
 function valueOf(node: unknown, active = new Set<object>()): unknown {
   if (isAlias(node)) return ['alias', node.source];
@@ -19,8 +20,7 @@ export function assertConfigListsUnchanged(
   latestYaml: string
 ): void {
   const parse = (text: string) => {
-    const doc = parseDocument(text, { intAsBigInt: true });
-    if (doc.errors.length || !isMap(doc.contents)) throw new Error('Invalid configuration mapping');
+    const doc = parseConfigDocument(text, { intAsBigInt: true });
     return valueOf(doc.contents);
   };
   const equal = (a: unknown, b: unknown): boolean => {

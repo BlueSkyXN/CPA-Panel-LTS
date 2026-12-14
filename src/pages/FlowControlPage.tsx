@@ -2,7 +2,7 @@ import { apiClient } from '@/services/api/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
-import { parseDocument } from 'yaml';
+import { parseConfigDocument } from '@/utils/v8VisualProjection';
 import { useNavigate } from 'react-router-dom';
 import { AnalyticsLayout, AnalyticsPageHeader } from './AnalyticsLayout';
 import { Button } from '@/components/ui/Button';
@@ -64,7 +64,8 @@ export function FlowControlPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => registerSessionBusyCheck(() => saving), [saving]);
-  const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const error = loadError ? loadError.message || t('notification.refresh_failed') : '';
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [serverYaml, setServerYaml] = useState('');
   const [mergedYaml, setMergedYaml] = useState('');
@@ -96,7 +97,7 @@ export function FlowControlPage() {
   const loadConfig = useCallback(async () => {
     setLoading(true);
     setSaved(false);
-    setError('');
+    setLoadError(null);
     try {
       const { content: data } = await configFileApi.fetchConfigYaml();
       setServerYaml(data);
@@ -106,12 +107,11 @@ export function FlowControlPage() {
       setStatusRevision((value) => value + 1);
       setLoaded(true);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('notification.refresh_failed');
-      setError(message);
+      setLoadError(err instanceof Error ? err : new Error());
     } finally {
       setLoading(false);
     }
-  }, [loadVisualValuesFromYaml, t]);
+  }, [loadVisualValuesFromYaml]);
 
   useEffect(() => {
     loadConfig();
@@ -146,12 +146,15 @@ export function FlowControlPage() {
       const snapshot = await configFileApi.fetchConfigYaml();
       const latestServerYaml = snapshot.content;
       if (!apiClient.isCurrentConnection(generation)) return;
-      const latestDocument = parseDocument(latestServerYaml);
-      if (latestDocument.errors.length > 0) {
+      try {
+        parseConfigDocument(latestServerYaml);
+      } catch (parseErr: unknown) {
         showNotification(
           t('config_management.visual_mode_latest_yaml_invalid', {
             message:
-              latestDocument.errors[0]?.message ?? t('config_management.visual_mode_save_blocked'),
+              parseErr instanceof Error
+                ? parseErr.message
+                : t('config_management.visual_mode_save_blocked'),
           }),
           'error'
         );

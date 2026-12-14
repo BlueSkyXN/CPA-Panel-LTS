@@ -5,7 +5,13 @@ import { normalizeAuthFileCooldowns, normalizeCooldownTimestamp } from './authFi
 
 import { apiClient, ltsExtensionClient } from './client';
 import { normalizeRefreshResults, validateRefreshResponse, validateCooldownResponse } from '@/features/authFiles/runtimeActions';
-import { isMap, isScalar, parseDocument } from 'yaml';
+import { isMap, isScalar } from 'yaml';
+import {
+  joinConfigStream,
+  parseConfigDocument,
+  serializeConfigHead,
+  splitConfigStream,
+} from '@/utils/v8VisualProjection';
 import { configFileApi, type ConfigYamlSnapshot } from './configFile';
 import {
   getConfigValue,
@@ -504,12 +510,17 @@ const OAUTH_MODEL_ALIAS_ENDPOINT = '/config/oauth/model-alias';
 const OAUTH_EXCLUDED_MODELS_ENDPOINT = '/config/oauth/excluded-models';
 
 function oauthPolicyDocument(content: string) {
-  const doc = parseDocument(content);
+  let doc: ReturnType<typeof parseConfigDocument>;
+  try {
+    doc = parseConfigDocument(content);
+  } catch {
+    throw new Error('Invalid OAuth configuration map');
+  }
   const oauth = doc.get('oauth', true);
   if (
-    doc.errors.length ||
-    !isMap(doc.contents) ||
-    (oauth !== undefined && !isMap(oauth) && !(isScalar(oauth) && oauth.value === null))
+    oauth !== undefined &&
+    !isMap(oauth) &&
+    !(isScalar(oauth) && oauth.value === null)
   ) {
     throw new Error('Invalid OAuth configuration map');
   }
@@ -726,6 +737,7 @@ export const authFilesApi = {
     }
     const key = normalizeOAuthProviderKey(provider);
     if (!key) throw new Error('Invalid OAuth provider');
+    const { first, tail } = splitConfigStream(snapshot.content);
     const doc = oauthPolicyDocument(snapshot.content);
     updatePolicyProvider(
       doc,
@@ -740,7 +752,7 @@ export const authFilesApi = {
     );
     // 将旧排除规则并入 denylist 时，一次带版本的 PUT 同时保存新规则并删除旧项。
     if (moveExcludedModels) updatePolicyProvider(doc, 'excluded-models', key);
-    await configFileApi.saveConfigYaml(doc.toString({ lineWidth: 120 }), snapshot);
+    await configFileApi.saveConfigYaml(joinConfigStream(serializeConfigHead(doc, first), tail), snapshot);
   },
 
   // 模型策略预览（只读，不联网发现）

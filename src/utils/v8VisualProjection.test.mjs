@@ -304,12 +304,52 @@ test('P1-08: legacy enable-gemini-cli-endpoint loads and survives untouched edit
   );
 });
 
-test('multi-document YAML streams preserve tail documents across visual edits', () => {
+test('multi-document YAML streams preserve tail documents across visual edits', async () => {
+  const { assertConfigListsUnchanged } = await vite.ssrLoadModule('/src/utils/configListConflict.ts');
+  const { blockingVisualParseError, normalizeYamlForVisualDiff } = await vite.ssrLoadModule(
+    '/src/components/config/configDraftYaml.ts'
+  );
+  const { buildConfigPatch, rebaseConfigDraft } = await vite.ssrLoadModule(
+    '/src/services/api/configPatch.ts'
+  );
+
   const multi =
-    'config-version: 8\nserver:\n  port: 8317\n...\n---\n# keep second document\nextra: [1, 2]\n';
-  const out = apply(multi, () => ({ port: '8319' }));
-  assert.ok(out.includes('port: 8319'));
-  assert.ok(out.endsWith('...\n---\n# keep second document\nextra: [1, 2]\n'));
+    'config-version: 8\n# keep comment\nserver:\n  port: 8317\n  max-request-body-bytes: 12582912\nunknown-field: keep-me\naccess:\n  api-keys:\n    - "k1"\n---\n# keep second document\nextra: [1, 2]\n';
+  const out = apply(multi, () => ({ maxRequestBodyBytes: '16777216' }));
+  assert.ok(out.includes('max-request-body-bytes: 16777216'));
+  assert.ok(out.includes('# keep comment'));
+  assert.ok(out.includes('unknown-field: keep-me'));
+  assert.ok(out.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+
+  // ConfigPage save pipeline: conflict check + visual diff normalization must accept multi-doc YAML.
+  assert.doesNotThrow(() => assertConfigListsUnchanged(multi, out, multi));
+  const normalized = normalizeYamlForVisualDiff(multi);
+  assert.ok(normalized.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+  assert.notEqual(normalized, out);
+
+  // Concurrent list edit in first document must still be detected across multi-document streams.
+  const desiredList = apply(multi, () => ({ apiKeysText: 'k1\nk2' }));
+  const concurrentList = apply(multi, () => ({ apiKeysText: 'k1\nk3' }));
+  assert.throws(
+    () => assertConfigListsUnchanged(multi, desiredList, concurrentList),
+    /changed concurrently/
+  );
+
+  // Corrupted second document must still fail closed.
+  const brokenTail = 'config-version: 8\nserver:\n  port: 8317\n---\nbroken: [\n';
+  assert.throws(() => assertConfigListsUnchanged(brokenTail, brokenTail, brokenTail));
+
+  // configPatch + rebaseConfigDraft must preserve trailing document segments too.
+  const plan = buildConfigPatch(multi, out);
+  assert.equal(plan.patch.server['max-request-body-bytes'], 16777216);
+  const rebased = rebaseConfigDraft(multi, out, multi);
+  assert.ok(rebased.includes('max-request-body-bytes: 16777216'));
+  assert.ok(rebased.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+
+  // Source repair of broken server YAML is unblocked once the user edits in source mode.
+  assert.equal(blockingVisualParseError('visual', true, 'Invalid YAML'), 'Invalid YAML');
+  assert.equal(blockingVisualParseError('source', false, 'Invalid YAML'), 'Invalid YAML');
+  assert.equal(blockingVisualParseError('source', true, 'Invalid YAML'), null);
 });
 
 test('Core v8.1.17-v8.1.25 config companions round-trip and validate cleanly', () => {

@@ -1,5 +1,17 @@
-import { isMap, isNode, isScalar, isSeq, Parser, parseAllDocuments, parseDocument } from 'yaml';
+import {
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  Parser,
+  parseAllDocuments,
+  parseDocument,
+  type DocumentOptions,
+  type ParseOptions,
+  type SchemaOptions,
+} from 'yaml';
 type ConfigDocument = ReturnType<typeof parseDocument>;
+type ConfigParseOptions = ParseOptions & DocumentOptions & SchemaOptions;
 
 // The Go reader also recognizes bare CR and YAML 1.1 line separators. Each
 // replacement is one UTF-16 code unit, so parser offsets still index source.
@@ -35,6 +47,20 @@ export function validateConfigStream(source: string): void {
 export function serializeConfigHead(doc: ConfigDocument, first: string): string {
   const bom = first.startsWith('\uFEFF') ? '\uFEFF' : '';
   return bom + doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+}
+
+export function joinConfigStream(head: string, tail: string): string {
+  if (!tail) return head;
+  if (
+    head &&
+    !head.endsWith('\n') &&
+    !head.endsWith('\r') &&
+    !tail.startsWith('\n') &&
+    !tail.startsWith('\r')
+  ) {
+    return `${head}\n${tail}`;
+  }
+  return head + tail;
 }
 
 /**
@@ -125,10 +151,13 @@ const paths: [string, string][] = [
   ['codex.optimize-multi-agent-v2', 'client.codex.optimize-multi-agent-v2'],
 ];
 
-export function parseConfigDocument(content: string): ConfigDocument {
+export function parseConfigDocument(
+  content: string,
+  options?: ConfigParseOptions
+): ConfigDocument {
   validateConfigStream(content);
   const { first } = splitConfigStream(content);
-  const doc = parseDocument(first);
+  const doc = options ? parseDocument(first, options) : parseDocument(first);
   if (doc.errors.length || !isMap(doc.contents)) throw new Error('Invalid configuration mapping');
   return doc;
 }
@@ -224,5 +253,5 @@ export function applyVisualProjection(
     }
   };
   visit(before.contents, after.contents, []);
-  return serializeConfigHead(original, first) + tail;
+  return joinConfigStream(serializeConfigHead(original, first), tail);
 }

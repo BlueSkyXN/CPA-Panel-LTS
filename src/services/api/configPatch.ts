@@ -1,4 +1,10 @@
 import { isMap as isYamlMap, parseDocument } from 'yaml';
+import {
+  joinConfigStream,
+  serializeConfigHead,
+  splitConfigStream,
+  validateConfigStream,
+} from '@/utils/v8VisualProjection';
 import { apiClient } from './client';
 import { fetchConfigRevision, ifMatch } from './configValue';
 
@@ -19,7 +25,9 @@ const hasOwn = (value: object, key: string): boolean =>
 const record = (): Record<string, unknown> => Object.create(null);
 
 function parseConfig(source: string): Record<string, unknown> {
-  const doc = parseDocument(source, { intAsBigInt: true });
+  validateConfigStream(source);
+  const { first } = splitConfigStream(source);
+  const doc = parseDocument(first, { intAsBigInt: true });
   if (doc.errors.length || doc.warnings.length) {
     throw new Error(`Invalid configuration YAML: ${[...doc.errors, ...doc.warnings][0].message}`);
   }
@@ -190,7 +198,8 @@ export function rebaseConfigDraft(
   const plan = buildConfigPatch(beforeYaml, draftYaml);
   // Validate readback and reject ambiguous list mutations before advancing the baseline.
   assertConfigListsUnchanged(beforeYaml, draftYaml, latestYaml);
-  const doc = parseDocument(latestYaml);
+  const { first, tail } = splitConfigStream(latestYaml);
+  const doc = parseDocument(first);
 
   const ensureParents = (path: string[]) => {
     for (let length = 1; length < path.length; length += 1) {
@@ -226,7 +235,7 @@ export function rebaseConfigDraft(
       doc.deleteIn(parent);
     }
   }
-  return doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+  return joinConfigStream(serializeConfigHead(doc, first), tail);
 }
 
 export function hasConfigPatchChanges(plan: ConfigPatchPlan): boolean {
