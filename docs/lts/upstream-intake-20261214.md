@@ -6,10 +6,10 @@
 
 | 分类 | 数量 | 说明 |
 | --- | ---: | --- |
-| `adapt-port` | 18 | 围绕连接安全、强 ETag 与多文档 YAML、Core `v8.1.17..v8.1.25` 配置项、Vertex 错误规则与 Claude Cloak 保真、Google AI Ultra (SIWG)、SystemPage 模型搜索复制逐项适配到 LTS 架构 |
+| `adapt-port` | 30 | 围绕连接安全、全仓禁存储降级、强 ETag 与完整多文档 YAML 读写链路、Core `v8.1.17..v8.1.25` 配置项、Vertex/Claude/OpenAI-compatible 保真、Google AI Ultra (SIWG)、SystemPage 模型搜索复制、以及凭据删传下安全与草稿退出守卫逐项适配到 LTS 架构 |
 | `already-equivalent` | 36 | 已由 LTS 既有 `ManagementTransport` 连接代际、强 ETag `If-Match`、`readConfigBoolean`、SIWC 状态、Copilot 插件化配额、Codex 手动重置额度 sidecar 及既有 PR（`#159`、`#173`、`#176`、`#178`）覆盖 |
 | `reject` | 19 | 与 LTS 受保护契约冲突：上游合作商推广目录（违反商业中立）、全局主题配色改版（冲突三套受保护主题）、`ProvidersWorkbenchPage` 与 `SystemPage` 破坏性视觉重写、上游 vitest/开发文档、已撤回提交 |
-| `defer` | 35 | 依赖上游独立 Routing Board 页面、新版 OAuth modelRules/FieldShell 组件树或约 1400 行跨文件 Credential Recovery 弹窗的独立重构项，单列后续评估，不绑定本轮发布窗口 |
+| `defer` | 23 | 经逐条源码核实，仅保留依赖上游独立 Routing Board 页面（`features/routing/` 在 LTS 不存在）、`ExcludedModelsPicker`/`OAuthErrorRulesEditor`/`features/quota` 等 LTS 未引入组件树，或约 1400 行独立 `CredentialRecoveryDialog` 新弹窗流程的项；每条均在本地 `UPSTREAM.tsv` 给出具体源码依据 |
 
 ## 本批集成与适配提交
 
@@ -22,6 +22,9 @@
 | 多文档 YAML 与 Core v8.1.17–v8.1.25 配置项 | `738f01f4` | `ef9c3e9a`、`5419a6f6`、`5c2f57db`、`d8e1ad49`、`2412ac54`、`d4c948e9` | `v8VisualProjection` 与 `configFile` 接入 `splitConfigStream`/`validateConfigStream` 保留多文档尾段；新增 `server.max-request-body-bytes`、`requests.tls-handshake-timeout-seconds`、`requests.streaming.send-keepalive-before-ft`、`routing.session-affinity-subagents`、`routing.session-affinity-rebind-on`、`routing.session-affinity-rebind-on-models`、`models.{catalog,codex-catalog,devin-catalog}` 及四语配置导航 |
 | Google AI Ultra (SIWG) | `760fe51f` | `ddcdf7ca`、`34951f81` | `oauth.providers.google-ultra.{client-id,client-secret,client-version}` 可视化配置与版本字段规范化、OAuth 登录卡片（带配置缺失前置拦截）、AuthFile 图标/颜色、内置 Quota 解析与展示（含 proto3 省略 0% 处理）及四语翻译 |
 | SystemPage 模型搜索与复制 | `e1d3ce39` | `2f5ab0ed` | 在保留 LTS 卡片结构与受保护契约前提下，为可用模型区新增按模型名/别名/描述过滤与点击一键复制模型 ID（含四语） |
+| 多文档 YAML 全链路与配置草稿修复 | `20372d4d` | `ef9c3e9a`（补齐）、`dc68269e`、`6e387713` | `configListConflict`、`ConfigPage`、`FlowControlPage`、`configDraftYaml`、`configPatch`、`authFiles` 全部接入多文档流解析与尾段保留；允许源码模式修复损坏服务端 YAML；切语言不重拉覆盖配置草稿 |
+| 全仓禁用浏览器存储兼容 | `1f4adfd3` | `1b317ef4`（补齐） | `PanelShell`、`ConfigPage`、`connectionProfiles`、3 个 Zustand persist store、`Usage`/`SystemPage`/`RequestEventsDetailsCard`、`uiState`/`language`/`pricing` 全部统一经 `optionalStorage` 捕获（含跨 realm `SecurityError`），并加静态守护单测 |
+| 凭据、导航、OAuth、Provider 与 CSS 安全修复 | `8ba9003e` | `57dcc78e`、`965c97b9`、`3c7a11a7`、`afd65840`、`293b6f24`、`b0184e90`、`a223ad70`、`1be0b8b1`、`d68a779f`、`b8a94c66` | 严格校验凭据上传/删除回执与列表响应；批量/全量删除只提交确认快照文件名；单/批下载与 CRUD 全程绑定连接代际；脏草稿补 `beforeunload` 退出确认；Vertex 拒绝非 JSON 时清空旧选文件；OpenAI-compatible 空白行不按位置复活已删 key；Providers 默认打开首个已连接品牌；修复 4 处未定义 CSS 自定义属性并加全仓守护测试 |
 
 ## 受保护契约核对
 
