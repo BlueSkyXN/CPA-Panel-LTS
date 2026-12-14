@@ -29,7 +29,7 @@ export function ConfigGroupSheet({ ref, target, disabled, onClose, onSaved }: Pr
   const { showConfirmation, showNotification } = useNotificationStore();
   const id = useId();
   const group = target.source.group;
-  const supportsErrors = target.family !== 'vertex';
+  const supportsErrors = true;
   const initialName = typeof group.name === 'string' ? group.name : '';
   const initialURL = typeof group['base-url'] === 'string' ? group['base-url'] : '';
   const [name, setName] = useState(initialName);

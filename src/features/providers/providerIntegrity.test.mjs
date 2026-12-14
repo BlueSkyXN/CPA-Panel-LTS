@@ -321,10 +321,17 @@ test('an untouched default cloak section does not materialize a Claude cloak ove
     mode: undefined,
     strictMode: true,
     sensitiveWords: [],
-    cacheUserId: false,
+    cacheUserId: undefined,
   });
   // An existing cloak node stays editable, including clearing it back to defaults.
   assert.deepEqual(buildCloakConfig(defaults, { strictMode: true }), {
+    mode: undefined,
+    strictMode: false,
+    sensitiveWords: [],
+    cacheUserId: undefined,
+  });
+  // Clearing an existing cacheUserId emits explicit false so the backend receives the override.
+  assert.deepEqual(buildCloakConfig(defaults, { cacheUserId: true }), {
     mode: undefined,
     strictMode: false,
     sensitiveWords: [],

@@ -188,7 +188,9 @@ export const buildCloakConfig = (
     ...(input.sensitiveWordsReplace !== undefined || existing?.sensitiveWordsReplace !== undefined ? { sensitiveWordsReplace: input.sensitiveWordsReplace !== undefined ? replacements : existing?.sensitiveWordsReplace } : {}),
     ...(input.sensitivePatternsReplace !== undefined || existing?.sensitivePatternsReplace !== undefined ? { sensitivePatternsReplace: input.sensitivePatternsReplace ?? existing?.sensitivePatternsReplace } : {}),
     ...(input.cacheTtl ? { cacheTtl: input.cacheTtl } : {}),
-    cacheUserId: input.cacheUserId === true,
+    // An unchecked default is not an override unless this key already has one.
+    cacheUserId:
+      input.cacheUserId || existing?.cacheUserId !== undefined ? input.cacheUserId : undefined,
   };
   const untouched =
     !cloak.cacheTtl && !cloak.mode && cloak.strictMode !== true && !cloak.sensitiveWords?.length && !cloak.cacheUserId &&
