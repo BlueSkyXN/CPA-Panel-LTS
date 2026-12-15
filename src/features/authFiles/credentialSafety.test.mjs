@@ -92,9 +92,28 @@ test('uploadFiles strictly validates receipt status, names, duplicates, overlap,
     const single = await authFilesApi.uploadFiles([files[0]]);
     assert.deepEqual(single, { status: 'ok', uploaded: 1, files: ['a.json'], failed: [] });
 
-    // Single-file `{ status: 'error' }` must be rejected
-    apiClient.postForm = async () => ({ status: 'error' });
-    await assert.rejects(() => authFilesApi.uploadFiles([files[0]]), TypeError);
+    // Single-file `{ status: 'error' }` and contradictory shorthand payloads must be rejected
+    for (const badSingle of [
+      { status: 'error' },
+      { status: 'ok', error: 'synthetic failure' },
+      { status: 'ok', error: '' },
+      { status: 'ok', message: 'failed' },
+      { status: 'ok', deleted: 0 },
+      { status: 'ok', uploaded: 0 },
+      { status: 'ok', ok: false },
+    ]) {
+      apiClient.postForm = async () => badSingle;
+      await assert.rejects(() => authFilesApi.uploadFiles([files[0]]), TypeError);
+    }
+
+    // Batch receipt carrying top-level `error` or opposite count field must be rejected
+    for (const badContradictoryBatch of [
+      { status: 'ok', uploaded: 2, files: ['a.json', 'b.json'], error: 'synthetic failure' },
+      { status: 'ok', uploaded: 2, files: ['a.json', 'b.json'], deleted: 0 },
+    ]) {
+      apiClient.postForm = async () => badContradictoryBatch;
+      await assert.rejects(() => authFilesApi.uploadFiles(files), TypeError);
+    }
 
     // Valid full-success multi-file receipt
     apiClient.postForm = async () => ({
@@ -135,9 +154,28 @@ test('deleteFiles strictly validates status, requested names, duplicates, overla
       failed: [],
     });
 
-    // Reject single-file `{ status: 'error' }`
-    apiClient.delete = async () => ({ status: 'error' });
-    await assert.rejects(() => authFilesApi.deleteFiles(['only.json']), TypeError);
+    // Reject single-file `{ status: 'error' }` and contradictory shorthand payloads
+    for (const badSingle of [
+      { status: 'error' },
+      { status: 'ok', error: 'synthetic failure' },
+      { status: 'ok', error: '' },
+      { status: 'ok', message: 'failed' },
+      { status: 'ok', uploaded: 0 },
+      { status: 'ok', deleted: 0 },
+      { status: 'ok', ok: false },
+    ]) {
+      apiClient.delete = async () => badSingle;
+      await assert.rejects(() => authFilesApi.deleteFiles(['only.json']), TypeError);
+    }
+
+    // Reject batch delete receipt carrying top-level `error` or opposite count field
+    for (const badContradictoryBatch of [
+      { status: 'ok', deleted: 2, files: ['a.json', 'b.json'], error: 'synthetic failure' },
+      { status: 'ok', deleted: 2, files: ['a.json', 'b.json'], uploaded: 0 },
+    ]) {
+      apiClient.delete = async () => badContradictoryBatch;
+      await assert.rejects(() => authFilesApi.deleteFiles(['a.json', 'b.json']), TypeError);
+    }
 
     // Reject multi-file shorthand without files/deleted
     apiClient.delete = async () => ({ status: 'ok' });

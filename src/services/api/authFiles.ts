@@ -109,18 +109,30 @@ const normalizeBatchReceipt = (
     kind === 'upload'
       ? (payload as AuthFileBatchUploadResponse).uploaded
       : (payload as AuthFileBatchDeleteResponse).deleted;
+  const oppositeCountKey = kind === 'upload' ? 'deleted' : 'uploaded';
   const rawFiles = payload.files;
   const rawFailed = payload.failed;
+  const payloadRecord = payload as Record<string, unknown>;
 
-  // The v8 single-file handler acknowledges success with `{ status: "ok" }` without list/count fields.
   if (
-    requestedNames.length === 1 &&
-    payload.status === 'ok' &&
-    rawCount === undefined &&
-    rawFiles === undefined &&
-    rawFailed === undefined
+    ('error' in payloadRecord && payloadRecord.error !== undefined) ||
+    ('errors' in payloadRecord && payloadRecord.errors !== undefined) ||
+    (oppositeCountKey in payloadRecord && payloadRecord[oppositeCountKey] !== undefined)
   ) {
-    return { status: 'ok', count: 1, files: [requestedNames[0].trim()], failed: [] };
+    throw new TypeError(errorMessage);
+  }
+
+  // The v8 single-file handler acknowledges success with literally `{ status: "ok" }` without
+  // extra keys. Reject any shorthand payload that also carries error/message/contradictory fields.
+  const definedKeys = Object.keys(payloadRecord).filter(
+    (key) => payloadRecord[key] !== undefined
+  );
+  if (requestedNames.length === 1 && payload.status === 'ok' && definedKeys.length === 1) {
+    const singleName = requestedNames[0]?.trim();
+    if (!singleName) {
+      throw new TypeError(errorMessage);
+    }
+    return { status: 'ok', count: 1, files: [singleName], failed: [] };
   }
 
   if (rawFailed !== undefined && !Array.isArray(rawFailed)) {

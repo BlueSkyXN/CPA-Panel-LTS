@@ -196,6 +196,58 @@ def run_receipt_safety_checks(page, context, base):
         f'Malformed delete receipt wrongly removed local rows: {remaining}'
     )
 
+    # 4b. Contradictory single-file upload: HTTP 200 with `{status: "ok", error: "synthetic failure"}`
+    #     MUST reject receipt, show error (NO success), and resync server state!
+    clear_toasts(page)
+    before_gets = len(list_requests)
+    next_post_reply = {
+        'status': 200,
+        'body': {'status': 'ok', 'error': 'synthetic failure'},
+    }
+    file_input.set_input_files(
+        [{'name': 'single-bad.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":9}'}]
+    )
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential upload receipt'))"""
+    )
+    deadline_checks = 0
+    while len(list_requests) <= before_gets and deadline_checks < 50:
+        page.wait_for_timeout(50)
+        deadline_checks += 1
+    assert len(list_requests) > before_gets, 'Contradictory single-file upload receipt did not resync credential list'
+    assert page.locator('.notification-container .notification.success').count() == 0, (
+        'Contradictory single-file upload receipt falsely displayed a success notification'
+    )
+
+    # 4c. Contradictory single-file delete: HTTP 200 with `{status: "ok", error: "synthetic failure"}`
+    #     MUST reject receipt, show error (NO success), resync server state, AND keep a.json visible!
+    clear_toasts(page)
+    before_gets = len(list_requests)
+    next_delete_reply = {
+        'status': 200,
+        'body': {'status': 'ok', 'error': 'synthetic failure'},
+    }
+    cards.filter(has_text='a.json').get_by_role('button', name='More', exact=True).click()
+    page.get_by_role('menuitem', name='Delete', exact=True).click()
+    dialog = page.get_by_role('dialog')
+    dialog.wait_for()
+    dialog.get_by_role('button', name='Confirm', exact=True).click()
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential delete receipt'))"""
+    )
+    deadline_checks = 0
+    while len(list_requests) <= before_gets and deadline_checks < 50:
+        page.wait_for_timeout(50)
+        deadline_checks += 1
+    assert len(list_requests) > before_gets, 'Contradictory single-file delete receipt did not resync credential list'
+    assert page.locator('.notification-container .notification.success').count() == 0, (
+        'Contradictory single-file delete receipt falsely displayed a success notification'
+    )
+    remaining = cards.locator('[class*="fileName"]').all_text_contents()
+    assert remaining == ['a.json', 'b.json'], (
+        f'Contradictory single-file delete receipt wrongly removed local row: {remaining}'
+    )
+
     # 5. Valid single-file shorthand `{status: "ok"}` upload & delete still succeed
     clear_toasts(page)
     next_post_reply = {'status': 200, 'body': {'status': 'ok'}}
