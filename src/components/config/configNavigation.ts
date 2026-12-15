@@ -40,6 +40,12 @@ export const CONFIG_FIELDS = {
     yamlKey: 'port',
     fullWidth: false,
   },
+  maxRequestBodyBytes: {
+    labelKey: 'config_management.visual.additions.maxRequestBodyBytes.label',
+    yamlKey: 'server.max-request-body-bytes',
+    fullWidth: false,
+    aliases: ['body', 'limit', 'max-request-body-bytes', '请求体'],
+  },
   tlsEnable: {
     labelKey: 'config_management.visual.sections.tls.enable',
     yamlKey: 'tls.enable',
@@ -391,6 +397,12 @@ export const CONFIG_FIELDS = {
     yamlKey: 'proxy-url',
     fullWidth: true,
   },
+  tlsHandshakeTimeoutSeconds: {
+    labelKey: 'config_management.visual.additions.tlsHandshakeTimeoutSeconds.label',
+    yamlKey: 'requests.tls-handshake-timeout-seconds',
+    fullWidth: false,
+    aliases: ['tls', 'handshake', 'timeout', '握手超时'],
+  },
   requestRetry: {
     labelKey: 'config_management.visual.sections.network.request_retry',
     yamlKey: 'request-retry',
@@ -415,6 +427,24 @@ export const CONFIG_FIELDS = {
     labelKey: 'config_management.visual.sections.network.auth_auto_refresh_workers',
     yamlKey: 'auth-auto-refresh-workers',
     fullWidth: false,
+  },
+  googleUltraClientId: {
+    labelKey: 'config_management.visual.additions.googleUltraClientId',
+    yamlKey: 'oauth.providers.google-ultra.client-id',
+    fullWidth: false,
+    aliases: ['google-ultra', 'siwg', 'client-id', 'Google(SIWG)'],
+  },
+  googleUltraClientSecret: {
+    labelKey: 'config_management.visual.additions.googleUltraClientSecret',
+    yamlKey: 'oauth.providers.google-ultra.client-secret',
+    fullWidth: false,
+    aliases: ['google-ultra', 'siwg', 'client-secret', 'Google(SIWG)'],
+  },
+  googleUltraClientVersion: {
+    labelKey: 'config_management.visual.additions.googleUltraClientVersion',
+    yamlKey: 'oauth.providers.google-ultra.client-version',
+    fullWidth: true,
+    aliases: ['google-ultra', 'siwg', 'client-version', 'Google(SIWG)'],
   },
   autoModelEnabled: {
     labelKey: 'config_management.visual.sections.network.auto_model',
@@ -466,6 +496,42 @@ export const CONFIG_FIELDS = {
     yamlKey: 'routing.session-affinity',
     fullWidth: false,
   },
+  routingSessionAffinitySubagents: {
+    labelKey: 'config_management.visual.additions.routingSessionAffinitySubagents.label',
+    yamlKey: 'routing.session-affinity-subagents',
+    fullWidth: false,
+    aliases: ['subagent', 'session-affinity-subagents', '子代理'],
+  },
+  routingSessionAffinityRebindOn: {
+    labelKey: 'config_management.visual.additions.routingSessionAffinityRebindOn.label',
+    yamlKey: 'routing.session-affinity-rebind-on',
+    fullWidth: false,
+    aliases: ['rebind', 'session-affinity-rebind-on', '重新绑定'],
+  },
+  routingSessionAffinityRebindOnModels: {
+    labelKey: 'config_management.visual.additions.routingSessionAffinityRebindOnModels.label',
+    yamlKey: 'routing.session-affinity-rebind-on-models',
+    fullWidth: true,
+    aliases: ['rebind', 'never', 'session-affinity-rebind-on-models', '从不重新绑定'],
+  },
+  modelsCatalog: {
+    labelKey: 'config_management.visual.additions.modelCatalogs.general',
+    yamlKey: 'models.catalog',
+    fullWidth: true,
+    aliases: ['models', 'catalog', 'models.catalog', '模型目录'],
+  },
+  modelsCodexCatalog: {
+    labelKey: 'config_management.visual.additions.modelCatalogs.codex',
+    yamlKey: 'models.codex-catalog',
+    fullWidth: true,
+    aliases: ['codex', 'catalog', 'models.codex-catalog', '模型目录'],
+  },
+  modelsDevinCatalog: {
+    labelKey: 'config_management.visual.additions.modelCatalogs.devin',
+    yamlKey: 'models.devin-catalog',
+    fullWidth: true,
+    aliases: ['devin', 'catalog', 'models.devin-catalog', '模型目录'],
+  },
   wsAuth: {
     labelKey: 'config_management.visual.sections.network.ws_auth',
     yamlKey: 'ws-auth',
@@ -490,6 +556,12 @@ export const CONFIG_FIELDS = {
     labelKey: 'config_management.visual.sections.streaming.keepalive_seconds',
     yamlKey: 'streaming.keepalive-seconds',
     fullWidth: false,
+  },
+  'streaming.sendKeepaliveBeforeFt': {
+    labelKey: 'config_management.visual.additions.sendKeepaliveBeforeFt.label',
+    yamlKey: 'streaming.send-keepalive-before-ft',
+    fullWidth: false,
+    aliases: ['sse', 'heartbeat', 'first token', 'send-keepalive-before-ft', '心跳'],
   },
   'streaming.bootstrapRetries': {
     labelKey: 'config_management.visual.sections.streaming.bootstrap_retries',
@@ -558,7 +630,7 @@ export const CONFIG_DOMAINS = [
     pages: [
       {
         id: 'listener',
-        fields: ['host', 'port', 'tlsEnable', 'tlsCert', 'tlsKey'],
+        fields: ['host', 'port', 'maxRequestBodyBytes', 'tlsEnable', 'tlsCert', 'tlsKey'],
       },
       {
         id: 'management',
@@ -573,7 +645,15 @@ export const CONFIG_DOMAINS = [
       },
       {
         id: 'credentials',
-        fields: ['apiKeysText', 'authDir', 'wsAuth', 'authAutoRefreshWorkers'],
+        fields: [
+          'apiKeysText',
+          'authDir',
+          'wsAuth',
+          'authAutoRefreshWorkers',
+          'googleUltraClientId',
+          'googleUltraClientSecret',
+          'googleUltraClientVersion',
+        ],
       },
     ],
   },
@@ -583,7 +663,7 @@ export const CONFIG_DOMAINS = [
     pages: [
       {
         id: 'runtime',
-        fields: ['debug', 'commercialMode'],
+        fields: ['debug', 'commercialMode', 'modelsCatalog', 'modelsCodexCatalog', 'modelsDevinCatalog'],
       },
       {
         id: 'logging',
@@ -601,7 +681,7 @@ export const CONFIG_DOMAINS = [
     pages: [
       {
         id: 'connection',
-        fields: ['proxyUrl', 'passthroughHeaders'],
+        fields: ['proxyUrl', 'tlsHandshakeTimeoutSeconds', 'passthroughHeaders'],
       },
       {
         id: 'selection',
@@ -612,6 +692,9 @@ export const CONFIG_DOMAINS = [
           'forceModelPrefix',
           'routingSessionAffinity',
           'routingSessionAffinityTTL',
+          'routingSessionAffinitySubagents',
+          'routingSessionAffinityRebindOn',
+          'routingSessionAffinityRebindOnModels',
         ],
       },
       {
@@ -632,6 +715,7 @@ export const CONFIG_DOMAINS = [
         id: 'streaming',
         fields: [
           'streaming.keepaliveSeconds',
+          'streaming.sendKeepaliveBeforeFt',
           'streaming.bootstrapRetries',
           'streaming.nonstreamKeepaliveInterval',
         ],

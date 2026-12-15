@@ -303,3 +303,92 @@ test('P1-08: legacy enable-gemini-cli-endpoint loads and survives untouched edit
     /Unsupported configuration field/
   );
 });
+
+test('multi-document YAML streams preserve tail documents across visual edits', async () => {
+  const { assertConfigListsUnchanged } = await vite.ssrLoadModule('/src/utils/configListConflict.ts');
+  const { blockingVisualParseError, normalizeYamlForVisualDiff } = await vite.ssrLoadModule(
+    '/src/components/config/configDraftYaml.ts'
+  );
+  const { buildConfigPatch, rebaseConfigDraft } = await vite.ssrLoadModule(
+    '/src/services/api/configPatch.ts'
+  );
+
+  const multi =
+    'config-version: 8\n# keep comment\nserver:\n  port: 8317\n  max-request-body-bytes: 12582912\nunknown-field: keep-me\naccess:\n  api-keys:\n    - "k1"\n---\n# keep second document\nextra: [1, 2]\n';
+  const out = apply(multi, () => ({ maxRequestBodyBytes: '16777216' }));
+  assert.ok(out.includes('max-request-body-bytes: 16777216'));
+  assert.ok(out.includes('# keep comment'));
+  assert.ok(out.includes('unknown-field: keep-me'));
+  assert.ok(out.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+
+  // ConfigPage save pipeline: conflict check + visual diff normalization must accept multi-doc YAML.
+  assert.doesNotThrow(() => assertConfigListsUnchanged(multi, out, multi));
+  const normalized = normalizeYamlForVisualDiff(multi);
+  assert.ok(normalized.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+  assert.notEqual(normalized, out);
+
+  // Concurrent list edit in first document must still be detected across multi-document streams.
+  const desiredList = apply(multi, () => ({ apiKeysText: 'k1\nk2' }));
+  const concurrentList = apply(multi, () => ({ apiKeysText: 'k1\nk3' }));
+  assert.throws(
+    () => assertConfigListsUnchanged(multi, desiredList, concurrentList),
+    /changed concurrently/
+  );
+
+  // Corrupted second document must still fail closed.
+  const brokenTail = 'config-version: 8\nserver:\n  port: 8317\n---\nbroken: [\n';
+  assert.throws(() => assertConfigListsUnchanged(brokenTail, brokenTail, brokenTail));
+
+  // configPatch + rebaseConfigDraft must preserve trailing document segments too.
+  const plan = buildConfigPatch(multi, out);
+  assert.equal(plan.patch.server['max-request-body-bytes'], 16777216);
+  const rebased = rebaseConfigDraft(multi, out, multi);
+  assert.ok(rebased.includes('max-request-body-bytes: 16777216'));
+  assert.ok(rebased.endsWith('---\n# keep second document\nextra: [1, 2]\n'));
+
+  // Source edits remain unblocked when visual projection fails on an editor draft or non-visual YAML.
+  // (Corrupted on-disk server YAML stays rejected fail-closed by Core /v8/management/config.yaml & configFileApi.)
+  assert.equal(blockingVisualParseError('visual', true, 'Invalid YAML'), 'Invalid YAML');
+  assert.equal(blockingVisualParseError('source', false, 'Invalid YAML'), 'Invalid YAML');
+  assert.equal(blockingVisualParseError('source', true, 'Invalid YAML'), null);
+});
+
+test('Core v8.1.17-v8.1.25 config companions round-trip and validate cleanly', () => {
+  const out = apply('config-version: 8\nserver:\n  port: 8317\n', () => ({
+    maxRequestBodyBytes: '10485760',
+    tlsHandshakeTimeoutSeconds: '12',
+    routingSessionAffinitySubagents: false,
+    routingSessionAffinityRebindOn: 'quota',
+    routingSessionAffinityRebindOnModels: ['claude-fable-5-2'],
+    modelsCatalog: 'https://example.invalid/models.json',
+    modelsCodexCatalog: '/etc/cpa/codex_models.json',
+    modelsDevinCatalog: 'https://example.invalid/devin.json',
+    streaming: { keepaliveSeconds: '15', sendKeepaliveBeforeFt: true },
+  }));
+  const doc = parse(out);
+  assert.equal(doc.server['max-request-body-bytes'], 10485760);
+  assert.equal(doc.requests['tls-handshake-timeout-seconds'], 12);
+  assert.equal(doc.requests.streaming['send-keepalive-before-ft'], true);
+  assert.equal(doc.routing['session-affinity-subagents'], false);
+  assert.equal(doc.routing['session-affinity-rebind-on'], 'quota');
+  assert.deepEqual(doc.routing['session-affinity-rebind-on-models'], ['claude-fable-5-2']);
+  assert.deepEqual(doc.models, {
+    catalog: 'https://example.invalid/models.json',
+    'codex-catalog': '/etc/cpa/codex_models.json',
+    'devin-catalog': 'https://example.invalid/devin.json',
+  });
+  assert.equal(
+    getVisualConfigValidationErrors({
+      ...DEFAULT_VISUAL_VALUES,
+      maxRequestBodyBytes: '9007199254740993',
+    }).maxRequestBodyBytes,
+    'unsafe_integer_use_source'
+  );
+  assert.equal(
+    getVisualConfigValidationErrors({
+      ...DEFAULT_VISUAL_VALUES,
+      modelsCatalog: 'relative/models.json',
+    }).modelsCatalog,
+    'invalid_catalog_source'
+  );
+});

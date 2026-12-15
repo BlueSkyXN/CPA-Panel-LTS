@@ -353,8 +353,7 @@ for (const family of ['vertex', 'codex']) {
       assert.equal(group['disable-cooling'], true);
       assert.deepEqual(group.keys, originalKeys);
       assert.deepEqual(group['future-group-field'], { keep: true });
-      if (family === 'vertex') assert.equal('request-scoped-errors' in group, false);
-      else assert.deepEqual(group['request-scoped-errors'], rules);
+      assert.deepEqual(group['request-scoped-errors'], rules);
       assert.equal(core.calls.at(-1).method, 'GET');
       const writeIndex = core.calls.findIndex((call) => call.method === 'PUT');
       assert.equal(core.calls[writeIndex].ifMatch, core.calls[writeIndex - 1].etag);
@@ -362,7 +361,7 @@ for (const family of ['vertex', 'codex']) {
   }
 }
 
-test('configuration group sheets hide unsupported Vertex error-rule controls', async () => {
+test('configuration group sheets expose Vertex and Codex error-rule controls', async () => {
   const { Children, createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { ConfigGroupSheet } = await vite.ssrLoadModule('/src/features/providers/sheets/ConfigGroupSheet.tsx');
@@ -384,7 +383,7 @@ test('configuration group sheets hide unsupported Vertex error-rule controls', a
     }
     renderToStaticMarkup(createElement(Harness));
     assert.ok(editorProps);
-    assert.equal(editorProps.supportsErrors ?? true, family !== 'vertex');
+    assert.equal(editorProps.supportsErrors ?? true, true);
   }
 });
 
@@ -502,4 +501,67 @@ test('provider saves drop retired test-model fields but retain opaque user heade
   assert.equal(write.data[1].keys[0].models[0]['test-model'], undefined);
   assert.equal(write.data[1].keys[0].headers['test-model'], 'keep-header');
   assert.ok(write.ifMatch);
+});
+
+test('Claude cloak edits preserve opaque cloak settings and explicit false cache-user-id', async () => {
+  core = installFakeV8Core(apiClient, {
+    'config-version': 8,
+    'api-keys': {
+      claude: [
+        {
+          name: 'claude-1',
+          keys: [
+            {
+              'api-key': 'synthetic-claude',
+              cloak: { 'opaque-flag': 'keep-me', 'cache-user-id': true },
+            },
+          ],
+        },
+      ],
+    },
+  });
+  const target = (await loadConfig()).claudeApiKeys[0];
+  await providersApi.updateClaudeConfig(target.apiKey, target.baseUrl, {
+    ...target,
+    cloak: { ...(target.cloak ?? {}), cacheUserId: false },
+  });
+  const savedCloak = core.writes.at(-1).data[0].keys[0].cloak;
+  assert.equal(savedCloak['opaque-flag'], 'keep-me');
+  assert.equal(savedCloak['cache-user-id'], false);
+});
+
+test('OpenAI-compatible edits retain keyless credential members in original order', async () => {
+  core = installFakeV8Core(apiClient, {
+    'config-version': 8,
+    'api-keys': {
+      'openai-compatibility': [
+        {
+          name: 'compat-1',
+          'base-url': 'https://compat.invalid/v1',
+          keys: [
+            { 'proxy-url': 'http://keyless-a.invalid:8080', 'x-keyless': 'first' },
+            { 'api-key': 'synthetic-visible', weight: 1 },
+            { 'proxy-url': 'http://keyless-b.invalid:8080', 'x-keyless': 'last' },
+          ],
+        },
+      ],
+    },
+  });
+  const provider = (await loadConfig()).openaiCompatibility[0];
+  assert.equal(provider.apiKeyEntries.length, 1);
+  assert.equal(provider.apiKeyEntries[0].sourceIndex, 1);
+  await providersApi.updateOpenAIProvider(provider.name, 0, {
+    ...provider,
+    apiKeyEntries: [
+      { ...provider.apiKeyEntries[0], weight: 5 },
+      { apiKey: 'synthetic-added' },
+    ],
+  });
+  const savedKeys = core.writes.at(-1).data[0].keys;
+  assert.equal(savedKeys.length, 4);
+  assert.deepEqual(savedKeys[0], { 'proxy-url': 'http://keyless-a.invalid:8080', 'x-keyless': 'first' });
+  assert.equal(savedKeys[1]['api-key'], 'synthetic-visible');
+  assert.equal(savedKeys[1].weight, 5);
+  assert.deepEqual(savedKeys[2], { 'proxy-url': 'http://keyless-b.invalid:8080', 'x-keyless': 'last' });
+  assert.equal(savedKeys[3]['api-key'], 'synthetic-added');
 });

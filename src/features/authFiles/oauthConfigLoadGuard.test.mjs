@@ -287,6 +287,62 @@ test('preserves OAuth model-alias force mapping in both wire variants', () => {
   ]);
 });
 
+test('preserves OAuth model-alias displayName, openapi, and case-only aliases', () => {
+  const normalized = normalizeOauthModelAlias({
+    'oauth-model-alias': {
+      codex: [
+        {
+          name: 'gpt-source',
+          alias: 'gpt-alias',
+          'force-mapping': true,
+          'display-name': 'GPT Source',
+          openapi: true,
+        },
+        {
+          name: 'gpt-source-2',
+          alias: 'GPT-Source-2',
+          forceMapping: false,
+          displayName: 'GPT Source 2',
+          openapi: false,
+        },
+      ],
+    },
+  });
+
+  assert.deepEqual(normalized.codex, [
+    {
+      name: 'gpt-source',
+      alias: 'gpt-alias',
+      forceMapping: true,
+      displayName: 'GPT Source',
+      openapi: true,
+    },
+    {
+      name: 'gpt-source-2',
+      alias: 'GPT-Source-2',
+      forceMapping: false,
+      displayName: 'GPT Source 2',
+      openapi: false,
+    },
+  ]);
+  assert.deepEqual(serializeOauthModelAliases(normalized.codex), [
+    {
+      name: 'gpt-source',
+      alias: 'gpt-alias',
+      'force-mapping': true,
+      'display-name': 'GPT Source',
+      openapi: true,
+    },
+    {
+      name: 'gpt-source-2',
+      alias: 'GPT-Source-2',
+      'force-mapping': false,
+      'display-name': 'GPT Source 2',
+      openapi: false,
+    },
+  ]);
+});
+
 test('normalizes and toggles OAuth excluded rules without dropping custom patterns', () => {
   assert.deepEqual(
     excludedRules.normalizeOAuthExcludedRules([' gpt-* ', 'GPT-*', '', 'claude-3']),

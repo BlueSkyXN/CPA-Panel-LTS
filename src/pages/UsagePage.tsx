@@ -21,6 +21,7 @@ import { Select } from '@/components/ui/Select';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { providersApi } from '@/services/api';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { useConfigStore } from '@/stores';
 import type { OpenAIProviderConfig } from '@/types';
 import {
@@ -126,10 +127,7 @@ const isCustomRangeDraft = (value: unknown): value is CustomRangeDraft =>
 
 const loadCustomRange = (): CustomRangeDraft => {
   try {
-    if (typeof localStorage === 'undefined') {
-      return createDefaultCustomRange();
-    }
-    const raw = localStorage.getItem(CUSTOM_RANGE_STORAGE_KEY);
+    const raw = optionalLocalStorage.getItem(CUSTOM_RANGE_STORAGE_KEY);
     if (!raw) {
       return createDefaultCustomRange();
     }
@@ -156,10 +154,7 @@ const normalizeChartLines = (value: unknown, maxLines = MAX_CHART_LINES): string
 
 const loadChartLines = (): string[] => {
   try {
-    if (typeof localStorage === 'undefined') {
-      return DEFAULT_CHART_LINES;
-    }
-    const raw = localStorage.getItem(CHART_LINES_STORAGE_KEY);
+    const raw = optionalLocalStorage.getItem(CHART_LINES_STORAGE_KEY);
     if (!raw) {
       return DEFAULT_CHART_LINES;
     }
@@ -171,10 +166,7 @@ const loadChartLines = (): string[] => {
 
 const loadTimeRange = (): UsageTimeRange => {
   try {
-    if (typeof localStorage === 'undefined') {
-      return DEFAULT_TIME_RANGE;
-    }
-    const raw = localStorage.getItem(TIME_RANGE_STORAGE_KEY);
+    const raw = optionalLocalStorage.getItem(TIME_RANGE_STORAGE_KEY);
     return isUsageTimeRange(raw) ? raw : DEFAULT_TIME_RANGE;
   } catch {
     return DEFAULT_TIME_RANGE;
@@ -296,10 +288,7 @@ export function UsagePage() {
 
   useEffect(() => {
     try {
-      if (typeof localStorage === 'undefined') {
-        return;
-      }
-      localStorage.setItem(CHART_LINES_STORAGE_KEY, JSON.stringify(chartLines));
+      optionalLocalStorage.setItem(CHART_LINES_STORAGE_KEY, JSON.stringify(chartLines));
     } catch {
       // Ignore storage errors.
     }
@@ -307,10 +296,7 @@ export function UsagePage() {
 
   useEffect(() => {
     try {
-      if (typeof localStorage === 'undefined') {
-        return;
-      }
-      localStorage.setItem(TIME_RANGE_STORAGE_KEY, timeRange);
+      optionalLocalStorage.setItem(TIME_RANGE_STORAGE_KEY, timeRange);
     } catch {
       // Ignore storage errors.
     }
@@ -318,10 +304,7 @@ export function UsagePage() {
 
   useEffect(() => {
     try {
-      if (typeof localStorage === 'undefined') {
-        return;
-      }
-      localStorage.setItem(CUSTOM_RANGE_STORAGE_KEY, JSON.stringify(customRange));
+      optionalLocalStorage.setItem(CUSTOM_RANGE_STORAGE_KEY, JSON.stringify(customRange));
     } catch {
       // Ignore storage errors.
     }

@@ -29,6 +29,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { authFilesApi } from '@/services/api/authFiles';
+import { optionalLocalStorage, optionalSessionStorage } from '@/services/storage/optionalStorage';
 import type { GeminiKeyConfig, ProviderKeyConfig, OpenAIProviderConfig } from '@/types';
 import type { AuthFileItem } from '@/types/authFile';
 import type { CredentialInfo } from '@/types/sourceInfo';
@@ -105,7 +106,7 @@ const REQUEST_EVENT_FILTERS_STORAGE_KEY = 'cpa-request-event-filters-v1';
 
 function readStoredEventFilters(): Record<string, string> {
   try {
-    const raw = sessionStorage.getItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
+    const raw = optionalSessionStorage.getItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'string'));
@@ -123,7 +124,7 @@ function saveStoredEventFilters(filters: Record<string, string>) {
     delete saved.serviceTier;
   }
   try {
-    sessionStorage.setItem(REQUEST_EVENT_FILTERS_STORAGE_KEY, JSON.stringify(saved));
+    optionalSessionStorage.setItem(REQUEST_EVENT_FILTERS_STORAGE_KEY, JSON.stringify(saved));
   } catch { /* Keep the selection in memory when storage is unavailable. */ }
 }
 const REASONING_EFFORT_LEGACY_UNKNOWN_FILTER = '__reasoning_effort_legacy_unknown__';
@@ -936,15 +937,19 @@ export function RequestEventsDetailsCard({
     setCachePresetOverrides({});
     if (compact) {
       // 备份当前自定义配置，切回完整视图时恢复。
-      window.localStorage.setItem(
-        COLUMN_VISIBILITY_CUSTOM_BACKUP_KEY,
-        JSON.stringify(customColumnVisibility)
-      );
+      try {
+        optionalLocalStorage.setItem(
+          COLUMN_VISIBILITY_CUSTOM_BACKUP_KEY,
+          JSON.stringify(customColumnVisibility)
+        );
+      } catch {
+        /* 存储不可用时仅在内存中切换。 */
+      }
       setStoredColumnVisibility(COMPACT_COLUMN_VISIBILITY);
     } else {
       let restored: RequestEventColumnVisibility | null = null;
       try {
-        const raw = window.localStorage.getItem(COLUMN_VISIBILITY_CUSTOM_BACKUP_KEY);
+        const raw = optionalLocalStorage.getItem(COLUMN_VISIBILITY_CUSTOM_BACKUP_KEY);
         const parsed: unknown = raw ? JSON.parse(raw) : null;
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
           restored = normalizeColumnVisibility(parsed);
@@ -1009,7 +1014,7 @@ export function RequestEventsDetailsCard({
 
   useEffect(() => {
     try {
-      const currentValue = window.localStorage.getItem(COLUMN_VISIBILITY_STORAGE_KEY);
+      const currentValue = optionalLocalStorage.getItem(COLUMN_VISIBILITY_STORAGE_KEY);
       let shouldPersistCurrent = currentValue === null;
       if (currentValue !== null) {
         try {
@@ -1028,8 +1033,8 @@ export function RequestEventsDetailsCard({
       );
       if (shouldPersistCurrent || shouldNormalizeState) {
         const canonicalValue = JSON.stringify(customColumnVisibility);
-        window.localStorage.setItem(COLUMN_VISIBILITY_STORAGE_KEY, canonicalValue);
-        if (window.localStorage.getItem(COLUMN_VISIBILITY_STORAGE_KEY) !== canonicalValue) {
+        optionalLocalStorage.setItem(COLUMN_VISIBILITY_STORAGE_KEY, canonicalValue);
+        if (optionalLocalStorage.getItem(COLUMN_VISIBILITY_STORAGE_KEY) !== canonicalValue) {
           return;
         }
         setStoredColumnVisibility(customColumnVisibility);
@@ -1038,7 +1043,7 @@ export function RequestEventsDetailsCard({
       // v1/v2 were development-era defaults. v3 starts from the formal
       // caller-key-visible, Source/Auth-hidden, and eight-Token-visible default set.
       LEGACY_COLUMN_VISIBILITY_STORAGE_KEYS.forEach((key) => {
-        window.localStorage.removeItem(key);
+        optionalLocalStorage.removeItem(key);
       });
     } catch {
       // Preserve legacy keys when the canonical v3 value cannot be written and verified.
@@ -2303,7 +2308,7 @@ export function RequestEventsDetailsCard({
     persistedFilters.current = {};
     if (initialAnalyticsFilters) return;
     try {
-      sessionStorage.removeItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
+      optionalSessionStorage.removeItem(REQUEST_EVENT_FILTERS_STORAGE_KEY);
     } catch {
       /* 存储不可用时忽略。 */
     }

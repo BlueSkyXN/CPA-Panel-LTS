@@ -17,6 +17,8 @@
     "invalid_pat": "請輸入單行有效 PAT；Qoder PAT 必須以 pt- 開頭。",
     "save_failed": "儲存失敗。請檢查外掛和連線狀態；現有帳號必須是對應供應商的 PAT/API key 帳號。",
     "saved": "認證檔案已儲存。請取得模型並檢查帳號就緒狀態；儲存成功不代表憑據已通過供應商驗證。",
+    "invalid_ollama_key": "請輸入 Ollama Cloud API Key，移除空格或換行。",
+    "hint_ollama-cloud": "輸入 Ollama Cloud 帳號的 API Key。",
     "hint_codebuddy": "填寫 CodeBuddy CLI 的 PAT 或相容的 WorkBuddy 憑據，不是 CPA 用戶端 API key。請從對應產品提供的憑據管理入口取得。",
     "hint_qoder": "填寫 Qoder 的長期 pt- PAT，帳號區域必須與目前執行個體一致，請勿填寫短期 Job Token。",
     "storage_hint": "憑據僅傳送到目前 CPA 的管理介面，儲存為伺服器上的認證檔案；不會儲存在瀏覽器儲存空間。",
@@ -637,6 +639,7 @@
     "filename_copied": "檔案名稱已複製",
     "filter_qoder": "Qoder",
     "filter_copilot": "Copilot",
+    "filter_ollama-cloud": "Ollama Cloud",
     "filter_codebuddy": "CodeBuddy",
     "filter_zcode-coding-plan": "ZCode",
     "search_delete_hint": "若要刪除搜尋結果，請選取符合的帳戶後使用批次刪除。",
@@ -863,7 +866,8 @@
     "cooldown_reason_unknown": "其他或未知原因",
     "meta_total": "{{count}} 個憑證",
     "meta_active": "{{count}} 個啟用",
-    "meta_problem": "{{count}} 個異常"
+    "meta_problem": "{{count}} 個異常",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity 配額",
@@ -1312,7 +1316,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "清除",
     "login_proxy_invalid": "代理 URL 無效。請使用 http、https、socks5 或 socks5h 並填寫主機（socks5 需要連接埠），不能包含路徑或查詢參數。",
-    "login_proxy_in_use": "本次登入透過代理"
+    "login_proxy_in_use": "本次登入透過代理",
+    "google_ultra_config_required": "使用 Google(SIWG) 登入前，請先設定用戶端 ID、密鑰及版本。",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "開始 Google(SIWG) 登入",
+    "google_ultra_open_link": "開啟連結",
+    "google_ultra_copy_link": "複製連結",
+    "google_ultra_oauth_status_waiting": "等待驗證中…",
+    "google_ultra_oauth_status_success": "驗證成功",
+    "google_ultra_oauth_status_error": "驗證失敗:",
+    "google_ultra_oauth_start_error": "啟動 Google(SIWG) OAuth 失敗:",
+    "google_ultra_oauth_polling_error": "檢查驗證狀態失敗:",
+    "config_required_title": "需要先設定 OAuth 用戶端",
+    "go_to_config": "前往設定",
+    "google_ultra_oauth_hint": "開始 Google(SIWG) OAuth 登入前，請先在設定頁填寫用戶端 ID、用戶端密鑰與用戶端版本。",
+    "google_ultra_oauth_url_label": "Google(SIWG) 授權連結"
   },
   "stats": {
     "success": "成功",
@@ -2451,7 +2469,9 @@
         "payload_replace_invalid_paths": "請至少輸入一個非空的 JSON 路徑。路徑不可與角色、all 或 positions 同時指定。",
         "payload_replace_invalid_models": "請至少新增一個模型，模型名稱不可為空，且條件必須有效。",
         "payload_replace_invalid_replacements": "請至少新增一項有效替換。字面值來源文字不可為空；正規表示式使用 Go RE2。替換文字為空時會刪除符合的文字。",
-        "sensitive_replacements_invalid": "請檢查替換規則：比對文字不能為空，字面比對不能重複。"
+        "sensitive_replacements_invalid": "請檢查替換規則：比對文字不能為空，字面比對不能重複。",
+        "unsafe_integer_use_source": "此整數超出視覺化編輯器可精確處理的範圍，請在 YAML 原始碼模式中編輯此設定。",
+        "invalid_catalog_source": "請輸入 http(s) URL 或絕對檔案路徑。"
       },
       "common": {
         "edit": "編輯",
@@ -2500,6 +2520,48 @@
         "literal": "字面值",
         "regex": "正規表示式 (RE2)",
         "pattern": "RE2 正規表示式"
+      },
+      "additions": {
+        "routingSessionAffinitySubagents": {
+          "label": "子代理工作階段親和性",
+          "hint": "預設開啟，僅在啟用工作階段親和性時生效。子代理繼承父工作階段的憑證以重用快取；關閉後透過憑證池分散子代理請求，提高並行能力。"
+        },
+        "routingSessionAffinityRebindOn": {
+          "label": "工作階段重新綁定條件",
+          "hint": "僅在啟用工作階段親和性時生效。任何失敗（預設）：憑證的任何失敗都會把工作階段改綁到容錯移轉憑證。僅配額或驗證錯誤：暫時性錯誤只讓當前請求轉移，工作階段仍綁定原憑證；配額、驗證與模型錯誤才改綁。永不：已綁定的工作階段永不轉到其他憑證，直接回傳錯誤。",
+          "any": "任何失敗",
+          "quota": "僅配額或驗證錯誤",
+          "never": "永不"
+        },
+        "routingSessionAffinityRebindOnModels": {
+          "label": "永不重新綁定的模型",
+          "hint": "列出的模型一律依「永不」處理，不受重新綁定條件影響。比對時忽略大小寫與 (high) 這類思考後綴。僅在啟用工作階段親和性時生效。"
+        },
+        "maxRequestBodyBytes": {
+          "label": "請求本文上限（位元組）",
+          "hint": "服務接受的傳入請求本文最大位元組數。0、負數或留空表示不限制。"
+        },
+        "tlsHandshakeTimeoutSeconds": {
+          "label": "上游 TLS 交握逾時（秒）",
+          "hint": "僅限制內建上游 TLS 用戶端（用於 Claude Code 與 Codex/ChatGPT）的 TLS 交握。不影響建立連線、代理 CONNECT 以及已建立的串流。0、負數或留空表示關閉。"
+        },
+        "sendKeepaliveBeforeFt": {
+          "label": "首個 token 前傳送心跳",
+          "hint": "等待首個 token 時也傳送 SSE 心跳。僅當 Keepalive 秒數大於 0 時生效。"
+        },
+        "modelCatalogs": {
+          "title": "模型目錄來源",
+          "hint": "每個來源可填 http(s) URL，或後端主機上的絕對檔案路徑。留空則使用預設目錄。",
+          "general": "通用目錄",
+          "codex": "Codex 目錄",
+          "devin": "Devin 目錄",
+          "placeholder": "預設"
+        },
+        "googleUltraClientId": "用戶端 ID",
+        "googleUltraClientSecret": "用戶端密鑰",
+        "googleUltraClientVersion": "用戶端版本",
+        "googleUltraClientVersionHint": "隨 x-goog-api-client 與 User-Agent 請求標頭傳送的用戶端歸屬版本。",
+        "googleUltraHint": "三項都填寫並儲存後才會啟用；缺少任一項時，此供應商的登入與請求都無法使用。"
       }
     },
     "meta_fields": "{{count}} 項設定",
@@ -2764,7 +2826,11 @@
     "clear_login_title": "本地登入資訊",
     "clear_login_desc": "清理本地儲存的登入資訊並登出。",
     "clear_login_button": "清理登入資訊",
-    "clear_login_confirm": "確認清理本地登入資訊並登出？"
+    "clear_login_confirm": "確認清理本地登入資訊並登出？",
+    "models_search": "搜尋模型或別名",
+    "models_no_matches": "沒有符合的模型",
+    "other_models": "其他",
+    "copy_value": "複製 {{value}}"
   },
   "notification": {
     "debug_updated": "除錯設定已更新",
@@ -3427,6 +3493,20 @@
     "account_section_hint": "帳號名單只會在渠道策略基礎上進一步收窄，不能越過渠道限制。"
   },
   "plugin_quota": {
+    "ollama": {
+      "usage_unavailable": "暫時無法取得近 7 天用量。",
+      "included_balance": "方案餘額",
+      "included_allowance": "每月方案額度",
+      "purchased_balance": "加購餘額",
+      "requests_7d": "帳號近 7 天請求數",
+      "usage_usd_7d": "帳號近 7 天用量金額",
+      "input_tokens_7d": "近 7 天輸入 Token",
+      "cached_input_tokens_7d": "近 7 天快取輸入 Token",
+      "output_tokens_7d": "近 7 天輸出 Token",
+      "session": "工作階段額度",
+      "weekly": "每週額度",
+      "monthly": "每月額度"
+    },
     "title": "外掛額度",
     "empty_title": "暫無插件憑證",
     "empty_desc": "連接插件帳戶後即可查看剩餘額度。",
@@ -3640,5 +3720,12 @@
     "move_up": "上移第 {{row}} 列正規規則",
     "move_down": "下移第 {{row}} 列正規規則",
     "invalid_literal": "比對文字不能為空，且不能重複。"
+  },
+  "google_ultra_quota": {
+    "empty_title": "暫無 Google(SIWG) OAuth 驗證",
+    "empty_desc": "使用 Google(SIWG) OAuth 登入後即可查看配額。",
+    "idle": "查詢配額",
+    "loading": "正在載入配額…",
+    "load_failed": "配額取得失敗：{{message}}"
   }
 }

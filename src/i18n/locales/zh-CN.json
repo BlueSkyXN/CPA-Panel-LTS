@@ -17,6 +17,8 @@
     "invalid_pat": "请输入单行有效 PAT；Qoder PAT 必须以 pt- 开头。",
     "save_failed": "保存失败。请检查插件和连接状态；已有账号必须是对应供应商的 PAT/API key 账号。",
     "saved": "认证文件已保存。请获取模型并检查账号就绪状态；保存成功不代表凭据已通过供应商验证。",
+    "invalid_ollama_key": "请填写 Ollama Cloud API Key，移除空格或换行。",
+    "hint_ollama-cloud": "填写 Ollama Cloud 账号的 API Key。",
     "hint_codebuddy": "填写 CodeBuddy CLI 的 PAT 或兼容的 WorkBuddy 凭据，不是 CPA 客户端 API key。请从对应产品提供的凭据管理入口获取。",
     "hint_qoder": "填写 Qoder 的长期 pt- PAT，账号区域必须与当前实例一致，不要填写短期 Job Token。",
     "storage_hint": "凭据仅发送到当前 CPA 的管理接口，保存为服务器上的认证文件；不会保存在浏览器存储中。",
@@ -637,6 +639,7 @@
     "filename_copied": "文件名已复制",
     "filter_qoder": "Qoder",
     "filter_copilot": "Copilot",
+    "filter_ollama-cloud": "Ollama Cloud",
     "filter_codebuddy": "CodeBuddy",
     "filter_zcode-coding-plan": "ZCode",
     "search_delete_hint": "如需删除搜索结果，请选中匹配账户后使用批量删除。",
@@ -863,7 +866,8 @@
     "cooldown_reason_unknown": "其他或未知原因",
     "meta_total": "{{count}} 个凭证",
     "meta_active": "{{count}} 个启用",
-    "meta_problem": "{{count}} 个异常"
+    "meta_problem": "{{count}} 个异常",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity 额度",
@@ -1312,7 +1316,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "清除",
     "login_proxy_invalid": "代理 URL 无效。请使用 http、https、socks5 或 socks5h 并填写主机（socks5 需要端口），不能包含路径或查询参数。",
-    "login_proxy_in_use": "本次登录通过代理"
+    "login_proxy_in_use": "本次登录通过代理",
+    "google_ultra_config_required": "使用 Google(SIWG) 登录前，请先配置客户端 ID、密钥和版本。",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "开始 Google(SIWG) 登录",
+    "google_ultra_open_link": "打开链接",
+    "google_ultra_copy_link": "复制链接",
+    "google_ultra_oauth_status_waiting": "等待认证中…",
+    "google_ultra_oauth_status_success": "认证成功",
+    "google_ultra_oauth_status_error": "认证失败:",
+    "google_ultra_oauth_start_error": "启动 Google(SIWG) OAuth 失败:",
+    "google_ultra_oauth_polling_error": "检查认证状态失败:",
+    "config_required_title": "需要先配置 OAuth 客户端",
+    "go_to_config": "前往配置",
+    "google_ultra_oauth_hint": "开始 Google(SIWG) OAuth 登录前，请先在配置页填写客户端 ID、客户端密钥与客户端版本。",
+    "google_ultra_oauth_url_label": "Google(SIWG) 授权链接"
   },
   "stats": {
     "success": "成功",
@@ -2451,7 +2469,9 @@
         "payload_replace_invalid_paths": "请至少输入一个非空 JSON 路径。路径不能与角色、all 或 positions 同时指定。",
         "payload_replace_invalid_models": "请至少添加一个模型，模型名称不能为空，且条件必须有效。",
         "payload_replace_invalid_replacements": "请至少添加一项有效替换。字面量源文本不能为空；正则使用 Go RE2。替换文本为空时会删除匹配文本。",
-        "sensitive_replacements_invalid": "请检查替换规则：匹配文字不能为空，字面匹配不能重复。"
+        "sensitive_replacements_invalid": "请检查替换规则：匹配文字不能为空，字面匹配不能重复。",
+        "unsafe_integer_use_source": "该整数超出可视化编辑器可精确处理的范围，请在 YAML 源码模式中编辑此设置。",
+        "invalid_catalog_source": "请输入 http(s) URL 或绝对文件路径。"
       },
       "common": {
         "edit": "编辑",
@@ -2500,6 +2520,48 @@
         "literal": "字面量",
         "regex": "正则 (RE2)",
         "pattern": "RE2 正则表达式"
+      },
+      "additions": {
+        "routingSessionAffinitySubagents": {
+          "label": "子代理会话亲和性",
+          "hint": "默认开启，仅在启用会话亲和性时生效。子代理继承父会话的凭证以复用缓存；关闭后通过凭证池分散子代理请求，提高并发能力。"
+        },
+        "routingSessionAffinityRebindOn": {
+          "label": "会话重新绑定条件",
+          "hint": "仅在启用会话亲和性时生效。任意失败（默认）：凭证的任何失败都会把会话改绑到故障转移凭证。仅配额或认证错误：临时错误只让当前请求转移，会话仍绑定原凭证；配额、认证和模型错误才改绑。从不：已绑定的会话永不转到其他凭证，直接返回错误。",
+          "any": "任意失败",
+          "quota": "仅配额或认证错误",
+          "never": "从不"
+        },
+        "routingSessionAffinityRebindOnModels": {
+          "label": "从不重新绑定的模型",
+          "hint": "列出的模型始终按“从不”处理，不受重新绑定条件影响。匹配时忽略大小写和 (high) 这类思考后缀。仅在启用会话亲和性时生效。"
+        },
+        "maxRequestBodyBytes": {
+          "label": "请求体上限（字节）",
+          "hint": "服务接受的入站请求体最大字节数。0、负数或留空表示不限制。"
+        },
+        "tlsHandshakeTimeoutSeconds": {
+          "label": "上游 TLS 握手超时（秒）",
+          "hint": "仅限制内置上游 TLS 客户端（用于 Claude Code 与 Codex/ChatGPT）的 TLS 握手。不影响建立连接、代理 CONNECT 以及已建立的流。0、负数或留空表示关闭。"
+        },
+        "sendKeepaliveBeforeFt": {
+          "label": "首个 token 前发送心跳",
+          "hint": "等待首个 token 时也发送 SSE 心跳。仅当 Keepalive 秒数大于 0 时生效。"
+        },
+        "modelCatalogs": {
+          "title": "模型目录来源",
+          "hint": "每个来源可填 http(s) URL，或后端主机上的绝对文件路径。留空则使用默认目录。",
+          "general": "通用目录",
+          "codex": "Codex 目录",
+          "devin": "Devin 目录",
+          "placeholder": "默认"
+        },
+        "googleUltraClientId": "客户端 ID",
+        "googleUltraClientSecret": "客户端密钥",
+        "googleUltraClientVersion": "客户端版本",
+        "googleUltraClientVersionHint": "随 x-goog-api-client 和 User-Agent 请求头发送的客户端归属版本。",
+        "googleUltraHint": "三项都填写并保存后才会启用；缺少任意一项时，此提供商的登录与请求都不可用。"
       }
     },
     "meta_fields": "{{count}} 项配置",
@@ -2764,7 +2826,11 @@
     "clear_login_title": "本地登录信息",
     "clear_login_desc": "清理本地保存的登录信息并退出登录。",
     "clear_login_button": "清理登录信息",
-    "clear_login_confirm": "确认清理本地登录信息并退出登录？"
+    "clear_login_confirm": "确认清理本地登录信息并退出登录？",
+    "models_search": "搜索模型或别名",
+    "models_no_matches": "没有匹配的模型",
+    "other_models": "其他",
+    "copy_value": "复制 {{value}}"
   },
   "notification": {
     "debug_updated": "调试设置已更新",
@@ -3427,6 +3493,20 @@
     "account_section_hint": "账号名单只会在渠道策略基础上进一步收窄，不能越过渠道限制。"
   },
   "plugin_quota": {
+    "ollama": {
+      "usage_unavailable": "近 7 天用量暂时无法获取。",
+      "included_balance": "套餐余额",
+      "included_allowance": "每月套餐额度",
+      "purchased_balance": "另购余额",
+      "requests_7d": "账号近 7 天请求数",
+      "usage_usd_7d": "账号近 7 天用量金额",
+      "input_tokens_7d": "近 7 天输入 Token",
+      "cached_input_tokens_7d": "近 7 天缓存输入 Token",
+      "output_tokens_7d": "近 7 天输出 Token",
+      "session": "会话额度",
+      "weekly": "每周额度",
+      "monthly": "每月额度"
+    },
     "title": "插件额度",
     "empty_title": "暂无插件凭证",
     "empty_desc": "连接插件账户后查看剩余额度。",
@@ -3640,5 +3720,12 @@
     "move_up": "上移第 {{row}} 行正则规则",
     "move_down": "下移第 {{row}} 行正则规则",
     "invalid_literal": "匹配文字不能为空，且不能重复。"
+  },
+  "google_ultra_quota": {
+    "empty_title": "暂无 Google(SIWG) OAuth 认证",
+    "empty_desc": "使用 Google(SIWG) OAuth 登录后即可查看额度。",
+    "idle": "查询额度",
+    "loading": "正在加载额度…",
+    "load_failed": "额度加载失败：{{message}}"
   }
 }

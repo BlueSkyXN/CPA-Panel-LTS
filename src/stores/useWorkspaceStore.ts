@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import type { WorkspaceLayout } from '@/types';
 import { STORAGE_KEY_WORKSPACE_LAYOUT } from '@/utils/constants';
 
@@ -33,6 +34,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
     }),
     {
       name: STORAGE_KEY_WORKSPACE_LAYOUT,
+      storage: createJSONStorage(() => optionalLocalStorage),
       version: 2,
       migrate: (persistedState) => {
         const state = (persistedState ?? {}) as Partial<WorkspaceState> & { layout?: unknown };

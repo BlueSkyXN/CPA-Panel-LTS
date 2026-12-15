@@ -35,6 +35,10 @@ export const patProvidersApi = {
           entry.id === provider)
     );
     if (!list.pluginsEnabled || !plugin) throw new Error('plugin_unavailable');
+    if (provider === 'ollama-cloud') {
+      if (!plugin.supportsAuth || !plugin.supportsQuota) throw new Error('plugin_unavailable');
+      return { transport: 'OpenAI', endpoint: 'https://ollama.com/v1', supportsExtraModels: false };
+    }
     if (provider === 'zcode-coding-plan') {
       const version = plugin.metadata?.version;
       if (

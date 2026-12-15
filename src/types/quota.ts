@@ -722,3 +722,16 @@ export interface MetaQuotaData {
 export interface DevinQuotaState { status: 'idle' | 'loading' | 'success' | 'error'; data?: DevinQuotaData; error?: string; errorStatus?: number }
 
 export interface MetaQuotaState { status: 'idle' | 'loading' | 'success' | 'error'; data?: MetaQuotaData; error?: string; errorStatus?: number }
+
+export interface GoogleUltraQuotaData {
+  groups: AntigravityQuotaGroup[];
+  modelErrors?: string[];
+}
+
+export interface GoogleUltraQuotaState {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  groups: AntigravityQuotaGroup[];
+  modelErrors?: string[];
+  error?: string;
+  errorStatus?: number;
+}

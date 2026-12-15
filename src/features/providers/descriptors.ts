@@ -165,7 +165,7 @@ export const PROVIDER_DESCRIPTORS: Record<ProviderBrand, ProviderDescriptor> = {
   },
   vertex: {
     id: 'vertex',
-    supportsRequestScopedErrors: false,
+    supportsRequestScopedErrors: true,
     supportsName: false,
     supportsApiKey: true,
     supportsDisabled: true,

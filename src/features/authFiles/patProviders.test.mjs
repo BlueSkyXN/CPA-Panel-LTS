@@ -12,6 +12,20 @@ const { pluginsApi } = await vite.ssrLoadModule('/src/services/api/plugins.ts');
 const { patProvidersApi } = await vite.ssrLoadModule('/src/services/api/patProviders.ts');
 test.after(() => vite.close());
 
+test('Ollama Cloud stores one API key and preserves it on a label-only edit', () => {
+  assert.equal(isAccountFormProvider('ollama-cloud'), true);
+  const key = 'fixture-ollama-key';
+  const added = buildAccountAuth('ollama-cloud', 'Personal', key, '');
+  assert.deepEqual(added, { type: 'ollama-cloud', label: 'Personal', api_key: key });
+  const previous = { ...added, weight: 3, prefix: 'work' };
+  assert.deepEqual(buildAccountAuth('ollama-cloud', 'Work', '', '', previous),
+    { ...previous, label: 'Work' });
+  assert.equal(buildAccountAuth('ollama-cloud', 'Work', 'replacement', '', previous).api_key, 'replacement');
+  assert.throws(() => buildAccountAuth('ollama-cloud', '', '', ''), /invalid_ollama_key/);
+  assert.throws(() => buildAccountAuth('ollama-cloud', '', 'two keys', ''), /invalid_ollama_key/);
+  assert.throws(() => buildAccountAuth('ollama-cloud', '', '', '', { type: 'qoder' }), /provider_mismatch/);
+});
+
 test('ZCode extra models normalize, preserve credentials, and clear independently', () => {
   const previous = Object.freeze({ type: 'zcode-coding-plan', api_key: 'fixture.secret', device_id: 'stable-device', prefix: 'team', exmodel: Object.freeze(['glm-5.3-highspeed']) });
   const updated = buildAccountAuth('zcode-coding-plan', 'Main', '', '', previous, [' glm-5.3-flashx ', 'glm-5.3-flashx']);

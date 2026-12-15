@@ -300,3 +300,132 @@ test('resident lock defaults to off and clears on explicit re-entry', () => {
   assert.equal(localStorage.getItem(profiles.RESIDENT_LOCK_KEY), null);
   assert.equal(profiles.readResidentLock(), false);
 });
+
+test('browser storage denial degrades gracefully without throwing SecurityError', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const denied = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const deniedSession = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  const securityError = () => {
+    throw new DOMException('Storage access denied', 'SecurityError');
+  };
+  const crossRealmSecurityError = () => {
+    const err = new Error('Cross-realm storage denied');
+    err.name = 'SecurityError';
+    throw err;
+  };
+  const { optionalLocalStorage, optionalSessionStorage } = await vite.ssrLoadModule(
+    '/src/services/storage/optionalStorage.ts'
+  );
+  const { loadPriceProfileV3, savePriceProfileV3 } = await vite.ssrLoadModule(
+    '/src/utils/usage/pricing/storage.ts'
+  );
+  const { readAuthFilesUiState, writeAuthFilesUiState } = await vite.ssrLoadModule(
+    '/src/features/authFiles/uiState.ts'
+  );
+  const { readProvidersWorkbenchUiState, writeProvidersWorkbenchUiState } =
+    await vite.ssrLoadModule('/src/features/providers/uiState.ts');
+
+  try {
+    for (const mode of ['local-only', 'session-only', 'both', 'cross-realm-both']) {
+      const localThrow = mode === 'cross-realm-both' ? crossRealmSecurityError : securityError;
+      const sessionThrow = mode === 'cross-realm-both' ? crossRealmSecurityError : securityError;
+      if (mode === 'local-only' || mode === 'both' || mode === 'cross-realm-both') {
+        Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: localThrow });
+      } else if (denied) {
+        Object.defineProperty(globalThis, 'localStorage', denied);
+        localStorage.clear();
+      }
+      if (mode === 'session-only' || mode === 'both' || mode === 'cross-realm-both') {
+        Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get: sessionThrow });
+      } else if (deniedSession) {
+        Object.defineProperty(globalThis, 'sessionStorage', deniedSession);
+        sessionStorage.clear();
+      }
+
+      assert.deepEqual(profiles.readProfiles(), []);
+      assert.equal(profiles.readMultiInstanceEnabled(), false);
+      assert.equal(profiles.readResidentLock(), false);
+      assert.doesNotThrow(() => profiles.writeMultiInstanceEnabled(true));
+      assert.doesNotThrow(() => profiles.writeResidentLock(true));
+      assert.doesNotThrow(() =>
+        profiles.saveProfile({
+          id: `denied-${mode}`,
+          name: 'Denied',
+          apiBase: 'https://denied.example.test',
+          environment: '',
+          rememberPassword: false,
+        })
+      );
+      assert.equal(profiles.tabAuthStorage.getItem(), null);
+      assert.doesNotThrow(() => profiles.tabAuthStorage.setItem('k', 'v'));
+      assert.doesNotThrow(() => profiles.tabAuthStorage.removeItem());
+      assert.equal(optionalLocalStorage.getItem('config-management:tab'), null);
+      assert.doesNotThrow(() => optionalLocalStorage.setItem('config-management:tab', 'source'));
+      assert.equal(optionalSessionStorage.getItem('cpa-connection-workspace-v1'), null);
+      assert.doesNotThrow(() => optionalSessionStorage.setItem('cpa-connection-workspace-v1', '{}'));
+      assert.equal(loadPriceProfileV3().source, 'default');
+      assert.doesNotThrow(() => savePriceProfileV3(loadPriceProfileV3().profile));
+      assert.doesNotThrow(() => readAuthFilesUiState());
+      assert.doesNotThrow(() => writeAuthFilesUiState({ filter: 'all' }));
+      assert.doesNotThrow(() => readProvidersWorkbenchUiState());
+      assert.doesNotThrow(() => writeProvidersWorkbenchUiState({ activeBrand: 'gemini', filtersByBrand: {} }));
+    }
+  } finally {
+    if (denied) Object.defineProperty(globalThis, 'localStorage', denied);
+    if (deniedSession) Object.defineProperty(globalThis, 'sessionStorage', deniedSession);
+  }
+
+  // Guard: non-test production source outside optionalStorage.ts must not access raw browser storage directly.
+  const violations = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (
+        /\.(ts|tsx)$/.test(entry.name) &&
+        !entry.name.includes('.test.') &&
+        !full.endsWith(path.join('services', 'storage', 'optionalStorage.ts'))
+      ) {
+        const text = fs.readFileSync(full, 'utf8');
+        const stripped = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+        if (/(?:window\.|globalThis\.|\b)(?:localStorage|sessionStorage)\s*\./.test(stripped) ||
+            /typeof\s+(?:localStorage|sessionStorage)\b/.test(stripped) ||
+            /=\s*(?:window\.|globalThis\.)?(?:localStorage|sessionStorage)\b/.test(stripped)) {
+          violations.push(path.relative(process.cwd(), full));
+        }
+      }
+    }
+  };
+  walk(path.join(process.cwd(), 'src'));
+  assert.deepEqual(violations, []);
+});
+
+test('logout clears pending notifications and confirmation modal state', async () => {
+  const { useAuthStore } = await vite.ssrLoadModule('/src/stores/useAuthStore.ts');
+  const { useNotificationStore } = await vite.ssrLoadModule('/src/stores/useNotificationStore.ts');
+  const before = useNotificationStore.getState().sessionRevision;
+  useNotificationStore.getState().showNotification('Session toast', 'info', 0);
+  useNotificationStore.getState().showConfirmation({
+    title: 'Confirm',
+    message: 'Still open',
+    onConfirm: () => {},
+  });
+  assert.equal(useNotificationStore.getState().notifications.length > 0, true);
+  assert.equal(useNotificationStore.getState().confirmation.isOpen, true);
+  useAuthStore.setState({ isAuthenticated: false });
+  useAuthStore.getState().logout('unauthorized');
+  assert.equal(useNotificationStore.getState().sessionRevision, before + 1);
+  assert.deepEqual(useNotificationStore.getState().notifications, []);
+  assert.equal(useNotificationStore.getState().confirmation.isOpen, false);
+});
+
+test('compareVersions compares prerelease tags and ignores build metadata', async () => {
+  const { compareVersions } = await vite.ssrLoadModule('/src/utils/version.ts');
+  assert.equal(compareVersions('v8.1.25+build.45', 'v8.1.25'), 0);
+  assert.equal(compareVersions('v8.1.25', 'v8.1.25-rc10'), 1);
+  assert.equal(compareVersions('v8.1.25-rc10', 'v8.1.25-rc2'), 1);
+  assert.equal(compareVersions('v1-lts-0.2.14', 'v1-lts-0.2.13'), 1);
+  assert.equal(compareVersions('v1-lts-0.2.13+abc123', 'v1-lts-0.2.13'), 0);
+});

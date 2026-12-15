@@ -17,6 +17,8 @@
     "invalid_pat": "Enter a valid single-line PAT. Qoder PATs must start with pt-.",
     "save_failed": "Save failed. Check the plugin and connection. Existing accounts must use this provider's PAT/API key credentials.",
     "saved": "Auth file saved. Fetch models and check account readiness; saving does not verify the credential with the provider.",
+    "invalid_ollama_key": "Enter an Ollama Cloud API key without spaces or line breaks.",
+    "hint_ollama-cloud": "Enter the API key from your Ollama Cloud account.",
     "hint_codebuddy": "Use a CodeBuddy CLI PAT or compatible WorkBuddy credential, not a CPA client API key. Obtain it from the credential management entry provided by that product.",
     "hint_qoder": "Use a long-lived Qoder pt- PAT for this instance's region, not a short-lived Job Token.",
     "storage_hint": "Credentials are sent only to this CPA Management API and saved as a server auth file, not in browser storage.",
@@ -637,6 +639,7 @@
     "filename_copied": "File name copied",
     "filter_qoder": "Qoder",
     "filter_copilot": "Copilot",
+    "filter_ollama-cloud": "Ollama Cloud",
     "filter_codebuddy": "CodeBuddy",
     "filter_zcode-coding-plan": "ZCode",
     "search_delete_hint": "To delete search results, select matching accounts and use batch delete.",
@@ -865,7 +868,8 @@
     "cooldown_reason_unknown": "Other or unknown reason",
     "meta_total": "{{count}} credentials",
     "meta_active": "{{count}} active",
-    "meta_problem": "{{count}} problem"
+    "meta_problem": "{{count}} problem",
+    "filter_google-ultra": "Google(SIWG)"
   },
   "antigravity_quota": {
     "title": "Antigravity Quota",
@@ -1314,7 +1318,21 @@
     "login_proxy_placeholder": "socks5://user:pass@host:port",
     "login_proxy_clear": "Clear",
     "login_proxy_invalid": "Invalid proxy URL. Use http, https, socks5 or socks5h with a host (socks5 needs a port), and no path or query.",
-    "login_proxy_in_use": "Signing in through proxy"
+    "login_proxy_in_use": "Signing in through proxy",
+    "google_ultra_config_required": "Configure the client ID, client secret and client version before signing in with Google(SIWG).",
+    "google_ultra_oauth_title": "Google(SIWG) OAuth",
+    "google_ultra_oauth_button": "Start Google(SIWG) Login",
+    "google_ultra_open_link": "Open Link",
+    "google_ultra_copy_link": "Copy Link",
+    "google_ultra_oauth_status_waiting": "Waiting for authentication...",
+    "google_ultra_oauth_status_success": "Authentication successful!",
+    "google_ultra_oauth_status_error": "Authentication failed:",
+    "google_ultra_oauth_start_error": "Failed to start Google(SIWG) OAuth:",
+    "google_ultra_oauth_polling_error": "Failed to check authentication status:",
+    "config_required_title": "Set up the OAuth client first",
+    "go_to_config": "Go to settings",
+    "google_ultra_oauth_hint": "Configure client ID, client secret, and client version in Config before starting Google(SIWG) OAuth login.",
+    "google_ultra_oauth_url_label": "Google(SIWG) authorization URL"
   },
   "stats": {
     "success": "Success",
@@ -2453,7 +2471,9 @@
         "payload_replace_invalid_paths": "Enter at least one non-blank JSON path. Paths cannot be combined with a role, all, or positions.",
         "payload_replace_invalid_models": "Add at least one model with a non-empty name and valid conditions.",
         "payload_replace_invalid_replacements": "Add at least one valid replacement. Literal sources cannot be empty. Regex uses Go RE2; an empty replacement deletes the matched text.",
-        "sensitive_replacements_invalid": "Check replacement rules: match text must be non-empty and literal matches unique."
+        "sensitive_replacements_invalid": "Check replacement rules: match text must be non-empty and literal matches unique.",
+        "unsafe_integer_use_source": "This whole number is outside the range the visual editor can keep exactly. Edit this setting in YAML source mode.",
+        "invalid_catalog_source": "Enter an http(s) URL or an absolute file path."
       },
       "common": {
         "edit": "Edit",
@@ -2502,6 +2522,48 @@
         "literal": "Literal",
         "regex": "Regex (RE2)",
         "pattern": "RE2 pattern"
+      },
+      "additions": {
+        "routingSessionAffinitySubagents": {
+          "label": "Subagent session affinity",
+          "hint": "Enabled by default; only effective when session affinity is enabled. Subagents inherit their parent's credential to reuse caches. Disable to distribute subagents across the credential pool for greater concurrency."
+        },
+        "routingSessionAffinityRebindOn": {
+          "label": "Session rebind on failure",
+          "hint": "Only effective when session affinity is enabled. Any failure (default): every credential failure moves the session to the failover credential. Quota or auth errors: transient errors fail over for that request only and the session stays on its credential; quota, auth and model errors move it. Never: a bound session never moves to another credential; the error is returned instead.",
+          "any": "Any failure",
+          "quota": "Quota or auth errors",
+          "never": "Never"
+        },
+        "routingSessionAffinityRebindOnModels": {
+          "label": "Models that never rebind",
+          "hint": "Listed models always use Never, whatever the rebind setting. Matching ignores case and thinking suffixes such as (high). Only effective when session affinity is enabled."
+        },
+        "maxRequestBodyBytes": {
+          "label": "Max request body (bytes)",
+          "hint": "Largest incoming request body the server accepts. 0, a negative number or blank disables the limit."
+        },
+        "tlsHandshakeTimeoutSeconds": {
+          "label": "Upstream TLS handshake timeout (seconds)",
+          "hint": "Limits only the TLS handshake of the built-in upstream TLS client used for Claude Code and Codex/ChatGPT. Connecting, proxy CONNECT and established streams are not affected. 0, a negative number or blank disables it."
+        },
+        "sendKeepaliveBeforeFt": {
+          "label": "Keepalive before first token",
+          "hint": "Also send SSE heartbeats while waiting for the first token. Takes effect only when Keepalive Seconds is greater than 0."
+        },
+        "modelCatalogs": {
+          "title": "Model catalog sources",
+          "hint": "Each source is an http(s) URL or an absolute file path on the backend host. Leave blank to use the default catalog.",
+          "general": "General catalog",
+          "codex": "Codex catalog",
+          "devin": "Devin catalog",
+          "placeholder": "Default"
+        },
+        "googleUltraClientId": "Client ID",
+        "googleUltraClientSecret": "Client secret",
+        "googleUltraClientVersion": "Client version",
+        "googleUltraClientVersionHint": "Client attribution version sent in the x-goog-api-client and User-Agent request headers.",
+        "googleUltraHint": "All three values are required. Sign-in and requests for this provider stay disabled until they are saved."
       }
     },
     "meta_fields": "{{count}} settings",
@@ -2766,7 +2828,11 @@
     "clear_login_title": "Local Login Data",
     "clear_login_desc": "Clear locally saved login data and sign out.",
     "clear_login_button": "Clear login data",
-    "clear_login_confirm": "Clear local login data and sign out now?"
+    "clear_login_confirm": "Clear local login data and sign out now?",
+    "models_search": "Search models or aliases",
+    "models_no_matches": "No matching models",
+    "other_models": "Other",
+    "copy_value": "Copy {{value}}"
   },
   "notification": {
     "debug_updated": "Debug settings updated",
@@ -3429,6 +3495,20 @@
     "account_section_hint": "Account lists further narrow the channel policy; they never override it."
   },
   "plugin_quota": {
+    "ollama": {
+      "usage_unavailable": "Seven-day usage is temporarily unavailable.",
+      "included_balance": "Included balance",
+      "included_allowance": "Monthly allowance",
+      "purchased_balance": "Purchased balance",
+      "requests_7d": "Account requests · 7 days",
+      "usage_usd_7d": "Account usage value · 7 days",
+      "input_tokens_7d": "Input tokens · 7 days",
+      "cached_input_tokens_7d": "Cached input tokens · 7 days",
+      "output_tokens_7d": "Output tokens · 7 days",
+      "session": "Session",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
     "title": "Plugin Quota",
     "empty_title": "No Plugin Auth Files",
     "empty_desc": "Connect a plugin account to view its remaining quota.",
@@ -3642,5 +3722,12 @@
     "move_up": "Move regex row {{row}} up",
     "move_down": "Move regex row {{row}} down",
     "invalid_literal": "Enter a non-empty, unique match."
+  },
+  "google_ultra_quota": {
+    "empty_title": "No Google(SIWG) OAuth Files",
+    "empty_desc": "Log in with Google(SIWG) OAuth to view quota.",
+    "idle": "Check quota",
+    "loading": "Loading quota...",
+    "load_failed": "Failed to load quota: {{message}}"
   }
 }

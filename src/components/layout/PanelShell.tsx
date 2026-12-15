@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
+import { optionalSessionStorage } from '@/services/storage/optionalStorage';
 import {
   readProfiles,
   readResidentLock,
@@ -65,7 +66,7 @@ function restoreWorkspace() {
   const profiles = readProfiles();
   const hash = window.location.hash.slice(1);
   const path = hash.startsWith('/') && !hash.startsWith('//') && hash !== '/login' ? hash : '/';
-  const raw = sessionStorage.getItem(WORKSPACE_KEY);
+  const raw = optionalSessionStorage.getItem(WORKSPACE_KEY);
   if (raw) {
     try {
       const stored: unknown = JSON.parse(raw);
@@ -103,7 +104,7 @@ function restoreWithoutWorkspace(profiles: ConnectionProfile[], path: string) {
   const profile = profiles.find(
     (item) => item.id === auth.profileId && item.apiBase === auth.apiBase
   );
-  if (profile && auth.managementKey && sessionStorage.getItem('isLoggedIn') === 'true') {
+  if (profile && auth.managementKey && optionalSessionStorage.getItem('isLoggedIn') === 'true') {
     return {
       sessions: [makeSession(profile, auth.managementKey, path)],
       activeId: profile.id,
@@ -268,7 +269,7 @@ export function PanelShell({ children }: PropsWithChildren) {
     commit(sessionsRef.current.filter((item) => item.id !== session.id));
     if (!sessionsRef.current.length) {
       // 最后一个会话断开后回到登录页；清掉 workspace 记录，刷新后仍按登录页优先处理。
-      sessionStorage.removeItem(WORKSPACE_KEY);
+      optionalSessionStorage.removeItem(WORKSPACE_KEY);
       setStarted(false);
     }
     setError('');
@@ -396,7 +397,7 @@ export function PanelShell({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!started) return;
     // 只保存连接开关和安全路由；未记住的密钥不会写入 workspace 记录。
-    sessionStorage.setItem(
+    optionalSessionStorage.setItem(
       WORKSPACE_KEY,
       JSON.stringify({
         activeId,

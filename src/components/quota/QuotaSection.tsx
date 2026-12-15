@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { apiClient } from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -265,11 +266,13 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
       if (quota[file.name]?.status === 'loading') return;
       if (resettingQuotaName === file.name) return;
 
+      const openGeneration = apiClient.getConnectionGeneration();
       showCodexQuotaResetConfirmation({
         fileName: file.name,
         t,
         showConfirmation,
         onConfirm: async () => {
+          if (!apiClient.isCurrentConnection(openGeneration)) return;
           const cacheGeneration = captureQuotaCacheGeneration(file.name);
           setResettingQuotaName(file.name);
           try {

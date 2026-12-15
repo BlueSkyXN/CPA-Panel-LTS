@@ -8,6 +8,7 @@ import type {
   ClaudeQuotaState,
   CodexQuotaState,
   GeminiCliQuotaState,
+  GoogleUltraQuotaState,
   KimiQuotaState,
   XaiQuotaState,
   PluginQuotaState,
@@ -24,6 +25,7 @@ interface QuotaStoreState {
   claudeQuota: Record<string, ClaudeQuotaState>;
   codexQuota: Record<string, CodexQuotaState>;
   geminiCliQuota: Record<string, GeminiCliQuotaState>;
+  googleUltraQuota: Record<string, GoogleUltraQuotaState>;
   kimiQuota: Record<string, KimiQuotaState>;
   xaiQuota: Record<string, XaiQuotaState>;
   pluginQuota: Record<string, PluginQuotaState>;
@@ -33,6 +35,7 @@ interface QuotaStoreState {
   setClaudeQuota: (updater: QuotaUpdater<Record<string, ClaudeQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setGeminiCliQuota: (updater: QuotaUpdater<Record<string, GeminiCliQuotaState>>) => void;
+  setGoogleUltraQuota: (updater: QuotaUpdater<Record<string, GoogleUltraQuotaState>>) => void;
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
   setDevinQuota: (updater: QuotaUpdater<Record<string, DevinQuotaState>>) => void;
@@ -55,6 +58,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   claudeQuota: {},
   codexQuota: {},
   geminiCliQuota: {},
+  googleUltraQuota: {},
   kimiQuota: {},
   xaiQuota: {},
   pluginQuota: {},
@@ -75,6 +79,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   setGeminiCliQuota: (updater) =>
     set((state) => ({
       geminiCliQuota: resolveUpdater(updater, state.geminiCliQuota),
+    })),
+  setGoogleUltraQuota: (updater) =>
+    set((state) => ({
+      googleUltraQuota: resolveUpdater(updater, state.googleUltraQuota),
     })),
   setKimiQuota: (updater) =>
     set((state) => ({
@@ -108,6 +116,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
           claudeQuota: omitNames(state.claudeQuota),
           codexQuota: omitNames(state.codexQuota),
           geminiCliQuota: omitNames(state.geminiCliQuota),
+          googleUltraQuota: omitNames(state.googleUltraQuota),
           kimiQuota: omitNames(state.kimiQuota),
           xaiQuota: omitNames(state.xaiQuota),
           pluginQuota: omitNames(state.pluginQuota),
@@ -122,6 +131,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
         claudeQuota: {},
         codexQuota: {},
         geminiCliQuota: {},
+        googleUltraQuota: {},
         kimiQuota: {},
         xaiQuota: {},
   pluginQuota: {},

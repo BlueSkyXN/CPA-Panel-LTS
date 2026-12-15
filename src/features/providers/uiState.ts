@@ -1,3 +1,4 @@
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { isRecord } from '@/utils/helpers';
 import { PROVIDER_BRAND_ORDER } from './descriptors';
 import {
@@ -9,7 +10,6 @@ import {
 } from './types';
 
 const PROVIDERS_UI_STATE_KEY = 'providersPage.uiState';
-const DEFAULT_ACTIVE_BRAND: ProviderBrand = 'gemini';
 const DEFAULT_PROVIDER_FILTER_STATE: ProviderFilterState = {
   filter: '',
   sortBy: 'name',
@@ -29,7 +29,8 @@ export interface ProviderFilterState {
 }
 
 export interface ProvidersWorkbenchUiState {
-  activeBrand: ProviderBrand;
+  /** The brand the user picked last, or null when none has been picked yet. */
+  activeBrand: ProviderBrand | null;
   filtersByBrand: Partial<Record<ProviderBrand, ProviderFilterState>>;
 }
 
@@ -65,7 +66,7 @@ const normalizeProviderFilterState = (value: unknown): ProviderFilterState => {
 };
 
 const createDefaultProvidersWorkbenchUiState = (): ProvidersWorkbenchUiState => ({
-  activeBrand: DEFAULT_ACTIVE_BRAND,
+  activeBrand: null,
   filtersByBrand: {},
 });
 
@@ -78,7 +79,7 @@ export const readProvidersWorkbenchUiState = (): ProvidersWorkbenchUiState => {
   if (typeof window === 'undefined') return createDefaultProvidersWorkbenchUiState();
 
   try {
-    const raw = window.localStorage.getItem(PROVIDERS_UI_STATE_KEY);
+    const raw = optionalLocalStorage.getItem(PROVIDERS_UI_STATE_KEY);
     if (!raw) return createDefaultProvidersWorkbenchUiState();
 
     const parsed = JSON.parse(raw);
@@ -94,7 +95,7 @@ export const readProvidersWorkbenchUiState = (): ProvidersWorkbenchUiState => {
     });
 
     return {
-      activeBrand: isProviderBrand(parsed.activeBrand) ? parsed.activeBrand : DEFAULT_ACTIVE_BRAND,
+      activeBrand: isProviderBrand(parsed.activeBrand) ? parsed.activeBrand : null,
       filtersByBrand,
     };
   } catch {
@@ -105,7 +106,7 @@ export const readProvidersWorkbenchUiState = (): ProvidersWorkbenchUiState => {
 export const writeProvidersWorkbenchUiState = (state: ProvidersWorkbenchUiState) => {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(PROVIDERS_UI_STATE_KEY, JSON.stringify(state));
+    optionalLocalStorage.setItem(PROVIDERS_UI_STATE_KEY, JSON.stringify(state));
   } catch {
     // ignore storage failures
   }

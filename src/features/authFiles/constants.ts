@@ -10,6 +10,7 @@ import iconIflow from '@/assets/icons/iflow.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import iconKimiLight from '@/assets/icons/kimi-light.svg';
+import iconOllama from '@/assets/icons/ollama.svg';
 import iconQoder from '@/assets/icons/qoder.svg';
 import iconQwen from '@/assets/icons/qwen.svg';
 import iconZai from '@/assets/icons/zai.svg';
@@ -27,7 +28,17 @@ export type AuthFileModelItem = {
 };
 export type AuthFileIconAsset = string;
 
-export type QuotaProviderType = 'antigravity' | 'claude' | 'codex' | 'gemini-cli' | 'kimi' | 'xai' | 'devin' | 'meta' | 'plugin';
+export type QuotaProviderType =
+  | 'antigravity'
+  | 'claude'
+  | 'codex'
+  | 'gemini-cli'
+  | 'google-ultra'
+  | 'kimi'
+  | 'xai'
+  | 'devin'
+  | 'meta'
+  | 'plugin';
 export type OAuthConfigLoadError = 'loading' | 'unsupported' | 'load' | null;
 
 export const canWriteOAuthConfig = (options: {
@@ -41,6 +52,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'claude',
   'codex',
   'gemini-cli',
+  'google-ultra',
   'kimi',
   'devin',
   'meta',
@@ -77,6 +89,7 @@ export const TYPE_COLORS: Record<string, ThemeColors> = {
   kimi: { bg: '#dce8ff', text: '#0560cf' },
   gemini: { bg: '#e3f2fd', text: '#1565c0' },
   'gemini-cli': { bg: '#e0e8ff', text: '#1e4fa3' },
+  'google-ultra': { bg: '#e6f4ea', text: '#137333' },
   aistudio: { bg: '#f0f2f5', text: '#2f343c' },
   claude: { bg: '#fbece4', text: '#c05621' },
   codex: { bg: '#eae7ff', text: '#3538d4' },
@@ -86,6 +99,7 @@ export const TYPE_COLORS: Record<string, ThemeColors> = {
   vertex: { bg: '#e4edfd', text: '#2b5fbc' },
   'zcode-coding-plan': { bg: '#e3f4ea', text: '#137a4d' },
   codebuddy: { bg: '#efeafd', text: '#5b3df0' },
+  'ollama-cloud': { bg: '#f1f5f9', text: '#1e293b', border: '1px solid #cbd5e1' },
   qoder: { bg: '#e5f9ec', text: '#14964b' },
   copilot: { bg: '#eaeef2', text: '#24292f' },
   empty: { bg: '#f5f5f5', text: '#616161' },
@@ -101,11 +115,13 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   copilot: iconCopilot,
   gemini: iconGemini,
   'gemini-cli': iconGemini,
+  'google-ultra': iconGemini,
   xai: iconGrok,
   iflow: iconIflow,
   kimi: iconKimiLight,
   devin: iconDevin,
   meta: iconMeta,
+  'ollama-cloud': iconOllama,
   qoder: iconQoder,
   qwen: iconQwen,
   'zcode-coding-plan': iconZai,

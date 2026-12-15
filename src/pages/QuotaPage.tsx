@@ -15,6 +15,7 @@ import {
   CLAUDE_CONFIG,
   CODEX_CONFIG,
   GEMINI_CLI_CONFIG,
+  GOOGLE_ULTRA_CONFIG,
   KIMI_CONFIG,
   XAI_CONFIG,
   PLUGIN_CONFIG,
@@ -34,6 +35,7 @@ const QUOTA_PROVIDERS = [
   { id: 'codex', config: CODEX_CONFIG },
   { id: 'xai', config: XAI_CONFIG },
   { id: 'gemini-cli', config: GEMINI_CLI_CONFIG },
+  { id: 'google-ultra', config: GOOGLE_ULTRA_CONFIG },
   { id: 'kimi', config: KIMI_CONFIG },
   { id: 'plugin', config: PLUGIN_CONFIG },
   { id: 'devin', config: DEVIN_CONFIG },
@@ -61,6 +63,7 @@ export function QuotaPage() {
   const claudeQuota = useQuotaStore((state) => state.claudeQuota);
   const codexQuota = useQuotaStore((state) => state.codexQuota);
   const geminiCliQuota = useQuotaStore((state) => state.geminiCliQuota);
+  const googleUltraQuota = useQuotaStore((state) => state.googleUltraQuota);
   const devinQuota = useQuotaStore((state) => state.devinQuota);
   const metaQuota = useQuotaStore((state) => state.metaQuota);
   const kimiQuota = useQuotaStore((state) => state.kimiQuota);
@@ -126,13 +129,14 @@ export function QuotaPage() {
       claude: claudeQuota,
       codex: codexQuota,
       'gemini-cli': geminiCliQuota,
+      'google-ultra': googleUltraQuota,
       kimi: kimiQuota,
       xai: xaiQuota,
       plugin: pluginQuota,
       devin: devinQuota,
       meta: metaQuota,
     }),
-    [antigravityQuota, claudeQuota, codexQuota, geminiCliQuota, kimiQuota, xaiQuota, pluginQuota, devinQuota, metaQuota]
+    [antigravityQuota, claudeQuota, codexQuota, geminiCliQuota, googleUltraQuota, kimiQuota, xaiQuota, pluginQuota, devinQuota, metaQuota]
   );
 
   const { loadedCount, attentionCount } = useMemo(() => {
@@ -236,6 +240,14 @@ export function QuotaPage() {
       <div hidden={!showProvider('gemini-cli')}>
         <QuotaSection
           config={GEMINI_CLI_CONFIG}
+          files={files}
+          loading={loading}
+          disabled={disableControls}
+        />
+      </div>
+      <div hidden={!showProvider('google-ultra')}>
+        <QuotaSection
+          config={GOOGLE_ULTRA_CONFIG}
           files={files}
           loading={loading}
           disabled={disableControls}

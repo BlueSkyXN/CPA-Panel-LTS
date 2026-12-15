@@ -312,6 +312,7 @@ export function PluginsPage() {
   const handleDeletePlugin = (plugin: PluginListEntry) => {
     if (!connected || mutatingID || openingConfigID || deletingID || storeBusy) return;
 
+    const openGeneration = apiClient.getConnectionGeneration();
     const name = getPluginTitle(plugin);
     showConfirmation({
       title: t('plugin_management.delete_confirm_title'),
@@ -319,13 +320,14 @@ export function PluginsPage() {
       variant: 'danger',
       confirmText: t('plugin_management.delete_plugin'),
       onConfirm: async () => {
+        if (!apiClient.isCurrentConnection(openGeneration)) return;
         // 确认回调可能在同一个任务里被触发多次（同步双 click）：先同步取锁，
         // 取不到就直接返回，既不发请求也不碰 busy 状态。
         const token = acquireInstalledMutation();
         if (!token) return;
         setDeletingID(plugin.id);
         setMutatingID(plugin.id);
-        const requestGeneration = apiClient.getConnectionGeneration();
+        const requestGeneration = openGeneration;
         try {
           const result = await pluginsApi.deletePlugin(plugin.id);
           if (!apiClient.isCurrentConnection(requestGeneration)) return;

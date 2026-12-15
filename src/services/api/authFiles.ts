@@ -5,7 +5,13 @@ import { normalizeAuthFileCooldowns, normalizeCooldownTimestamp } from './authFi
 
 import { apiClient, ltsExtensionClient } from './client';
 import { normalizeRefreshResults, validateRefreshResponse, validateCooldownResponse } from '@/features/authFiles/runtimeActions';
-import { isMap, isScalar, parseDocument } from 'yaml';
+import { isMap, isScalar } from 'yaml';
+import {
+  joinConfigStream,
+  parseConfigDocument,
+  serializeConfigHead,
+  splitConfigStream,
+} from '@/utils/v8VisualProjection';
 import { configFileApi, type ConfigYamlSnapshot } from './configFile';
 import {
   getConfigValue,
@@ -89,45 +95,140 @@ const normalizeRequestedAuthFileNames = (names: string[]): string[] => {
   return normalized;
 };
 
-const normalizeBatchFileNames = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return [];
-  return normalizeRequestedAuthFileNames(value.map((item) => String(item ?? '')));
-};
+const normalizeBatchReceipt = (
+  kind: 'upload' | 'delete',
+  payload: AuthFileBatchUploadResponse | AuthFileBatchDeleteResponse | undefined,
+  requestedNames: string[]
+): { status: 'ok' | 'partial'; count: number; files: string[]; failed: AuthFileBatchFailure[] } => {
+  const errorMessage =
+    kind === 'upload' ? 'Invalid credential upload receipt' : 'Invalid credential delete receipt';
+  if (!isRecord(payload)) {
+    throw new TypeError(errorMessage);
+  }
+  const rawCount =
+    kind === 'upload'
+      ? (payload as AuthFileBatchUploadResponse).uploaded
+      : (payload as AuthFileBatchDeleteResponse).deleted;
+  const oppositeCountKey = kind === 'upload' ? 'deleted' : 'uploaded';
+  const rawFiles = payload.files;
+  const rawFailed = payload.failed;
+  const payloadRecord = payload as Record<string, unknown>;
 
-const normalizeBatchFailures = (value: unknown): AuthFileBatchFailure[] => {
-  if (!Array.isArray(value)) return [];
+  if (
+    ('error' in payloadRecord && payloadRecord.error !== undefined) ||
+    ('errors' in payloadRecord && payloadRecord.errors !== undefined) ||
+    (oppositeCountKey in payloadRecord && payloadRecord[oppositeCountKey] !== undefined)
+  ) {
+    throw new TypeError(errorMessage);
+  }
 
-  return value.reduce<AuthFileBatchFailure[]>((result, item) => {
-    if (!item || typeof item !== 'object') return result;
-    const entry = item as Record<string, unknown>;
-    const name = String(entry.name ?? '').trim();
-    const error =
-      typeof entry.error === 'string'
-        ? entry.error.trim()
-        : typeof entry.message === 'string'
-          ? entry.message.trim()
-          : '';
+  // The v8 single-file handler acknowledges success with literally `{ status: "ok" }` without
+  // extra keys. Reject any shorthand payload that also carries error/message/contradictory fields.
+  const definedKeys = Object.keys(payloadRecord).filter(
+    (key) => payloadRecord[key] !== undefined
+  );
+  if (requestedNames.length === 1 && payload.status === 'ok' && definedKeys.length === 1) {
+    const singleName = requestedNames[0]?.trim();
+    if (!singleName) {
+      throw new TypeError(errorMessage);
+    }
+    return { status: 'ok', count: 1, files: [singleName], failed: [] };
+  }
 
-    if (!name && !error) return result;
-    result.push({ name, error: error || 'Unknown error' });
-    return result;
-  }, []);
+  if (rawFailed !== undefined && !Array.isArray(rawFailed)) {
+    throw new TypeError(errorMessage);
+  }
+  const failed: AuthFileBatchFailure[] = [];
+  if (Array.isArray(rawFailed)) {
+    for (const item of rawFailed) {
+      if (!isRecord(item) || typeof item.name !== 'string') {
+        throw new TypeError(errorMessage);
+      }
+      const name = item.name.trim();
+      if (!name) {
+        throw new TypeError(errorMessage);
+      }
+      const error =
+        typeof item.error === 'string'
+          ? item.error.trim()
+          : typeof item.message === 'string'
+            ? item.message.trim()
+            : '';
+      failed.push({ name, error: error || 'Unknown error' });
+    }
+  }
+
+  if (!Array.isArray(rawFiles)) {
+    throw new TypeError(errorMessage);
+  }
+  const files: string[] = [];
+  for (const item of rawFiles) {
+    if (typeof item !== 'string') {
+      throw new TypeError(errorMessage);
+    }
+    const name = item.trim();
+    if (!name) {
+      throw new TypeError(errorMessage);
+    }
+    files.push(name);
+  }
+
+  if (typeof rawCount !== 'number' || !Number.isSafeInteger(rawCount) || rawCount !== files.length) {
+    throw new TypeError(errorMessage);
+  }
+  const expectedStatus: 'ok' | 'partial' = failed.length > 0 ? 'partial' : 'ok';
+  if (payload.status !== expectedStatus) {
+    throw new TypeError(errorMessage);
+  }
+
+  const requestedCounts = new Map<string, number>();
+  for (const rawName of requestedNames) {
+    const name = rawName.trim();
+    if (!name) {
+      throw new TypeError(errorMessage);
+    }
+    requestedCounts.set(name, (requestedCounts.get(name) ?? 0) + 1);
+  }
+
+  const succeededSet = new Set<string>();
+  const seenCounts = new Map<string, number>();
+  for (const name of files) {
+    if (!requestedCounts.has(name)) {
+      throw new TypeError(errorMessage);
+    }
+    succeededSet.add(name);
+    seenCounts.set(name, (seenCounts.get(name) ?? 0) + 1);
+  }
+
+  for (const entry of failed) {
+    if (!requestedCounts.has(entry.name) || succeededSet.has(entry.name)) {
+      throw new TypeError(errorMessage);
+    }
+    seenCounts.set(entry.name, (seenCounts.get(entry.name) ?? 0) + 1);
+  }
+
+  if (files.length + failed.length !== requestedNames.length || seenCounts.size !== requestedCounts.size) {
+    throw new TypeError(errorMessage);
+  }
+  for (const [name, expectedCount] of requestedCounts.entries()) {
+    if (seenCounts.get(name) !== expectedCount) {
+      throw new TypeError(errorMessage);
+    }
+  }
+
+  return { status: expectedStatus, count: files.length, files, failed };
 };
 
 const normalizeBatchUploadResponse = (
   payload: AuthFileBatchUploadResponse | undefined,
   requestedNames: string[]
 ): AuthFileBatchUploadResult => {
-  const failed = normalizeBatchFailures(payload?.failed);
-  const filesFromPayload = normalizeBatchFileNames(payload?.files);
-  // Backend single-file success path returns only {status:"ok"} (auth_files.go:680).
-  // Derive count + names from the request when no failures and counts are absent.
-  const inferFromRequest = payload?.uploaded === undefined && failed.length === 0;
+  const receipt = normalizeBatchReceipt('upload', payload, requestedNames);
   return {
-    status: payload?.status ?? (failed.length > 0 ? 'partial' : 'ok'),
-    uploaded: payload?.uploaded ?? (inferFromRequest ? requestedNames.length : 0),
-    files: filesFromPayload.length ? filesFromPayload : inferFromRequest ? [...requestedNames] : [],
-    failed,
+    status: receipt.status,
+    uploaded: receipt.count,
+    files: receipt.files,
+    failed: receipt.failed,
   };
 };
 
@@ -135,15 +236,12 @@ const normalizeBatchDeleteResponse = (
   payload: AuthFileBatchDeleteResponse | undefined,
   requestedNames: string[]
 ): AuthFileBatchDeleteResult => {
-  const failed = normalizeBatchFailures(payload?.failed);
-  const filesFromPayload = normalizeBatchFileNames(payload?.files);
-  // Backend single-name delete returns only {status:"ok"} (auth_files.go:794).
-  const inferFromRequest = payload?.deleted === undefined && failed.length === 0;
+  const receipt = normalizeBatchReceipt('delete', payload, requestedNames);
   return {
-    status: payload?.status ?? (failed.length > 0 ? 'partial' : 'ok'),
-    deleted: payload?.deleted ?? (inferFromRequest ? requestedNames.length : 0),
-    files: filesFromPayload.length ? filesFromPayload : inferFromRequest ? [...requestedNames] : [],
-    failed,
+    status: receipt.status,
+    deleted: receipt.count,
+    files: receipt.files,
+    failed: receipt.failed,
   };
 };
 
@@ -291,13 +389,18 @@ export const normalizeAuthFilesResponse = (
   payload: AuthFilesResponse,
   receivedAtMs = Date.now()
 ): AuthFilesResponse => {
-  const observedAt = normalizeCooldownTimestamp(payload?.observed_at);
-  const files = Array.isArray(payload?.files) ? payload.files : [];
+  if (!isRecord(payload) || !Array.isArray(payload.files)) {
+    throw new TypeError('Invalid credential list response');
+  }
+  const observedAt = normalizeCooldownTimestamp(payload.observed_at);
+  const files = payload.files;
   const grouped = new Map<string, AuthFileEntry[]>();
 
   files.forEach((entry) => {
-    const name = readTextField(entry, 'name');
-    const key = name || JSON.stringify(entry);
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !entry.name.trim()) {
+      throw new TypeError('Invalid credential list entry');
+    }
+    const key = entry.name.trim();
     const bucket = grouped.get(key);
     if (bucket) {
       bucket.push(entry);
@@ -456,8 +559,11 @@ export const normalizeOauthModelAlias = (
         if (!name || !alias) return null;
         const fork = entry.fork === true;
         const forceMappingValue = entry['force-mapping'] ?? entry.forceMapping;
+        const displayName = entry['display-name'] ?? entry.displayName;
         const normalizedEntry: OAuthModelAliasEntry = { name, alias };
         if (fork) normalizedEntry.fork = true;
+        if (typeof displayName === 'string') normalizedEntry.displayName = displayName;
+        if (typeof entry.openapi === 'boolean') normalizedEntry.openapi = entry.openapi;
         if (typeof forceMappingValue === 'boolean') {
           normalizedEntry.forceMapping = forceMappingValue;
         }
@@ -489,6 +595,8 @@ export const serializeOauthModelAliases = (
       alias: entry.alias,
     };
     if (entry.fork) payload.fork = true;
+    if (entry.displayName !== undefined) payload['display-name'] = entry.displayName;
+    if (entry.openapi !== undefined) payload.openapi = entry.openapi;
     if (typeof entry.forceMapping === 'boolean') {
       payload['force-mapping'] = entry.forceMapping;
     }
@@ -499,12 +607,17 @@ const OAUTH_MODEL_ALIAS_ENDPOINT = '/config/oauth/model-alias';
 const OAUTH_EXCLUDED_MODELS_ENDPOINT = '/config/oauth/excluded-models';
 
 function oauthPolicyDocument(content: string) {
-  const doc = parseDocument(content);
+  let doc: ReturnType<typeof parseConfigDocument>;
+  try {
+    doc = parseConfigDocument(content);
+  } catch {
+    throw new Error('Invalid OAuth configuration map');
+  }
   const oauth = doc.get('oauth', true);
   if (
-    doc.errors.length ||
-    !isMap(doc.contents) ||
-    (oauth !== undefined && !isMap(oauth) && !(isScalar(oauth) && oauth.value === null))
+    oauth !== undefined &&
+    !isMap(oauth) &&
+    !(isScalar(oauth) && oauth.value === null)
   ) {
     throw new Error('Invalid OAuth configuration map');
   }
@@ -721,6 +834,7 @@ export const authFilesApi = {
     }
     const key = normalizeOAuthProviderKey(provider);
     if (!key) throw new Error('Invalid OAuth provider');
+    const { first, tail } = splitConfigStream(snapshot.content);
     const doc = oauthPolicyDocument(snapshot.content);
     updatePolicyProvider(
       doc,
@@ -735,7 +849,7 @@ export const authFilesApi = {
     );
     // 将旧排除规则并入 denylist 时，一次带版本的 PUT 同时保存新规则并删除旧项。
     if (moveExcludedModels) updatePolicyProvider(doc, 'excluded-models', key);
-    await configFileApi.saveConfigYaml(doc.toString({ lineWidth: 120 }), snapshot);
+    await configFileApi.saveConfigYaml(joinConfigStream(serializeConfigHead(doc, first), tail), snapshot);
   },
 
   // 模型策略预览（只读，不联网发现）

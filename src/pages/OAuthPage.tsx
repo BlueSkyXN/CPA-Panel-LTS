@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useAuthStore, useNotificationStore } from '@/stores';
+import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { LoginProxyField } from '@/components/providers/LoginProxyField';
 import { isInvalidProxyUrlError, maskProxyUrl, planLoginProxy } from '@/utils/loginProxy';
 import { apiClient } from '@/services/api/client';
@@ -112,6 +112,13 @@ const BUILTIN_PROVIDERS: OAuthProviderMeta[] = [
     icon: iconAntigravity,
   },
   {
+    id: 'google-ultra',
+    titleKey: 'auth_login.google_ultra_oauth_title',
+    hintKey: 'auth_login.google_ultra_oauth_hint',
+    urlLabelKey: 'auth_login.google_ultra_oauth_url_label',
+    icon: iconGemini,
+  },
+  {
     id: 'kimi',
     titleKey: 'auth_login.kimi_oauth_title',
     hintKey: 'auth_login.kimi_oauth_hint',
@@ -146,6 +153,7 @@ const CALLBACK_SUPPORTED: OAuthProvider[] = [
   'codex',
   'anthropic',
   'antigravity',
+  'google-ultra',
   'gemini-cli',
   'xai',
 ];
@@ -443,6 +451,26 @@ export function OAuthPage() {
   const startAuth = async (provider: OAuthProvider) => {
     const client = apiClient.captureConnection();
     const attempt = attempts.current.begin(provider);
+    if (provider === 'google-ultra') {
+      const config = await useConfigStore
+        .getState()
+        .fetchConfig()
+        .catch(() => useConfigStore.getState().config);
+      if (!attempt.isCurrent()) return;
+      const missingField = config?.googleUltraMissingField;
+      if (missingField) {
+        const message = t('auth_login.google_ultra_config_required');
+        updateProviderState(provider, {
+          url: undefined,
+          state: undefined,
+          status: 'error',
+          error: message,
+          polling: false,
+        });
+        showNotification(message, 'warning');
+        return;
+      }
+    }
     const geminiState = provider === 'gemini-cli' ? states[provider] : undefined;
     const rawProjectId = provider === 'gemini-cli' ? (geminiState?.projectId || '').trim() : '';
     const projectId = rawProjectId
@@ -624,8 +652,16 @@ export function OAuthPage() {
   const handleVertexFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.name.endsWith('.json')) {
-      showNotification(t('vertex_import.file_required'), 'warning');
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      const message = t('vertex_import.file_required');
+      setVertexState((prev) => ({
+        ...prev,
+        file: undefined,
+        fileName: '',
+        result: undefined,
+        error: message,
+      }));
+      showNotification(message, 'warning');
       event.target.value = '';
       return;
     }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Auth-file display, sorting and menu regression against synthetic mock Core data."""
+"""Auth-file display, sorting, menu, and upload/delete receipt-safety regression against synthetic mock Core data."""
+import argparse
 import importlib.util
 import json
 from pathlib import Path
@@ -7,7 +8,7 @@ import re
 from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
-from panel_browser import PanelBrowser
+from panel_browser import PanelBrowser, launch_chromium
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('panel_smoke', ROOT / 'scripts/smoke-lts-panel.py')
@@ -24,11 +25,268 @@ FILES = [
 ]
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description='Auth-file display, sorting, menu, and receipt-safety smoke test.'
+    )
+    parser.add_argument('--skip-build', action='store_true', help='Reuse existing dist/index.html build')
+    return parser.parse_args()
+
+
+def clear_toasts(page):
+    page.evaluate(
+        """() => {
+            document.querySelectorAll('.notification-container .notification .close-btn').forEach((btn) => btn.click());
+        }"""
+    )
+    page.wait_for_function("() => document.querySelectorAll('.notification-container .notification').length === 0")
+
+
+def run_receipt_safety_checks(page, context, base):
+    """Verify malformed upload/delete receipts NEVER show false success or drop local rows, and trigger server resync."""
+    server_files = [
+        {'name': 'a.json', 'type': 'codex', 'size': 128, 'success': 1, 'failed': 0, 'auth_index': 'receipt-a'},
+        {'name': 'b.json', 'type': 'codex', 'size': 128, 'success': 1, 'failed': 0, 'auth_index': 'receipt-b'},
+    ]
+    list_requests = []
+    next_post_reply = {'status': 200, 'body': {'status': 'ok'}}
+    next_delete_reply = {'status': 200, 'body': {'status': 'ok'}}
+
+    cors_headers = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, If-Match',
+    }
+
+    def receipt_route(route):
+        req = route.request
+        path = urlparse(req.url).path
+        if req.method == 'OPTIONS':
+            route.fulfill(status=204, headers=cors_headers, body='')
+            return
+        if path == '/v8/management/credentials' and req.method == 'GET':
+            list_requests.append(len(server_files))
+            route.fulfill(
+                status=200,
+                content_type='application/json',
+                headers=cors_headers,
+                body=json.dumps({'files': server_files}),
+            )
+            return
+        if path == '/v8/management/credentials' and req.method == 'POST':
+            reply = next_post_reply
+            route.fulfill(
+                status=reply['status'],
+                content_type='application/json',
+                headers=cors_headers,
+                body=json.dumps(reply['body']),
+            )
+            return
+        if path == '/v8/management/credentials' and req.method == 'DELETE':
+            reply = next_delete_reply
+            route.fulfill(
+                status=reply['status'],
+                content_type='application/json',
+                headers=cors_headers,
+                body=json.dumps(reply['body']),
+            )
+            return
+        route.continue_()
+
+    context.unroute('**/v8/management/**')
+    context.route('**/v8/management/credentials*', receipt_route)
+
+    # Reset language to English and reset filter/compact state, then reload so the new mock list loads.
+    page.evaluate(
+        """() => {
+            localStorage.setItem('cli-proxy-language', JSON.stringify({state:{language:'en'},version:0}));
+            localStorage.setItem('authFilesPage.uiState', JSON.stringify({filter:'all', statusFilter:'all', sortMode:'name', sortDirection:'asc', compactMode:false, page:1, pageSize:20}));
+            localStorage.setItem('authFilesPage.compactMode', 'false');
+        }"""
+    )
+    page.goto(base + '?receipt=1#/auth-files')
+    cards = page.get_by_test_id('auth-file-card')
+    try:
+        page.wait_for_function(
+            """() => JSON.stringify([...document.querySelectorAll('[data-testid="auth-file-card"] [class*="fileName"]')].map(e => e.textContent)) === JSON.stringify(['a.json', 'b.json'])"""
+        )
+    except Exception as exc:
+        got = page.evaluate(
+            """() => ({
+                hash: location.hash,
+                names: [...document.querySelectorAll('[data-testid="auth-file-card"] [class*="fileName"]')].map(e => e.textContent),
+                body: document.body.innerText.slice(0, 400),
+            })"""
+        )
+        raise AssertionError(f'Receipt fixture did not load: got={got}, list_requests={list_requests}') from exc
+
+    file_input = page.locator('input[type="file"][accept*=".json"]')
+    two_files = [
+        {'name': 'a.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":1}'},
+        {'name': 'b.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":2}'},
+    ]
+
+    # 1-3. Three malformed multi-file upload receipts must all fail closed (error toast, NO success toast, resync GET)
+    malformed_upload_cases = [
+        ('unknown_filename', 200, {'status': 'ok', 'uploaded': 2, 'files': ['a.json', 'c.json']}),
+        ('duplicate_filename', 200, {'status': 'ok', 'uploaded': 2, 'files': ['a.json', 'a.json']}),
+        (
+            'overlap_success_failed',
+            207,
+            {
+                'status': 'partial',
+                'uploaded': 1,
+                'files': ['a.json'],
+                'failed': [{'name': 'a.json', 'error': 'conflict'}],
+            },
+        ),
+    ]
+    for case_name, status_code, body in malformed_upload_cases:
+        clear_toasts(page)
+        before_gets = len(list_requests)
+        next_post_reply = {'status': status_code, 'body': body}
+        file_input.set_input_files(two_files)
+        page.wait_for_function(
+            """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential upload receipt'))"""
+        )
+        page.wait_for_function(
+            f"(before) => window.__cpaReceiptCheckReady !== false && true",
+            arg=before_gets,
+        )
+        # Wait until the resync GET completes
+        deadline_checks = 0
+        while len(list_requests) <= before_gets and deadline_checks < 50:
+            page.wait_for_timeout(50)
+            deadline_checks += 1
+        assert len(list_requests) > before_gets, f'Upload error case {case_name} did not resync credential list'
+        assert page.locator('.notification-container .notification.success').count() == 0, (
+            f'Upload error case {case_name} falsely displayed a success notification'
+        )
+        assert page.locator('.notification-container .notification.warning').count() == 0, (
+            f'Upload error case {case_name} falsely displayed a partial-success warning'
+        )
+
+    # 4. Malformed batch delete: HTTP 200 with status="error", deleted=2, files=["a.json","b.json"]
+    #    MUST reject receipt, show error (NO success), resync server state, AND keep a.json & b.json visible!
+    clear_toasts(page)
+    cards.filter(has_text='a.json').get_by_role('checkbox').first.check(force=True)
+    cards.filter(has_text='b.json').get_by_role('checkbox').first.check(force=True)
+    before_gets = len(list_requests)
+    next_delete_reply = {
+        'status': 200,
+        'body': {'status': 'error', 'deleted': 2, 'files': ['a.json', 'b.json']},
+    }
+    page.locator('button', has_text=re.compile(r'^Delete$')).last.click()
+    dialog = page.get_by_role('dialog')
+    dialog.wait_for()
+    dialog.get_by_role('button', name='Confirm', exact=True).click()
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential delete receipt'))"""
+    )
+    deadline_checks = 0
+    while len(list_requests) <= before_gets and deadline_checks < 50:
+        page.wait_for_timeout(50)
+        deadline_checks += 1
+    assert len(list_requests) > before_gets, 'Malformed delete receipt did not resync credential list'
+    assert page.locator('.notification-container .notification.success').count() == 0, (
+        'Malformed delete receipt falsely displayed a success notification'
+    )
+    remaining = cards.locator('[class*="fileName"]').all_text_contents()
+    assert remaining == ['a.json', 'b.json'], (
+        f'Malformed delete receipt wrongly removed local rows: {remaining}'
+    )
+
+    # 4b. Contradictory single-file upload: HTTP 200 with `{status: "ok", error: "synthetic failure"}`
+    #     MUST reject receipt, show error (NO success), and resync server state!
+    clear_toasts(page)
+    before_gets = len(list_requests)
+    next_post_reply = {
+        'status': 200,
+        'body': {'status': 'ok', 'error': 'synthetic failure'},
+    }
+    file_input.set_input_files(
+        [{'name': 'single-bad.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":9}'}]
+    )
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential upload receipt'))"""
+    )
+    deadline_checks = 0
+    while len(list_requests) <= before_gets and deadline_checks < 50:
+        page.wait_for_timeout(50)
+        deadline_checks += 1
+    assert len(list_requests) > before_gets, 'Contradictory single-file upload receipt did not resync credential list'
+    assert page.locator('.notification-container .notification.success').count() == 0, (
+        'Contradictory single-file upload receipt falsely displayed a success notification'
+    )
+
+    # 4c. Contradictory single-file delete: HTTP 200 with `{status: "ok", error: "synthetic failure"}`
+    #     MUST reject receipt, show error (NO success), resync server state, AND keep a.json visible!
+    clear_toasts(page)
+    before_gets = len(list_requests)
+    next_delete_reply = {
+        'status': 200,
+        'body': {'status': 'ok', 'error': 'synthetic failure'},
+    }
+    cards.filter(has_text='a.json').get_by_role('button', name='More', exact=True).click()
+    page.get_by_role('menuitem', name='Delete', exact=True).click()
+    dialog = page.get_by_role('dialog')
+    dialog.wait_for()
+    dialog.get_by_role('button', name='Confirm', exact=True).click()
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential delete receipt'))"""
+    )
+    deadline_checks = 0
+    while len(list_requests) <= before_gets and deadline_checks < 50:
+        page.wait_for_timeout(50)
+        deadline_checks += 1
+    assert len(list_requests) > before_gets, 'Contradictory single-file delete receipt did not resync credential list'
+    assert page.locator('.notification-container .notification.success').count() == 0, (
+        'Contradictory single-file delete receipt falsely displayed a success notification'
+    )
+    remaining = cards.locator('[class*="fileName"]').all_text_contents()
+    assert remaining == ['a.json', 'b.json'], (
+        f'Contradictory single-file delete receipt wrongly removed local row: {remaining}'
+    )
+
+    # 5. Valid single-file shorthand `{status: "ok"}` upload & delete still succeed
+    clear_toasts(page)
+    next_post_reply = {'status': 200, 'body': {'status': 'ok'}}
+    server_files.append(
+        {'name': 'single.json', 'type': 'codex', 'size': 128, 'success': 0, 'failed': 0, 'auth_index': 'receipt-s'}
+    )
+    file_input.set_input_files(
+        [{'name': 'single.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":3}'}]
+    )
+    page.wait_for_function(
+        """() => document.querySelectorAll('.notification-container .notification.success').length > 0"""
+    )
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('[data-testid="auth-file-card"] [class*="fileName"]')].map(e => e.textContent).includes('single.json')"""
+    )
+
+    clear_toasts(page)
+    next_delete_reply = {'status': 200, 'body': {'status': 'ok'}}
+    server_files[:] = [f for f in server_files if f['name'] != 'single.json']
+    single_card = cards.filter(has_text='single.json')
+    single_card.get_by_role('button', name='More', exact=True).click()
+    page.get_by_role('menuitem', name='Delete', exact=True).click()
+    dialog = page.get_by_role('dialog')
+    dialog.wait_for()
+    dialog.get_by_role('button', name='Confirm', exact=True).click()
+    page.wait_for_function(
+        """() => document.querySelectorAll('.notification-container .notification.success').length > 0"""
+    )
+    page.wait_for_function(
+        """() => JSON.stringify([...document.querySelectorAll('[data-testid="auth-file-card"] [class*="fileName"]')].map(e => e.textContent)) === JSON.stringify(['a.json', 'b.json'])"""
+    )
+
+
 def main():
+    parse_args()
     app_port, api_port = smoke.find_free_port(), smoke.find_free_port()
     state = smoke.MockCoreState()
     with smoke.run_server(smoke.StaticPanelHandler, app_port), smoke.run_server(smoke.MockCoreHandler, api_port, state), sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = launch_chromium(p)
         context = browser.new_context(viewport={'width': 1440, 'height': 1000})
         context.add_init_script("""
             if (!localStorage.getItem('cli-proxy-language')) localStorage.setItem('cli-proxy-language', JSON.stringify({state:{language:'en'},version:0}));
@@ -55,14 +313,14 @@ def main():
                 writes.append(path)
             else:
                 reads.append(path)
-            if path == '/v0/management/auth-files':
+            if path == '/v8/management/credentials':
                 payload = {'files': [dict(size=197, success=3, failed=3, auth_index=f'fixture-{i}', **file) for i, file in enumerate(FILES)]}
                 route.fulfill(status=200, content_type='application/json', body=json.dumps(payload))
-            elif path == '/v0/management/auth-files/models':
+            elif path == '/v8/management/credentials/models':
                 route.fulfill(status=200, content_type='application/json', body=json.dumps({'models': [{'id': 'fixture-model'}]}))
             else:
                 route.continue_()
-        context.route('**/v0/management/**', api)
+        context.route('**/v8/management/**', api)
         page.evaluate('localStorage.setItem("authFilesPage.uiState", JSON.stringify({sortMode:"priority", problemOnly:true, disabledOnly:true}))')
         page.goto(base + '#/auth-files')
         cards = page.get_by_test_id('auth-file-card')
@@ -112,7 +370,7 @@ def main():
         trigger = card.get_by_role('button', name='More', exact=True)
         trigger.click()
         menu = page.get_by_role('menu', name='More')
-        assert menu.get_by_role('menuitem').count() == 3
+        assert menu.get_by_role('menuitem').count() == 5, menu.get_by_role('menuitem').all_text_contents()
         page.keyboard.press('Escape')
         assert trigger.get_attribute('aria-expanded') == 'false'
         trigger.press('ArrowDown')
@@ -153,9 +411,14 @@ def main():
                   }));
                 })""")
                 assert geometry, f'Card actions clipped/overlapping: {language}, {width}'
+
+        # Reset viewport & exercise upload/delete receipt-safety counterexamples in real browser
+        page.set_viewport_size({'width': 1440, 'height': 1000})
+        run_receipt_safety_checks(page, context, base)
+
         assert not errors, errors
         browser.close()
-    print('PASS: auth-file editor, legacy preferences, five sorts, direction, pagination, selection, label search, stable tabs, menu keyboard/close, model dialog, four-locale responsive layout; no display-triggered writes (mock Core)')
+    print('PASS: auth-file editor, legacy preferences, five sorts, direction, pagination, selection, label search, stable tabs, 5-item menu keyboard/close, model dialog, four-locale responsive layout, and upload/delete receipt safety (mock Core)')
 
 
 if __name__ == '__main__':

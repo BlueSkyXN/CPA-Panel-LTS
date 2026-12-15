@@ -36,6 +36,11 @@ export type VisualConfigFieldPath =
 	| 'reasoningEffortRules'
   | 'flowControlRulesText'
   | 'port'
+  | 'maxRequestBodyBytes'
+  | 'tlsHandshakeTimeoutSeconds'
+  | 'modelsCatalog'
+  | 'modelsCodexCatalog'
+  | 'modelsDevinCatalog'
   | 'errorLogsMaxFiles'
   | 'logsMaxTotalSizeMb'
   | 'redisUsageQueueRetentionSeconds'
@@ -60,6 +65,8 @@ export type VisualConfigValidationErrorCode =
   | 'port_range'
   | 'non_negative_integer'
   | 'integer'
+  | 'unsafe_integer_use_source'
+  | 'invalid_catalog_source'
   | 'integer_range_1_3600';
 
 export type VisualConfigValidationErrors = Partial<
@@ -132,6 +139,7 @@ export type ReasoningEffortRule = {
 
 export interface StreamingConfig {
   keepaliveSeconds: string;
+  sendKeepaliveBeforeFt: boolean;
   bootstrapRetries: string;
   nonstreamKeepaliveInterval: string;
 }
@@ -152,6 +160,7 @@ export type PluginStoreAuthRule = {
 export type VisualConfigValues = FlowControlValues & {
   host: string;
   port: string;
+  maxRequestBodyBytes: string;
   tlsEnable: boolean;
   tlsCert: string;
   tlsKey: string;
@@ -163,6 +172,9 @@ export type VisualConfigValues = FlowControlValues & {
   rmPanelRepo: string;
   authDir: string;
   apiKeysText: string;
+  googleUltraClientId: string;
+  googleUltraClientSecret: string;
+  googleUltraClientVersion: string;
   pluginsEnabled: boolean;
   pluginStoreSources: string[];
   pluginStoreAuth: PluginStoreAuthRule[];
@@ -174,6 +186,7 @@ export type VisualConfigValues = FlowControlValues & {
   usageStatisticsEnabled: boolean;
   redisUsageQueueRetentionSeconds: string;
   proxyUrl: string;
+  tlsHandshakeTimeoutSeconds: string;
   forceModelPrefix: boolean;
   passthroughHeaders: boolean;
   requestRetry: string;
@@ -192,6 +205,12 @@ export type VisualConfigValues = FlowControlValues & {
   autoModelCandidates: string;
   routingSessionAffinity: boolean;
   routingSessionAffinityTTL: string;
+  routingSessionAffinitySubagents: boolean;
+  routingSessionAffinityRebindOn: string;
+  routingSessionAffinityRebindOnModels: string[];
+  modelsCatalog: string;
+  modelsCodexCatalog: string;
+  modelsDevinCatalog: string;
   wsAuth: boolean;
   antigravitySignatureCacheEnabled: boolean;
   antigravitySensitiveWordsReplace: LiteralReplacementDraft[];
@@ -258,6 +277,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   ...FLOW_DEFAULT_VALUES,
   host: '',
   port: '',
+  maxRequestBodyBytes: '',
   tlsEnable: false,
   tlsCert: '',
   tlsKey: '',
@@ -269,6 +289,9 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   rmPanelRepo: '',
   authDir: '',
   apiKeysText: '',
+  googleUltraClientId: '',
+  googleUltraClientSecret: '',
+  googleUltraClientVersion: '',
   pluginsEnabled: false,
   pluginStoreSources: [],
   pluginStoreAuth: [],
@@ -280,6 +303,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   usageStatisticsEnabled: false,
   redisUsageQueueRetentionSeconds: '',
   proxyUrl: '',
+  tlsHandshakeTimeoutSeconds: '',
   forceModelPrefix: false,
   passthroughHeaders: false,
   requestRetry: '',
@@ -298,6 +322,12 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   autoModelCandidates: '',
   routingSessionAffinity: false,
   routingSessionAffinityTTL: '',
+  routingSessionAffinitySubagents: true,
+  routingSessionAffinityRebindOn: '',
+  routingSessionAffinityRebindOnModels: [],
+  modelsCatalog: '',
+  modelsCodexCatalog: '',
+  modelsDevinCatalog: '',
   wsAuth: true,
   antigravitySignatureCacheEnabled: true,
   antigravitySensitiveWordsReplace: [],
@@ -352,6 +382,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   payloadReplaceRules: [],
   streaming: {
     keepaliveSeconds: '',
+    sendKeepaliveBeforeFt: false,
     bootstrapRetries: '',
     nonstreamKeepaliveInterval: '',
   },

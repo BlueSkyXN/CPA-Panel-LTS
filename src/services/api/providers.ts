@@ -51,10 +51,10 @@ const serializeApiKeyEntry = (entry: ApiKeyEntry) => {
   return payload;
 };
 
-const serializeRuntimePolicy = (config: ProviderRuntimePolicy, supportsErrors = true) => {
+const serializeRuntimePolicy = (config: ProviderRuntimePolicy) => {
   const payload: Record<string, unknown> = {};
   if (config.requestRetry !== undefined) payload['request-retry'] = config.requestRetry;
-  if (supportsErrors && config.requestScopedErrors !== undefined) {
+  if (config.requestScopedErrors !== undefined) {
     payload['request-scoped-errors'] = config.requestScopedErrors.map((rule) => ({
       ...(rule.status !== undefined ? { status: rule.status } : {}),
       ...(rule.match !== undefined ? { match: rule.match } : {}),
@@ -127,8 +127,8 @@ const serializeProviderKey = (config: ProviderKeyConfig, family: ProviderFamily)
       cloakPayload['sensitive-patterns-replace'] = config.cloak.sensitivePatternsReplace;
     }
     if (config.cloak.cacheTtl) cloakPayload['cache-ttl'] = config.cloak.cacheTtl;
-    if (config.cloak.cacheUserId) {
-      cloakPayload['cache-user-id'] = true;
+    if (config.cloak.cacheUserId !== undefined) {
+      cloakPayload['cache-user-id'] = config.cloak.cacheUserId;
     }
     if (Object.keys(cloakPayload).length) {
       payload.cloak = cloakPayload;
@@ -159,7 +159,7 @@ const serializeVertexModelAliases = (models?: ModelAlias[]) =>
 const serializeVertexKey = (config: ProviderKeyConfig) => {
   const payload: Record<string, unknown> = {
     'api-key': config.apiKey,
-    ...serializeRuntimePolicy(config, false),
+    ...serializeRuntimePolicy(config),
   };
   if (config.disableCooling !== undefined) payload['disable-cooling'] = config.disableCooling;
   if (config.priority !== undefined) payload.priority = config.priority;
@@ -520,6 +520,16 @@ const updateKey = async (
   delete after['base-url'];
   const rawModels = keys[keyIndex].models ?? group.models;
   const rawKey = keys[keyIndex];
+  // An empty projection does not mean the backend's raw cloak block is empty.
+  if (family === 'claude' && isRecord(rawKey.cloak) && !equal(before.cloak, after.cloak)) {
+    const known = isRecord(before.cloak) ? before.cloak : {};
+    if (
+      Object.keys(rawKey.cloak).some((key) => !Object.prototype.hasOwnProperty.call(known, key))
+    ) {
+      before.cloak = known;
+      after.cloak ??= {};
+    }
+  }
   keys[keyIndex] = applyProviderChanges(rawKey, before, after, group);
   if (family === 'claude' && isRecord(rawKey.cloak) && isRecord(before.cloak) && after.cloak === undefined) {
     const remaining = applyProviderChanges(rawKey.cloak, before.cloak, {});
@@ -580,11 +590,10 @@ export const providersApi = {
     assertConnection();
     const index = locateProviderGroup(groups, { ...source, keyIndex: undefined });
     const group = groups[index];
-    const supportsErrors = family !== 'vertex';
-    const before = serializeRuntimePolicy(normalizeRuntimePolicy(group), supportsErrors);
+    const before = serializeRuntimePolicy(normalizeRuntimePolicy(group));
     if (typeof group['disable-cooling'] === 'boolean')
       before['disable-cooling'] = group['disable-cooling'];
-    const after = { ...before, ...serializeRuntimePolicy(changes, supportsErrors) };
+    const after = { ...before, ...serializeRuntimePolicy(changes) };
     if (changes.disableCooling !== undefined) after['disable-cooling'] = changes.disableCooling;
     if (family === 'gemini' || family === 'interactions') {
       if (typeof group['allow-vertex-signatures'] === 'boolean') before['allow-vertex-signatures'] = group['allow-vertex-signatures'];
@@ -677,11 +686,24 @@ export const providersApi = {
     if (!equal(before.keys, after.keys)) {
       const rawKeys = groups[index].keys as Record<string, unknown>[];
       const used = new Set<number>();
-      next.keys = config.apiKeyEntries.map((entry) => {
+      // Keyless members are valid backend credentials, but are not rows in the key editor.
+      const visible = new Set(original.apiKeyEntries.map((entry) => entry.sourceIndex));
+      const keys: Record<string, unknown>[] = [];
+      let cursor = 0;
+      const keepHiddenBefore = (end: number) => {
+        for (; cursor < end; cursor += 1) {
+          if (!visible.has(cursor)) keys.push(rawKeys[cursor]);
+        }
+      };
+      for (const entry of config.apiKeyEntries) {
         // Existing form entries retain their source index; its absence means a new credential.
         // API keys alone are not identities: the same key can use different proxies.
         const keyIndex = entry.sourceIndex;
-        if (keyIndex === undefined) return serializeApiKeyEntry(entry);
+        if (keyIndex === undefined) {
+          keepHiddenBefore(rawKeys.length);
+          keys.push(serializeApiKeyEntry(entry));
+          continue;
+        }
         if (used.has(keyIndex) || !isRecord(rawKeys[keyIndex])) throw conflict();
         used.add(keyIndex);
         const old = normalizeApiKeyEntry(rawKeys[keyIndex]);
@@ -692,8 +714,11 @@ export const providersApi = {
           serializeApiKeyEntry(entry)
         );
         delete key['auth-index'];
-        return key;
-      });
+        keepHiddenBefore(keyIndex);
+        keys.push(key);
+      }
+      keepHiddenBefore(rawKeys.length);
+      next.keys = keys;
     }
     groups[index] = next;
     await putGroups('openai-compatibility', groups, revision);

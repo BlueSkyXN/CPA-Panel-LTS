@@ -188,7 +188,9 @@ export const buildCloakConfig = (
     ...(input.sensitiveWordsReplace !== undefined || existing?.sensitiveWordsReplace !== undefined ? { sensitiveWordsReplace: input.sensitiveWordsReplace !== undefined ? replacements : existing?.sensitiveWordsReplace } : {}),
     ...(input.sensitivePatternsReplace !== undefined || existing?.sensitivePatternsReplace !== undefined ? { sensitivePatternsReplace: input.sensitivePatternsReplace ?? existing?.sensitivePatternsReplace } : {}),
     ...(input.cacheTtl ? { cacheTtl: input.cacheTtl } : {}),
-    cacheUserId: input.cacheUserId === true,
+    // An unchecked default is not an override unless this key already has one.
+    cacheUserId:
+      input.cacheUserId || existing?.cacheUserId !== undefined ? input.cacheUserId : undefined,
   };
   const untouched =
     !cloak.cacheTtl && !cloak.mode && cloak.strictMode !== true && !cloak.sensitiveWords?.length && !cloak.cacheUserId &&
@@ -251,7 +253,7 @@ const buildClaudeApiConfig = (
     existing
   ) as ProviderKeyConfig;
 
-const buildOpenAIConfig = (
+export const buildOpenAIConfig = (
   input: ProviderEntryFormInput,
   existing?: OpenAIProviderConfig | null
 ): OpenAIProviderConfig => {
@@ -259,18 +261,14 @@ const buildOpenAIConfig = (
   const models = buildModelAliases(input.models, true);
   const apiKeyEntries =
     input.apiKeyEntries
-      ?.map((entry, index) => {
-        const fallbackApiKey =
-          entry.existingApiKey?.trim() || existing?.apiKeyEntries?.[index]?.apiKey?.trim() || '';
-        return {
-          apiKey: entry.apiKey.trim() || fallbackApiKey,
-          // Persisted key position: keeps unknown key fields when the entry is edited.
-          sourceIndex: entry.sourceIndex,
-          proxyUrl: entry.proxyUrl.trim() || undefined,
-          weight: entry.weight,
-          authIndex: entry.authIndex?.trim() || undefined,
-        };
-      })
+      ?.map((entry) => ({
+        apiKey: entry.apiKey.trim() || entry.existingApiKey?.trim() || '',
+        // Persisted key position: keeps unknown key fields when the entry is edited.
+        sourceIndex: entry.sourceIndex,
+        proxyUrl: entry.proxyUrl.trim() || undefined,
+        weight: entry.weight,
+        authIndex: entry.authIndex?.trim() || undefined,
+      }))
       .filter((entry) => entry.apiKey) ?? [];
 
   return {

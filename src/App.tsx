@@ -8,20 +8,22 @@ import { PanelShell } from '@/components/layout/PanelShell';
 import { ConnectionRuntime } from '@/components/layout/ConnectionRuntime';
 import { getManagedConnection, isConnectionFrame } from '@/services/connectionRuntime';
 import { ProtectedRoute } from '@/router/ProtectedRoute';
-import { useLanguageStore, useThemeStore, useWorkspaceStore } from '@/stores';
+import { useLanguageStore, useNotificationStore, useThemeStore, useWorkspaceStore } from '@/stores';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { safeSessionPath } from '@/services/connectionSession';
+import { optionalSessionStorage } from '@/services/storage/optionalStorage';
 
-const sessionPath = !isConnectionFrame() && sessionStorage.getItem('cpa-session-path');
+const sessionPath = !isConnectionFrame() && optionalSessionStorage.getItem('cpa-session-path');
 if (sessionPath) {
-  sessionStorage.removeItem('cpa-session-path');
+  optionalSessionStorage.removeItem('cpa-session-path');
   window.history.replaceState(null, '', `#${safeSessionPath(sessionPath)}`);
 }
 
 function RootShell() {
+  const sessionRevision = useNotificationStore((state) => state.sessionRevision);
   return (
     <>
-      <NotificationContainer />
+      <NotificationContainer key={sessionRevision} />
       <ConfirmationModal />
       <Outlet />
     </>

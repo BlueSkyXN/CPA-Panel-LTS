@@ -1,11 +1,10 @@
-import { projectConfigForVisual } from '@/utils/v8VisualProjection';
+import { parseConfigDocument, projectConfigForVisual } from '@/utils/v8VisualProjection';
 import { apiClient } from '@/services/api/client';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { parseDocument } from 'yaml';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -21,12 +20,16 @@ import {
   type ConfigDraftStatus,
 } from '@/components/config/ConfigDraftActionBar';
 import { useConfigDraftReload, useConfigSaveFailureNotifier } from '@/hooks/useConfigDraftSave';
-import { normalizeYamlForVisualDiff } from '@/components/config/configDraftYaml';
+import {
+  blockingVisualParseError,
+  normalizeYamlForVisualDiff,
+} from '@/components/config/configDraftYaml';
 import { useActionBarHeightVar } from '@/hooks/useActionBarHeightVar';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { registerSessionBusyCheck } from '@/services/connectionSession';
 import { getManagedConnection } from '@/services/connectionRuntime';
 import { readProfiles } from '@/services/storage/connectionProfiles';
+import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { useVisualConfig } from '@/hooks/useVisualConfig';
 import { useNotificationStore, useAuthStore, useConfigStore } from '@/stores';
 import { configFileApi } from '@/services/api/configFile';
@@ -80,7 +83,7 @@ export function ConfigPage() {
 
   const [activeTab, setActiveTab] = useState<ConfigEditorTab>(() => {
     if (searchParams.get('tab') === 'source') return 'source';
-    const saved = localStorage.getItem('config-management:tab');
+    const saved = optionalLocalStorage.getItem('config-management:tab');
     if (saved === 'visual' || saved === 'source') return saved;
     return 'visual';
   });
@@ -93,7 +96,9 @@ export function ConfigPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => registerSessionBusyCheck(() => saving), [saving]);
-  const [error, setError] = useState('');
+  // Localize a generic read failure at render time so language changes do not refetch and drop drafts.
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const error = loadError ? loadError.message || t('notification.refresh_failed') : '';
   // 仅记录用户源码编辑；可视化草稿物化不改变并发合并策略。
   const [dirty, setDirty] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
@@ -115,7 +120,8 @@ export function ConfigPage() {
   const disableControls = connectionStatus !== 'connected';
   const isDirty = dirty || visualDirty;
   const shouldRenderActionBar = isCurrentLayer;
-  const hasVisualModeError = !!visualParseError;
+  const blockingParseError = blockingVisualParseError(effectiveTab, dirty, visualParseError);
+  const hasVisualModeError = !!blockingParseError;
   const hasVisualValidationErrors =
     effectiveTab === 'visual' &&
     (Object.values(visualValidationErrors).some(Boolean) || visualHasPayloadValidationErrors);
@@ -139,7 +145,7 @@ export function ConfigPage() {
   const loadConfig = useCallback(async () => {
     setLoading(true);
     setSaved(false);
-    setError('');
+    setLoadError(null);
     try {
       const { content: data } = await configFileApi.fetchConfigYaml();
       setContent(data);
@@ -151,12 +157,11 @@ export function ConfigPage() {
       setPreviewServerYaml(data);
       loadVisualValuesFromYaml(data);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t('notification.refresh_failed');
-      setError(message);
+      setLoadError(err instanceof Error ? err : new Error());
     } finally {
       setLoading(false);
     }
-  }, [loadVisualValuesFromYaml, t]);
+  }, [loadVisualValuesFromYaml]);
 
   useEffect(() => {
     loadConfig();
@@ -166,7 +171,7 @@ export function ConfigPage() {
     if (effectiveTab !== 'visual' || !visualParseError) return;
 
     setActiveTab('source');
-    localStorage.setItem('config-management:tab', 'source');
+    optionalLocalStorage.setItem('config-management:tab', 'source');
     showNotification(
       t('config_management.visual_mode_unavailable_detail', { message: visualParseError }),
       'error'
@@ -250,28 +255,50 @@ export function ConfigPage() {
   };
 
   const handleSave = async () => {
-    if (effectiveTab === 'visual' && visualParseError) {
+    if (blockingParseError) {
       showNotification(t('config_management.visual_mode_save_blocked'), 'error');
       return;
     }
 
+    const generation = apiClient.getConnectionGeneration();
     setSaving(true);
     try {
       const snapshot = await configFileApi.fetchConfigYaml();
       const latestServerYaml = snapshot.content;
+      if (!apiClient.isCurrentConnection(generation)) return;
 
-      const desired = dirty ? content : applyVisualChangesToYaml(loadedYamlRef.current);
-      assertConfigListsUnchanged(loadedYamlRef.current, desired, latestServerYaml);
-      const visualBaseYaml = dirty ? content : latestServerYaml;
+      // Source mode allows saving reviewed YAML drafts even when visual projection is unavailable
+      // (e.g. valid v8 YAML with unsupported visual structures or a repaired editor draft).
+      // Corrupted on-disk server YAML remains rejected fail-closed by Core /v8/management/config.yaml.
+      const isSourceEdit = effectiveTab === 'source' && dirty;
+      if (isSourceEdit) {
+        // Validate the edited source text (including multi-document streams) before preview/PUT.
+        parseConfigDocument(content);
+        let baselineValid = true;
+        try {
+          parseConfigDocument(loadedYamlRef.current);
+        } catch {
+          baselineValid = false;
+        }
+        if (baselineValid) {
+          assertConfigListsUnchanged(loadedYamlRef.current, content, latestServerYaml);
+        } else if (latestServerYaml !== loadedYamlRef.current) {
+          throw new Error('Configuration changed concurrently; reload before saving.');
+        }
+      } else {
+        const desired = dirty ? content : applyVisualChangesToYaml(loadedYamlRef.current);
+        assertConfigListsUnchanged(loadedYamlRef.current, desired, latestServerYaml);
+        const visualBaseYaml = dirty ? content : latestServerYaml;
 
-      if (effectiveTab === 'visual' || !dirty) {
-        const latestDocument = parseDocument(latestServerYaml);
-        if (latestDocument.errors.length > 0) {
+        try {
+          parseConfigDocument(latestServerYaml);
+        } catch (parseErr: unknown) {
           showNotification(
             t('config_management.visual_mode_latest_yaml_invalid', {
               message:
-                latestDocument.errors[0]?.message ??
-                t('config_management.visual_mode_save_blocked'),
+                parseErr instanceof Error
+                  ? parseErr.message
+                  : t('config_management.visual_mode_save_blocked'),
             }),
             'error'
           );
@@ -279,13 +306,15 @@ export function ConfigPage() {
         }
 
         if (visualBaseYaml !== latestServerYaml) {
-          const visualBaseDocument = parseDocument(visualBaseYaml);
-          if (visualBaseDocument.errors.length > 0) {
+          try {
+            parseConfigDocument(visualBaseYaml);
+          } catch (parseErr: unknown) {
             showNotification(
               t('config_management.visual_mode_latest_yaml_invalid', {
                 message:
-                  visualBaseDocument.errors[0]?.message ??
-                  t('config_management.visual_mode_save_blocked'),
+                  parseErr instanceof Error
+                    ? parseErr.message
+                    : t('config_management.visual_mode_save_blocked'),
               }),
               'error'
             );
@@ -294,9 +323,10 @@ export function ConfigPage() {
         }
       }
 
+      const visualBaseYaml = dirty ? content : latestServerYaml;
+
       // 只有真正编辑过源码才保存完整草稿；查看生成的源码仍按字段合并最新服务端配置。
-      const nextMergedYaml =
-        effectiveTab === 'source' && dirty ? content : applyVisualChangesToYaml(visualBaseYaml);
+      const nextMergedYaml = isSourceEdit ? content : applyVisualChangesToYaml(visualBaseYaml);
 
       // In visual mode, applyVisualChangesToYaml re-serializes YAML via parseDocument → toString,
       // which may reformat comments/whitespace. Normalize the server YAML through the same pipeline
@@ -363,7 +393,7 @@ export function ConfigPage() {
       }
 
       setActiveTab(tab);
-      localStorage.setItem('config-management:tab', tab);
+      optionalLocalStorage.setItem('config-management:tab', tab);
       if (tab === 'source' && requestedSection) {
         const nextParams = new URLSearchParams(searchParams);
         nextParams.delete('section');
@@ -560,9 +590,11 @@ export function ConfigPage() {
       <div className={styles.workspaceShell}>
         <div className={styles.content}>
           {error && <div className="error-box">{error}</div>}
-          {!error && visualParseError && (
+          {!error && blockingParseError && (
             <div className="error-box">
-              {t('config_management.visual_mode_unavailable_detail', { message: visualParseError })}
+              {t('config_management.visual_mode_unavailable_detail', {
+                message: blockingParseError,
+              })}
             </div>
           )}
 

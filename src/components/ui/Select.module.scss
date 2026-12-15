@@ -58,6 +58,13 @@
   white-space: nowrap;
 }
 
+.optionIcon {
+  width: 1.15em;
+  height: 1.15em;
+  margin-inline-end: 0.45em;
+  vertical-align: -0.18em;
+}
+
 .placeholder {
   color: var(--text-tertiary);
 }
