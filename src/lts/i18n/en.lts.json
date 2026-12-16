@@ -1,4 +1,15 @@
 {
+  "compaction": {
+    "title": "Context compaction template",
+    "hint": "CPA uses this template to summarize and replay context. The Codex client controls remote_compaction.",
+    "unsupported": "This Core has not advertised compaction settings. Upgrade Core and reload to edit.",
+    "codex": "Codex · Structured handoff",
+    "legacy": "Legacy · Brief summary",
+    "prompt": "Summary prompt",
+    "prefix": "Replay prefix",
+    "placeholder": "Leave blank to use the template",
+    "reset": "Restore defaults"
+  },
   "analytics": {
     "capacity_error": "The selected range exceeds the exact-analysis capacity. Narrow the time range or filters; no samples were omitted.",
     "snapshot_expired": "The query snapshot has expired. Refresh to create a new snapshot.",

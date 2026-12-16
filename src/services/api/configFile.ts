@@ -1,9 +1,11 @@
+import i18n from 'i18next';
 import { isMap } from 'yaml';
 import { parseConfigDocument } from '@/utils/v8VisualProjection';
 import { apiClient } from './client';
 import { configRevision, configRevisionUnavailable } from './configRevision';
 
 export interface ConfigYamlSnapshot {
+  readonly supportsCompaction?: boolean;
   readonly content: string;
   readonly generation: number;
   /** ETag of the v8 `/config.yaml` read; every save must send it as If-Match. */
@@ -40,7 +42,12 @@ export const configFileApi = {
     const data: unknown = response.data;
     if (typeof data !== 'string') throw new Error('Invalid configuration response');
     assertV8ConfigMapping(data);
-    return Object.freeze({ content: data, generation, revision: configRevision(response, true) });
+    return Object.freeze({
+      content: data,
+      generation,
+      supportsCompaction: response.headers['x-cpa-codex-compaction'] === '1',
+      revision: configRevision(response, true),
+    });
   },
 
   /** 412/428 surface to the caller as a conflict; the draft must be reviewed against a reload. */
@@ -49,6 +56,11 @@ export const configFileApi = {
     guardConnection(generation);
     assertV8ConfigMapping(content);
     if (!revision) throw configRevisionUnavailable();
+    if (!snapshot.supportsCompaction) {
+      const compact = (yaml: string) => JSON.stringify(parseConfigDocument(yaml).toJS()?.client?.codex?.compaction);
+      if (compact(snapshot.content) !== compact(content))
+        throw new Error(i18n.t('compaction.unsupported') || 'client.codex.compaction');
+    }
     await apiClient.put('/config.yaml', content, {
       headers: {
         'Content-Type': 'application/yaml',

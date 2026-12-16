@@ -148,6 +148,7 @@ const paths: [string, string][] = [
     'rate-limit-continuity',
     'abnormal-reasoning-retry',
   ].map((key): [string, string] => [`codex.${key}`, `upstream.codex.${key}`]),
+  ['codex.compaction', 'client.codex.compaction'],
   ['codex.optimize-multi-agent-v2', 'client.codex.optimize-multi-agent-v2'],
 ];
 

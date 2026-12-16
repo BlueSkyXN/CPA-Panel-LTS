@@ -49,3 +49,19 @@ test('auto routing edits preserve order, explicit disable and unrelated v8 setti
   useAuthStore.setState({supportsAutoModel: false});
   assert.throws(() => apply(old, () => ({autoModelEnabled: true})));
 });
+
+test('Codex compaction keeps neighbouring client fields, comments and independent overrides', () => {
+  const source = 'config-version: 8\nclient:\n  codex:\n    optimize-multi-agent-v2: true # preserve\n    compaction:\n      future: 8\n      summary-prefix: prefix # adjacent\n';
+  const edited = apply(source, ({codexCompaction}) => {
+    assert.deepEqual(codexCompaction, {profile:'codex', prompt:'', prefix:'prefix'});
+    return {codexCompaction:{...codexCompaction, profile:'legacy',prompt:'first\nsecond "quoted"'}};
+  });
+  const c = parse(edited).client.codex;
+  assert.deepEqual(c.compaction, {future:8, 'summary-prefix':'prefix', 'prompt-profile':'legacy', 'summary-prompt':'first\nsecond "quoted"'});
+  assert.match(edited, /# preserve/);
+  assert.match(edited, /# adjacent/);
+  const reset=apply(edited,()=>({codexCompaction:{profile:'codex',prompt:'',prefix:''}}));
+  assert.deepEqual(parse(reset).client.codex.compaction,{future:8});
+  assert.equal(parse(reset).client.codex['optimize-multi-agent-v2'],true);
+  assert.equal(parse(reset).oauth,undefined);
+});

@@ -5,6 +5,7 @@ import { useCallback, useId, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProxyUrlField } from '@/components/common/ProxyUrlField';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { SessionAffinityControl } from './SessionAffinityControl';
@@ -28,6 +29,7 @@ import type { ConfigFieldId } from './configNavigation';
 import styles from './VisualConfigEditor.module.scss';
 import { ReasoningEffortRulesEditor } from './ReasoningEffortRulesEditor';
 export type ConfigFieldsProps = {
+  supportsCompaction?: boolean;
   values: VisualConfigValues;
   validationErrors?: VisualConfigValidationErrors;
   disabled?: boolean;
@@ -43,6 +45,7 @@ function getValidationMessage(
 
 // Hand-authored controls are moved intact; the catalogue does not generate forms or serialize YAML.
 export function useConfigFieldControls({
+  supportsCompaction,
   values,
   validationErrors,
   disabled,
@@ -51,6 +54,10 @@ export function useConfigFieldControls({
   const { t } = useTranslation();
   const codexControls = useCodexPolicyControls({ values, validationErrors, disabled, onChange });
   const supportsAutoModel = useAuthStore((state) => state.supportsAutoModel);
+  const compact = values.codexCompaction;
+  const compactId = useId();
+  const changeCompact = (patch: Partial<typeof compact>) =>
+    onChange({ codexCompaction: { ...compact, ...patch } });
   const autoCandidatesId = useId();
   const autoCandidatesHintId = useId();
   const cacheTtlId = useId();
@@ -658,6 +665,32 @@ export function useConfigFieldControls({
         onChange={(e) => onChange({ codexHeaderBetaFeatures: e.target.value })}
         disabled={disabled}
       />
+    ),
+    codexCompaction: (
+      <div className={styles.fieldShell} data-compaction-settings>
+        <FieldShell label={t('compaction.title')} labelId={compactId}
+          hint={t(supportsCompaction ? 'compaction.hint' : 'compaction.unsupported')}>
+          <Select
+            ariaLabelledBy={compactId}
+            value={compact.profile}
+            disabled={disabled || !supportsCompaction}
+            options={['codex', 'legacy'].map((value) => ({ value, label: t('compaction.' + value) }))}
+            onChange={(profile) => changeCompact({ profile })}
+          />
+        </FieldShell>
+        {(['prompt', 'prefix'] as const).map((field) => (
+          <FieldShell key={field} label={t('compaction.' + field)} htmlFor={compactId + field}>
+            <textarea className="input" rows={field === 'prompt' ? 5 : 3} id={compactId + field}
+              data-compaction={field} disabled={disabled || !supportsCompaction}
+              value={compact[field]} placeholder={t('compaction.placeholder')}
+              onChange={(event) => changeCompact({ [field]: event.target.value })} />
+          </FieldShell>
+        ))}
+        <div><Button size="sm" variant="secondary" disabled={disabled || !supportsCompaction}
+          onClick={() => changeCompact({ profile: 'codex', prompt: '', prefix: '' })}>
+          {t('compaction.reset')}
+        </Button></div>
+      </div>
     ),
     codexOptimizeMultiAgentV2: (
       <ToggleRow

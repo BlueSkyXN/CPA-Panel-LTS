@@ -1,4 +1,15 @@
 {
+  "compaction": {
+    "title": "上下文压缩模板",
+    "hint": "CPA 使用此模板生成和回放摘要。remote_compaction 由 Codex 客户端设置。",
+    "unsupported": "当前 Core 未声明支持压缩设置，升级 Core 后重新加载即可编辑。",
+    "codex": "Codex · 结构化交接",
+    "legacy": "Legacy · 简短摘要",
+    "prompt": "摘要提示词",
+    "prefix": "回放前缀",
+    "placeholder": "留空时使用模板内容",
+    "reset": "恢复默认"
+  },
   "analytics": {
     "capacity_error": "所选范围超出精确分析容量，请缩小时间范围或筛选条件；未进行抽样或截断。",
     "snapshot_expired": "查询快照已失效，请刷新以建立新快照。",

@@ -1,4 +1,15 @@
 {
+  "compaction": {
+    "title": "上下文壓縮範本",
+    "hint": "CPA 使用此範本產生與回放摘要。remote_compaction 由 Codex 用戶端設定。",
+    "unsupported": "目前 Core 未宣告支援壓縮設定，升級 Core 後重新載入即可編輯。",
+    "codex": "Codex · 結構化交接",
+    "legacy": "Legacy · 簡短摘要",
+    "prompt": "摘要提示詞",
+    "prefix": "回放前綴",
+    "placeholder": "留空時使用範本內容",
+    "reset": "還原預設值"
+  },
   "analytics": {
     "capacity_error": "所選範圍超出精確分析容量，請縮小時間範圍或篩選條件；未進行抽樣或截斷。",
     "snapshot_expired": "查詢快照已失效，請重新整理以建立新快照。",

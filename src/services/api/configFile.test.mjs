@@ -115,3 +115,23 @@ test('multi-document YAML streams are accepted when first doc is v8 and rejected
   instance.defaults.adapter = async config => response(config, invalidTail);
   await assert.rejects(configFileApi.fetchConfigYaml(), /Invalid v8 configuration mapping/);
 });
+
+test('compaction writes require capability on the revision being saved', async () => {
+  apiClient.setConfig({apiBase:'https://example.invalid',managementKey:'synthetic'});
+  let supported=false, writes=0;
+  instance.defaults.adapter=async config=>{
+    if(config.method==='put'){
+      writes++;
+      assert.equal(config.headers.get('If-Match'),revision);
+    }
+    const reply=response(config,canonical);
+    if(supported)reply.headers['x-cpa-codex-compaction']='1';
+    return reply;
+  };
+  const next=canonical+'client: {codex: {compaction: {prompt-profile: legacy}}}\n';
+  await assert.rejects(configFileApi.saveConfigYaml(next,await configFileApi.fetchConfigYaml()));
+  assert.equal(writes,0);
+  supported=true;
+  await configFileApi.saveConfigYaml(next,await configFileApi.fetchConfigYaml());
+  assert.equal(writes,1);
+});
