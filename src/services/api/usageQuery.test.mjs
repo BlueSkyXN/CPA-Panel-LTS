@@ -210,3 +210,19 @@ test('bulk export accepts 1000 validated records without weakening details metri
   assert.throws(() => api.decodeUsageQueryExport({ ...payload, items: [...payload.items, payload.items[0]] }));
   assert.throws(() => api.decodeUsageQueryExport({ ...payload, items: [{ ...payload.items[0], detail: { ...usageDetail, failed: 'no' } }] }));
 });
+
+test('execution observations preserve explicit zero and omit unknown counters', () => {
+  assert.equal(api.decodeUsageQuerySession({...session,execution_version:1}).execution_version, 1);
+  const execution = {request_kind:'compaction', compaction_mode:'cpa', client_transport:'sse',
+    summary_model:'summary-model', planning_requests:0, inference_requests:1};
+  const page = usageDetailsResponse({...usageDetail,execution});
+  for (const decode of [api.decodeUsageQueryDetails,api.decodeUsageQueryExport]) {
+    assert.deepEqual(decode(page).items[0].detail.execution,execution);
+    assert.equal(decode(usageDetailsResponse(usageDetail)).items[0].detail.execution,undefined);
+    for(const bad of [{planning_requests:null},{inference_requests:-1},{client_transport:'guess'},{compaction_mode:'native'}])
+      assert.throws(()=>decode(usageDetailsResponse({...usageDetail,execution:{...execution,...bad}})));
+  }
+  const summary = {...session,classified:1,totals:metrics,groups:{},compaction:{metrics,failures:{}}};
+  assert.equal(api.decodeUsageQuerySummary(summary).compaction.metrics.requests,1);
+  assert.throws(()=>api.decodeUsageQuerySummary({...summary,classified:0}));
+});

@@ -850,3 +850,12 @@ test('validates canonical output accounting and raw-counter correspondence', () 
   assert.deepEqual(analyzeUsageImport(v3Payload({ ...row, tokens: { ...row.tokens, input_tokens: 20 } })).issues, ['usage_v3_token_contract_invalid']);
   assert.deepEqual(analyzeUsageImport(v2Payload(row)).issues, ['usage_v2_token_contract_invalid']);
 });
+
+test('v3 execution is optional and independent of import identity', () => {
+  const execution={request_kind:'compaction',compaction_mode:'cpa',planning_requests:0,inference_requests:1};
+  const old=v3Payload(detail(v2Tokens()));
+  const current=v3Payload(detail(v2Tokens(),{execution}));
+  assert.equal(analyzeUsageImport(current,old.usage).overlapCount,1);
+  assert.equal(analyzeUsageImport(old,current.usage).overlapCount,1);
+  assert.equal(analyzeUsageImport(v3Payload(detail(v2Tokens(),{execution:{...execution,planning_requests:null}}))).valid,false);
+});

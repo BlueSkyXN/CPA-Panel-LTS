@@ -79,6 +79,8 @@ import {
   getUsageNonCacheReadInputTokenCount,
 } from '@/utils/usage/cacheTokens';
 import { normalizeReasoningEffort } from '@/utils/usage/reasoningEffort';
+import { ExecutionInsights } from './ExecutionInsights';
+import { transportLabel, matchesExecution, type ExecutionFilter, type Execution } from '@/utils/usage/execution';
 import { describeFailureReason } from '@/utils/usage/failureReason';
 import { SERVICE_TIER_FLOWS, serviceTierFlow } from '@/utils/usage/serviceTier';
 import { normalizeResponseCyberProgram } from '@/utils/usage/cyberProgram';
@@ -204,6 +206,8 @@ const REQUEST_EVENT_COLUMN_IDS = [
   'authIndex',
   'tier',
   'result',
+  'requestKind',
+  'inbound',
   'transport',
   'requestSize',
   'latency',
@@ -315,6 +319,8 @@ const DEFAULT_COLUMN_VISIBILITY: RequestEventColumnVisibility = {
   authIndex: false,
   tier: true,
   result: true,
+  requestKind: true,
+  inbound: true,
   transport: true,
   requestSize: true,
   latency: true,
@@ -404,6 +410,7 @@ type RequestEventRow = {
   diagnosticsId?: string;
   diagnosticsInstanceId?: string;
   cacheObservation?: unknown;
+  execution?: Execution;
   upstreamTransport: string | null;
   upstreamRequestBytes: number | null;
   upstreamRequestWireBytes: number | null;
@@ -821,6 +828,8 @@ export function RequestEventsDetailsCard({
     persistFilter('timeRange', value);
   };
   const [timeRangeClockMs, setTimeRangeClockMs] = useState(0);
+  const supportsExecution = !querySession || querySession.execution_version === 1;
+  const [executionFilter, setExecutionFilter] = useState<ExecutionFilter>({});
   const [cacheFilter, setCacheFilter] = useState(persisted.cache ?? ALL_FILTER);
   const supportsRequestedUltrafast = !querySession || querySession.service_tier_version === 2;
   const reportProfile = useMemo(
@@ -1212,7 +1221,7 @@ export function RequestEventsDetailsCard({
     return now > 0 && duration > 0 ? { startMs: now - duration, endMs: now } : null;
   }, [timeRangeFilter, pageTimeRange, pageTimeRangeCustom, referenceNowMs, timeRangeClockMs]);
   const remote = useUsageQueryDetails(unavailableTier ? null : querySession, queryWindow ? { from_ms: queryWindow.startMs, to_ms: queryWindow.endMs } : {}, (options) => {
-    const filter: UsageQueryFilter = {};
+    const filter: UsageQueryFilter = supportsExecution ? { ...executionFilter } : {};
     // 筛选是用户意图：窗口收窄后 options 可能不再包含已选值（该窗口内无流量）。
     // 此时仍然下推，由服务端返回真实的 0 条；丢掉条件会造成"筛选失效、
     // 只剩当前页数据"的假象。
@@ -1530,6 +1539,7 @@ export function RequestEventsDetailsCard({
         diagnosticsId: detail.diagnostics_id,
         diagnosticsInstanceId: detail.diagnostics_instance_id,
         cacheObservation: cacheEvidence,
+        execution: detail.execution,
         upstreamTransport: detail.upstream_transport ?? null,
         upstreamRequestBytes: upstreamPayloadBytes(detail),
         upstreamRequestWireBytes: detail.upstream_request_wire_bytes ?? null,
@@ -1883,7 +1893,9 @@ export function RequestEventsDetailsCard({
       { id: 'authIndex' as const, label: t('usage_stats.request_events_auth_index') },
       { id: 'tier' as const, label: t('usage_stats.request_events_tier') },
       { id: 'result' as const, label: t('usage_stats.request_events_result') },
-      { id: 'transport' as const, label: t('usage_stats.request_events_transport') },
+      { id: 'requestKind' as const, label: t('execution.request_kind') },
+      { id: 'inbound' as const, label: t('execution.client_transport') },
+      { id: 'transport' as const, label: t('execution.upstream_transport') },
       { id: 'requestSize' as const, label: t('usage_stats.request_events_request_size') },
       { id: 'latency' as const, label: t('usage_stats.time') },
       { id: 'ttfb' as const, label: t('usage_stats.request_events_ttfb') },
@@ -2117,6 +2129,7 @@ export function RequestEventsDetailsCard({
           ((numericMinimumValue === null || numericValue! >= numericMinimumValue) &&
             (numericMaximumValue === null || numericValue! <= numericMaximumValue));
         return (
+          matchesExecution(executionFilter, row.execution, row.upstreamTransport) &&
           modelMatched &&
           requestKeyMatched &&
           sourceMatched &&
@@ -2130,6 +2143,7 @@ export function RequestEventsDetailsCard({
         );
       }),
     [
+      executionFilter,
       cacheFilter,
       cacheReadState,
       cacheWriteState,
@@ -2223,6 +2237,7 @@ export function RequestEventsDetailsCard({
   );
 
   const hasActiveFilters =
+    Object.keys(executionFilter).length > 0 ||
     effectiveModelFilter !== ALL_FILTER ||
     effectiveRequestKeyFilter !== ALL_FILTER ||
     effectiveSourceFilter !== ALL_FILTER ||
@@ -2286,6 +2301,7 @@ export function RequestEventsDetailsCard({
   };
 
   const handleClearFilters = () => {
+    setExecutionFilter({});
     setModelFilter(ALL_FILTER);
     setRequestKeyFilter(ALL_FILTER);
     setSourceFilter(ALL_FILTER);
@@ -2370,6 +2386,8 @@ export function RequestEventsDetailsCard({
       'service_tier_evidence',
         'reasoning_effort',
         'result',
+        'request_kind', 'compaction_mode', 'client_transport', 'summary_model',
+        'planning_requests', 'inference_requests',
         'upstream_transport',
         'upstream_request_bytes',
         'upstream_request_wire_bytes',
@@ -2425,6 +2443,9 @@ export function RequestEventsDetailsCard({
         row.resolvedServiceTier.evidence,
         row.reasoningEffort ?? '',
         row.failed ? 'failed' : 'success',
+        row.execution?.request_kind ?? '', row.execution?.compaction_mode ?? '',
+        row.execution?.client_transport ?? '', row.execution?.summary_model ?? '',
+        row.execution?.planning_requests ?? '', row.execution?.inference_requests ?? '',
         row.upstreamTransport ?? '',
         row.upstreamRequestBytes ?? '',
         row.upstreamRequestWireBytes ?? '',
@@ -2515,6 +2536,7 @@ export function RequestEventsDetailsCard({
       failed: row.failed,
       failure_status: row.failureStatus,
       failure_reason: row.failureReason,
+      execution: row.execution ?? null,
       upstream_transport: row.upstreamTransport,
       upstream_request_bytes: row.upstreamRequestBytes,
       upstream_request_wire_bytes: row.upstreamRequestWireBytes,
@@ -3160,6 +3182,10 @@ export function RequestEventsDetailsCard({
         </div>
       )}
       {remote.loading && remote.data && <div className={styles.hint} role="status">{t('usage_stats.page_loading', { page: remote.requestedPage + 1 })}</div>}
+      {supportsExecution && !unavailableTier && (
+        <ExecutionInsights session={querySession} range={queryWindow ?? null} filter={remote.appliedFilter}
+          rows={filteredRows} profile={priceProfile} value={executionFilter} onChange={setExecutionFilter} />
+      )}
       {!unavailableTier && performanceSummaryGrid}
 
       {unavailableTier ? (
@@ -3219,9 +3245,11 @@ export function RequestEventsDetailsCard({
                   )}
                   {columnVisibility.tier && <th>{t('usage_stats.request_events_tier')}</th>}
                   {columnVisibility.result && <th>{t('usage_stats.request_events_result')}</th>}
+                  {columnVisibility.requestKind && <th>{t('execution.request_kind')}</th>}
+                  {columnVisibility.inbound && <th>{t('execution.client_transport')}</th>}
                   {columnVisibility.transport && (
                     <th title={t('usage_stats.request_events_transport_hint')}>
-                      {t('usage_stats.request_events_transport')}
+                      {t('execution.upstream_transport')}
                     </th>
                   )}
                   {columnVisibility.requestSize && (
@@ -3579,6 +3607,13 @@ export function RequestEventsDetailsCard({
                           )}
                         </td>
                       )}
+                      {columnVisibility.requestKind && (
+                        <td data-request-kind={row.execution?.request_kind}>
+                          {row.execution ? t('execution.' + row.execution.request_kind) : '—'}
+                          {row.execution?.compaction_mode && <> · {t('execution.' + row.execution.compaction_mode)}</>}
+                        </td>
+                      )}
+                      {columnVisibility.inbound && <td>{transportLabel(row.execution?.client_transport)}</td>}
                       {columnVisibility.transport && (
                         <td data-upstream-transport={row.upstreamTransport ?? undefined}>
                           {row.upstreamTransport === 'websocket'
@@ -3917,9 +3952,17 @@ export function RequestEventsDetailsCard({
                                   {t('usage_stats.request_events_detail_trace_id')}:{' '}
                                   {row.traceId ?? '—'}
                                 </span>
+                                {(['request_kind','compaction_mode','client_transport','summary_model','planning_requests','inference_requests'] as const).map((key) => {
+                                  const value = row.execution?.[key];
+                                  return <span key={key} className={styles.requestEventsDetailItem}>
+                                    {t('execution.' + key)} · {value === undefined ? '—' :
+                                      key === 'client_transport' ? transportLabel(String(value)) :
+                                      key === 'request_kind' || key === 'compaction_mode' ? t('execution.' + value) : value}
+                                  </span>;
+                                })}
                                 {row.upstreamTransport && (
                                   <span className={styles.requestEventsDetailItem}>
-                                    {t('usage_stats.request_events_transport')}:{' '}
+                                    {t('execution.upstream_transport')}:{' '}
                                     {t(
                                       row.upstreamTransport === 'websocket'
                                         ? 'usage_stats.request_events_transport_websocket'

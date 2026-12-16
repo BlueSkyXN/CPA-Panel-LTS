@@ -1,0 +1,37 @@
+.insights {
+  margin: 12px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--border-color);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  summary {
+    cursor: pointer;
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+  label {
+    min-width: 0;
+    display: grid;
+    gap: 6px;
+  }
+  p {
+    color: var(--text-secondary);
+  }
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+  margin-block: 12px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 18px;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+  details[open] {
+    flex-basis: 100%;
+  }
+}

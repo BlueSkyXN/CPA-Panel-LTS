@@ -1,3 +1,4 @@
+import { isExecution } from './execution';
 import { readCacheObservation } from '@/lts/cacheDiagnostics/cacheDiagnostics';
 import { normalizeTokenAccounting, tokenAccountingMatches } from './tokenAccounting';
 import { normalizeOutputTiming } from './performance';
@@ -224,6 +225,7 @@ const validateTimingMetadata = (
   detail: UnknownRecord,
   version: 1 | 2 | 3
 ): UsageImportPreflightIssue | null => {
+  if (hasOwn(detail, 'execution') && (version !== 3 || !isExecution(detail.execution))) return 'usage_shape_invalid';
   if (hasOwn(detail, 'token_breakdown')) {
     const issue = version === 1 ? 'usage_v1_token_contract_invalid' : version === 2 ? 'usage_v2_token_contract_invalid' : 'usage_v3_token_contract_invalid';
     const b = normalizeTokenAccounting(detail.token_breakdown);

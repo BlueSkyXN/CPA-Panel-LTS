@@ -87,3 +87,32 @@ test('usage details carry request size fields from the Core export', () => {
   assert.equal(plain.size_version, undefined);
   assert.equal(plain.upstream_transport, undefined);
 });
+
+test('compaction totals use all matching rows, retain unknowns and separate wire counts from usage',async()=>{
+  const {matchesExecution}=await vite.ssrLoadModule('/src/utils/usage/execution.ts');
+  const {localExecutionStats,remoteExecutionStats}=await vite.ssrLoadModule('/src/utils/usage/executionStats.ts');
+  const {createDefaultPriceProfileV3}=await vite.ssrLoadModule('/src/utils/usage/pricing/index.ts');
+  const execution={request_kind:'compaction',compaction_mode:'cpa',client_transport:'websocket',summary_model:'model',planning_requests:0,inference_requests:2};
+  const d={timestamp:'2026-08-17T00:00:00Z',execution,tokens:{input_tokens:5,output_tokens:2,total_tokens:7}};
+  const [detail]=collectUsageDetails({apis:{fixture:{models:{model:{details:[d]}}}}});
+  assert.deepEqual(detail.execution,execution);
+  assert.equal(matchesExecution({planning_requests:0},undefined,'http'),false);
+  assert.equal(matchesExecution({planning_requests:0,upstream_transport:'http',client_transport:'websocket'},execution,'http'),true);
+  const row={execution,totalTokens:7,inputTokens:5,outputTokens:2,reasoningTokens:1,cacheReadTokens:2,cacheWriteTokens:0,latencyMs:11,costAmount:0.002,failed:false};
+  const stats=localExecutionStats([row,{...row,failed:true,failureReason:'invalid_compaction_summary'},{...row,execution:undefined,costAmount:null}]);
+  assert.equal(stats.metrics.requests,2);
+  assert.equal(stats.classified,2);
+  assert.equal(stats.total,3);
+  assert.equal(stats.metrics.success,1);
+  assert.equal(stats.metrics.cache_read,4);
+  assert.equal(stats.failures.invalid_compaction_summary,1);
+  assert.equal(stats.cost,0.004);
+  assert.equal(stats.totalCost,null);
+  const profile=createDefaultPriceProfileV3();
+  profile.overrides.fixture={standard:{short:{input:1,output:2,cachedInput:0.1}}};
+  const prices=[{model:'fixture',tier:'std',evidence:'assumed',band:'short',requests:2,prompt:6,output:4,cache_read:4,cache_write:0,tokens:14}];
+  const summary={classified:2,totals:{requests:3,tokens:21},compaction:{metrics:{...stats.metrics,prices},failures:stats.failures}};
+  const remote=remoteExecutionStats(summary,profile);
+  assert.ok(Math.abs(remote.cost-0.0000144)<1e-12);
+  assert.equal(remote.totalCost,null);
+});
