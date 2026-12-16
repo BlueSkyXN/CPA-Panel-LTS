@@ -398,18 +398,30 @@ test('Google AI Ultra parses proto3 zero quotas, normalizes client version, and 
   const { parseGoogleUltraGroup } = await load('components/quota/additionalQuota.tsx');
   const { normalizeConfigResponse } = await load('services/api/transformers.ts');
   const { isPluginQuotaFile } = await load('utils/quota/validators.ts');
-  const group = parseGoogleUltraGroup('gemini-3.1-pro', {
-    quotaItems: [
-      { type: 'REQUESTS_PER_DAY' },
-      { type: 'TOKENS_PER_MINUTE', remainingPercentage: 75.5, resetTime: '2030-01-02T00:00:00Z' },
-    ],
+  const reset = '2030-01-02T00:00:00Z';
+  const group = parseGoogleUltraGroup({
+    remainingPercentage: 75.5, resetTime: reset,
+    quotaItems: [{ type: 'REQUESTS_PER_DAY', remainingPercentage: 1 }],
   });
-  assert.ok(group);
-  assert.equal(group.buckets.length, 2);
-  assert.equal(group.buckets[0].remainingFraction, 0);
-  assert.equal(group.buckets[1].remainingFraction, 0.755);
-  assert.equal(group.buckets[1].resetTime, '2030-01-02T00:00:00Z');
-  assert.equal(parseGoogleUltraGroup('gemini-3.1-pro', { quotaItems: [] }), null);
+  assert.equal(group.id, 'google-ultra');
+  assert.deepEqual(group.buckets, [{
+    id: 'monthly', label: 'google_ultra_quota.monthly', remainingFraction: 0.755, resetTime: reset,
+  }]);
+  assert.equal(parseGoogleUltraGroup({ resetTime: reset }).buckets[0].remainingFraction, 0);
+  assert.equal(parseGoogleUltraGroup({ remainingPercentage: 0 }).buckets[0].remainingFraction, 0);
+  assert.equal(parseGoogleUltraGroup({ remainingPercentage: 100 }).buckets[0].remainingFraction, 1);
+  const snake = parseGoogleUltraGroup({
+    remaining_percentage: 5, reset_time: '2030-01-02T00:00:00.123456789+08:00',
+  });
+  assert.equal(snake.buckets[0].remainingFraction, 0.05);
+  assert.equal(snake.buckets[0].resetTime, '2030-01-02T00:00:00.123+08:00');
+  for (const invalid of [
+    null, [], {}, { quotaItems: [{ remainingPercentage: 90 }] }, { resetTime: ' ' },
+    { resetTime: 'tomorrow' }, { resetTime: '2030-02-31T00:00:00Z' },
+    { resetTime: '2030-01-02T24:00:00Z' }, { resetTime: '2030-01-02T00:00:00' },
+    { reset_time: 42 }, { remainingPercentage: 5, resetTime: 'bad' },
+    ...[101, -1, '50', true, NaN, Infinity].map(remainingPercentage => ({ remainingPercentage, resetTime: reset })),
+  ]) assert.equal(parseGoogleUltraGroup(invalid), null);
 
   const normalized = normalizeConfigResponse({
     oauth: {
@@ -432,4 +444,79 @@ test('Google AI Ultra parses proto3 zero quotas, normalizes client version, and 
   assert.equal(incomplete.googleUltraMissingField, 'googleUltraClientSecret');
 
   assert.equal(isPluginQuotaFile({ name: 'gu.json', type: 'google-ultra', supportsQuota: true }), false);
+});
+
+test('Google AI Ultra makes one managed request per credential and rejects stale results', async () => {
+  const { GOOGLE_ULTRA_CONFIG: config } = await load('components/quota/additionalQuota.tsx');
+  const { useConfigStore } = await load('stores/useConfigStore.ts');
+  const file = { name: 'ultra.json', type: 'google-ultra', auth_index: 'ultra-fixture' };
+  const t = (key) => key;
+  const previous = useConfigStore.getState().fetchConfig;
+  const beforeRequest = apiCallApi.request;
+  const beforeDefinitions = authFilesApi.getModelDefinitions;
+  const beforeRevision = apiClient.getConnectionRevision;
+  const calls = [];
+  const version = 'fixture/1.0';
+  const fetchConfig = async () => ({ googleUltraClientVersion: version });
+  try {
+    useConfigStore.setState({ fetchConfig });
+    authFilesApi.getModelDefinitions = async () => assert.fail('monthly quota needs no model catalog');
+    apiCallApi.request = async (payload) => {
+      calls.push(payload);
+      return { statusCode: 200, body: { remainingPercentage: 40.25 } };
+    };
+    await assert.rejects(config.fetchQuota({ ...file, auth_index: '' }, t), /missing_auth_index/);
+    const data = await config.fetchQuota(file, t);
+    assert.deepEqual(calls, [{
+      method: 'GET', authIndex: file.auth_index,
+      url: 'https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota',
+      header: {
+        Authorization: 'Bearer $TOKEN$', Accept: 'application/json',
+        'User-Agent': version, 'x-goog-api-client': version,
+      },
+    }]);
+    assert.equal(data.groups.length, 1);
+    assert.equal(data.groups[0].buckets[0].remainingFraction, 0.4025);
+    const { default: i18n } = await load('i18n/index.ts');
+    for (const lang of ['en', 'zh-CN', 'zh-TW', 'ru']) {
+      const tr = i18n.getFixedT(lang);
+      const label = i18n.getResource(lang, 'translation', 'google_ultra_quota.monthly');
+      assert.ok(label, lang);
+      const html = renderToStaticMarkup(config.renderQuotaItems(config.buildSuccessState(data), tr, {
+        styles: {}, QuotaProgressBar: () => null,
+      }));
+      assert.ok(html.includes(label));
+      assert.ok(html.includes('40.25'));
+    }
+    useConfigStore.setState({ fetchConfig: async () => ({}) });
+    await assert.rejects(config.fetchQuota(file, t), /google_ultra_config_required/);
+    useConfigStore.setState({ fetchConfig: async () => {
+      useQuotaStore.getState().clearQuotaCache([file.name]);
+      return fetchConfig();
+    } });
+    await assert.rejects(config.fetchQuota(file, t), /unknown_error/);
+    assert.equal(calls.length, 1);
+    useConfigStore.setState({ fetchConfig });
+    apiCallApi.request = async () => ({ statusCode: 429, body: { message: 'quota' } });
+    await assert.rejects(config.fetchQuota(file, t), /429.*quota/);
+    apiCallApi.request = async () => ({ statusCode: 200, body: {} });
+    await assert.rejects(config.fetchQuota(file, t), /empty_data/);
+    let revision = 1;
+    apiClient.getConnectionRevision = () => revision;
+    for (const invalidate of [
+      () => useQuotaStore.getState().clearQuotaCache([file.name]),
+      () => { revision++; },
+    ]) {
+      apiCallApi.request = async () => {
+        invalidate();
+        return { statusCode: 200, body: { remainingPercentage: 30 } };
+      };
+      await assert.rejects(config.fetchQuota(file, t), /unknown_error/);
+    }
+  } finally {
+    apiClient.getConnectionRevision = beforeRevision;
+    apiCallApi.request = beforeRequest;
+    authFilesApi.getModelDefinitions = beforeDefinitions;
+    useConfigStore.setState({ fetchConfig: previous });
+  }
 });

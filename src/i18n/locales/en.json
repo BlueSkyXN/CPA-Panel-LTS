@@ -3724,6 +3724,7 @@
     "invalid_literal": "Enter a non-empty, unique match."
   },
   "google_ultra_quota": {
+    "monthly": "Shared monthly quota",
     "empty_title": "No Google(SIWG) OAuth Files",
     "empty_desc": "Log in with Google(SIWG) OAuth to view quota.",
     "idle": "Check quota",

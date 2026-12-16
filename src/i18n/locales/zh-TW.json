@@ -3722,6 +3722,7 @@
     "invalid_literal": "比對文字不能為空，且不能重複。"
   },
   "google_ultra_quota": {
+    "monthly": "每月共用額度",
     "empty_title": "暫無 Google(SIWG) OAuth 驗證",
     "empty_desc": "使用 Google(SIWG) OAuth 登入後即可查看配額。",
     "idle": "查詢配額",

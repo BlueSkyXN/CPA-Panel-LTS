@@ -18,6 +18,7 @@ import {
   useQuotaStore,
 } from '@/stores/useQuotaStore';
 import { isRecord } from '@/utils/helpers';
+import { normalizeTimestampForDateParse } from '@/utils/timestamp';
 import { normalizeAuthIndex } from '@/utils/usage';
 import { isDisabledAuthFile, resolveAuthProvider, createStatusError } from '@/utils/quota';
 import { createDevinQuotaFetcher, DevinQuotaError } from './devinRequests';
@@ -164,26 +165,44 @@ export const META_CONFIG: QuotaConfig<MetaQuotaState, MetaQuotaData> = {
   ),
 };
 
-export function parseGoogleUltraGroup(model: string, body: unknown): AntigravityQuotaGroup | null {
-  if (!isRecord(body) || !Array.isArray(body.quotaItems) || !body.quotaItems.length) return null;
-  const buckets: AntigravityQuotaGroup['buckets'] = [];
-  for (const item of body.quotaItems) {
-    if (!isRecord(item) || typeof item.type !== 'string' || !item.type.trim()) return null;
-    // Proto3 omits scalar zeroes; only a valid quota item can imply exhaustion.
-    const percent = item.remainingPercentage === undefined ? 0 : item.remainingPercentage;
-    if (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+export function parseGoogleUltraGroup(body: unknown): AntigravityQuotaGroup | null {
+  if (!isRecord(body)) return null;
+  const percent =
+    'remainingPercentage' in body ? body.remainingPercentage : body.remaining_percentage;
+  if (
+    percent != null &&
+    (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100)
+  ) {
+    return null;
+  }
+  const reset = 'resetTime' in body ? body.resetTime : body.reset_time;
+  if (reset != null && typeof reset !== 'string') return null;
+  const resetTime = reset ? normalizeTimestampForDateParse(reset) || undefined : undefined;
+  if (resetTime) {
+    // Date.parse 会把 2 月 31 日滚动到 3 月，不能据此判定额度已耗尽。
+    const date = resetTime.slice(0, 10);
+    if (
+      !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(resetTime) ||
+      !Number.isFinite(Date.parse(resetTime)) ||
+      new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date
+    ) {
       return null;
     }
-    const resetTime = typeof item.resetTime === 'string' ? item.resetTime : undefined;
-    const resetAtMs = resetTime ? Date.parse(resetTime) : NaN;
-    buckets.push({
-      id: `${model}:${item.type}:${buckets.length}`,
-      label: item.type,
-      remainingFraction: percent / 100,
-      resetTime: Number.isFinite(resetAtMs) ? resetTime : undefined,
-    });
   }
-  return { id: model, label: model, buckets };
+  // Proto3 可能省略零值，此时必须有合法的重置时间才能认定剩余额度为零。
+  if (percent == null && !resetTime) return null;
+  return {
+    id: 'google-ultra',
+    label: 'Google AI Ultra',
+    buckets: [
+      {
+        id: 'monthly',
+        label: 'google_ultra_quota.monthly',
+        remainingFraction: (percent ?? 0) / 100,
+        resetTime,
+      },
+    ],
+  };
 }
 
 export const GOOGLE_ULTRA_CONFIG: QuotaConfig<GoogleUltraQuotaState, GoogleUltraQuotaData> = {
@@ -199,50 +218,28 @@ export const GOOGLE_ULTRA_CONFIG: QuotaConfig<GoogleUltraQuotaState, GoogleUltra
     const current = () =>
       revision === apiClient.getConnectionRevision() &&
       commitIfQuotaCacheCurrent(generation, () => {});
-    const [config, definitions] = await Promise.all([
-      useConfigStore.getState().fetchConfig(),
-      authFilesApi.getModelDefinitions('google-ultra'),
-    ]);
+    const config = await useConfigStore.getState().fetchConfig();
+    if (!current()) throw new Error(t('common.unknown_error'));
     const version = config.googleUltraClientVersion;
     if (!version) throw new Error(t('auth_login.google_ultra_config_required'));
-    const models = new Set(
-      definitions
-        .map((model) => model.id)
-        .filter((id) => typeof id === 'string' && /^[\w.-]+$/.test(id))
-    );
-    const groups: AntigravityQuotaGroup[] = [];
-    const modelErrors: string[] = [];
-    let firstError: unknown;
-    for (const model of models) {
-      if (!current()) throw new Error(t('common.unknown_error'));
-      try {
-        const result = await apiCallApi.request({
-          method: 'GET',
-          authIndex,
-          url: `https://generativelanguage.googleapis.com/v1alpha/models/${encodeURIComponent(model)}:getUsagePerUserQuota`,
-          header: {
-            Authorization: 'Bearer $TOKEN$',
-            Accept: 'application/json',
-            'User-Agent': version,
-            'x-goog-api-client': version,
-          },
-        });
-        if (!current()) throw new Error(t('common.unknown_error'));
-        if (result.statusCode < 200 || result.statusCode >= 300) {
-          throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
-        }
-        const group = parseGoogleUltraGroup(model, result.body);
-        if (!group) throw new Error(t('plugin_quota.empty_data'));
-        groups.push(group);
-      } catch (error) {
-        firstError ??= error;
-        modelErrors.push(
-          `${model}: ${error instanceof Error ? error.message : t('common.unknown_error')}`
-        );
-      }
+    const result = await apiCallApi.request({
+      method: 'GET',
+      authIndex,
+      url: 'https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota',
+      header: {
+        Authorization: 'Bearer $TOKEN$',
+        Accept: 'application/json',
+        'User-Agent': version,
+        'x-goog-api-client': version,
+      },
+    });
+    if (!current()) throw new Error(t('common.unknown_error'));
+    if (result.statusCode < 200 || result.statusCode >= 300) {
+      throw createStatusError(getApiCallErrorMessage(result), result.statusCode);
     }
-    if (!groups.length) throw firstError ?? new Error(t('plugin_quota.empty_data'));
-    return { groups, modelErrors };
+    const group = parseGoogleUltraGroup(result.body);
+    if (!group) throw new Error(t('plugin_quota.empty_data'));
+    return { groups: [group] };
   },
   storeSelector: (state) => state.googleUltraQuota,
   storeSetter: 'setGoogleUltraQuota',
@@ -259,7 +256,7 @@ export const GOOGLE_ULTRA_CONFIG: QuotaConfig<GoogleUltraQuotaState, GoogleUltra
             return (
               <div key={bucket.id} className={css.quotaRow}>
                 <div className={css.quotaRowHeader}>
-                  <span>{bucket.label}</span>
+                  <span>{t(bucket.label)}</span>
                   <span>{t('alignment_quota.remaining', { percent })}</span>
                 </div>
                 <QuotaProgressBar percent={percent} highThreshold={70} mediumThreshold={30} />
@@ -271,11 +268,6 @@ export const GOOGLE_ULTRA_CONFIG: QuotaConfig<GoogleUltraQuotaState, GoogleUltra
               </div>
             );
           })}
-        </div>
-      ))}
-      {quota.modelErrors?.map((message) => (
-        <div key={message} className={css.quotaMeta}>
-          {t('google_ultra_quota.load_failed', { message })}
         </div>
       ))}
     </>
