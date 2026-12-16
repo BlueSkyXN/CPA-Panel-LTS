@@ -195,6 +195,7 @@ export type VisualConfigValues = FlowControlValues & {
   transientErrorCooldownSeconds: string;
   disableCooling: boolean;
   disableImageGeneration: DisableImageGenerationMode;
+  codexVideo: boolean;
   gptImage2BaseModel: string;
   authAutoRefreshWorkers: string;
   quotaSwitchProject: boolean;
@@ -313,6 +314,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   transientErrorCooldownSeconds: '',
   disableCooling: false,
   disableImageGeneration: 'false',
+  codexVideo: false,
   gptImage2BaseModel: '',
   authAutoRefreshWorkers: '',
   quotaSwitchProject: false,

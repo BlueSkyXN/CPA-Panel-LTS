@@ -472,6 +472,11 @@ export const CONFIG_FIELDS = {
     yamlKey: 'disable-image-generation',
     fullWidth: false,
   },
+  codexVideo: {
+    labelKey: 'config_management.visual.sections.network.codex_video',
+    yamlKey: 'multimedia.codex-video',
+    fullWidth: true,
+  },
   gptImage2BaseModel: {
     labelKey: 'config_management.visual.sections.network.gpt_image_2_base_model',
     yamlKey: 'gpt-image-2-base-model',
@@ -832,7 +837,7 @@ export const CONFIG_DOMAINS = [
       },
       {
         id: 'images',
-        fields: ['disableImageGeneration', 'gptImage2BaseModel'],
+        fields: ['disableImageGeneration', 'gptImage2BaseModel', 'codexVideo'],
       },
     ],
   },

@@ -1891,6 +1891,9 @@
     "upgrade_required_desc": "The current server version does not support the logs viewing feature. Please upgrade to the latest version of CPA to use this feature."
   },
   "config_management": {
+    "raw_download": "Download stored YAML",
+    "raw_download_warning": "The saved file may contain credentials and API keys. It excludes unsaved edits. Store it securely.",
+    "raw_download_failed": "Could not download the stored file. Check the connection and Core version.",
     "read_conflict": "Configuration changed while reading; reload and try again.",
     "save_target": "Target instance: {{name}}",
     "editor": {
@@ -1939,7 +1942,7 @@
           },
           "compatibility": {
             "antigravity": "Adjust Antigravity-specific compatibility. Its quota compensation is separate from general quota fallback.",
-            "images": "Set image-generation mode and the base model. The mode controls handling; the base model is not the client-requested image model name.",
+            "images": "Configure image generation and optional video analysis through Codex OAuth.",
             "devin": "In Devin system prompts only, a line containing a configured word is removed in full; the remaining system prompt is then obfuscated. Regular messages and tool arguments are not changed"
           },
           "payload": {
@@ -1985,7 +1988,7 @@
         "codex-policy_hedging": "Hedged retries",
         "codex-policy_delivery": "Delivery & usage",
         "compatibility_antigravity": "Antigravity",
-        "compatibility_images": "Image generation",
+        "compatibility_images": "Images and video",
         "payload_defaults": "Default rules",
         "payload_overrides": "Override rules",
         "payload_filters": "Filter rules",
@@ -2310,6 +2313,9 @@
           "disable_image_generation_true": "true (disabled everywhere)",
           "disable_image_generation_chat": "chat (remove image tool from non-image endpoints)",
           "disable_image_generation_passthrough": "passthrough (preserve client tools)",
+          "codex_video": "Codex video analysis (experimental)",
+          "codex_video_hint": "Allow authenticated clients to upload one MP4 up to 32 MiB to a Codex OAuth account with video access. Non-streaming Responses only. Only video frames are analyzed, without audio.",
+          "codex_video_unavailable": "Upgrade Core to configure Codex video analysis.",
           "gpt_image_2_base_model": "GPT Image 2 Base Model",
           "gpt_image_2_base_model_hint": "Mainline model used when proxying gpt-image-2 image requests; backend uses its default when empty or invalid",
           "auto_model": "Global auto model selection",
@@ -2583,6 +2589,8 @@
     "card_idle_hint": "Use the top \"Refresh all credentials\" button to fetch the latest quota data."
   },
   "plugin_management": {
+    "host_protocol": "Host protocol",
+    "session_advisor": "Session binding advisor",
     "yaml_required_title": "This plugin requires YAML editing",
     "yaml_required_message": "This configuration contains YAML values that a JSON form cannot represent. Open the source editor to preserve the complete plugin configuration.",
     "open_yaml": "Open YAML source",

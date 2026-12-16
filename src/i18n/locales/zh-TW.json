@@ -1889,6 +1889,9 @@
     "upgrade_required_desc": "目前伺服器版本不支援記錄檢視功能，請升級到最新版本的 CPA 以使用此功能。"
   },
   "config_management": {
+    "raw_download": "下載原始 YAML",
+    "raw_download_warning": "檔案來自伺服器磁碟，可能包含憑證和 API 金鑰，不包含未儲存的修改。請妥善保管。",
+    "raw_download_failed": "原始設定下載失敗，請檢查連線和 Core 版本。",
     "read_conflict": "讀取期間設定已變更，請重新載入後再試。",
     "save_target": "目標實例：{{name}}",
     "editor": {
@@ -1937,7 +1940,7 @@
           },
           "compatibility": {
             "antigravity": "調整 Antigravity 專屬相容行為；額度補償屬於此提供者，不是一般配額回退。",
-            "images": "設定圖像生成模式與基礎模型；模式決定請求處理方式，基礎模型不等於用戶端請求的圖像模型名稱。",
+            "images": "設定影像生成模式和基礎模型，管理 Codex OAuth 影片理解。",
             "devin": "僅處理 Devin 系統提示詞：含設定詞的整行會被刪除，剩餘系統提示詞再進行混淆；一般訊息和工具參數不會被修改"
           },
           "payload": {
@@ -1983,7 +1986,7 @@
         "codex-policy_hedging": "對沖重試",
         "codex-policy_delivery": "交付與用量",
         "compatibility_antigravity": "Antigravity",
-        "compatibility_images": "影像生成",
+        "compatibility_images": "影像與影片",
         "payload_defaults": "預設規則",
         "payload_overrides": "覆寫規則",
         "payload_filters": "過濾規則",
@@ -2308,6 +2311,9 @@
           "disable_image_generation_true": "true（全部停用）",
           "disable_image_generation_chat": "chat（從非圖片端點移除圖像工具）",
           "disable_image_generation_passthrough": "passthrough（原樣保留客戶端工具）",
+          "codex_video": "Codex 影片理解（實驗性）",
+          "codex_video_hint": "允許已驗證的用戶端將單一不超過 32 MiB 的 MP4 上傳至具備影片權限的 Codex OAuth 帳號。僅支援非串流 Responses，只分析畫面，不含音訊。",
+          "codex_video_unavailable": "請升級 Core 後再設定 Codex 影片理解。",
           "gpt_image_2_base_model": "GPT Image 2 基礎模型",
           "gpt_image_2_base_model_hint": "代理 gpt-image-2 圖片請求時使用的主線模型；留空或非法時後端使用預設值",
           "auto_model": "全域 auto 代選",
@@ -2581,6 +2587,8 @@
     "card_idle_hint": "請使用頂部「重新整理全部憑證」按鈕取得最新配額。"
   },
   "plugin_management": {
+    "host_protocol": "主機協定",
+    "session_advisor": "工作階段綁定建議",
     "yaml_required_title": "此外掛需要使用 YAML 編輯",
     "yaml_required_message": "此設定包含 JSON 表單無法表示的 YAML 值。請開啟原始碼編輯器，以保留完整的外掛設定。",
     "open_yaml": "開啟 YAML 原始碼",

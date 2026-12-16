@@ -30,6 +30,7 @@ import styles from './VisualConfigEditor.module.scss';
 import { ReasoningEffortRulesEditor } from './ReasoningEffortRulesEditor';
 export type ConfigFieldsProps = {
   supportsCompaction?: boolean;
+  supportsCodexVideo?: boolean;
   values: VisualConfigValues;
   validationErrors?: VisualConfigValidationErrors;
   disabled?: boolean;
@@ -46,6 +47,7 @@ function getValidationMessage(
 // Hand-authored controls are moved intact; the catalogue does not generate forms or serialize YAML.
 export function useConfigFieldControls({
   supportsCompaction,
+  supportsCodexVideo,
   values,
   validationErrors,
   disabled,
@@ -878,6 +880,17 @@ export function useConfigFieldControls({
           }
         />
       </FieldShell>
+    ),
+    codexVideo: (
+      <ToggleRow
+        title={t('config_management.visual.sections.network.codex_video')}
+        description={t(supportsCodexVideo
+          ? 'config_management.visual.sections.network.codex_video_hint'
+          : 'config_management.visual.sections.network.codex_video_unavailable')}
+        checked={values.codexVideo}
+        disabled={disabled || !supportsCodexVideo}
+        onChange={(codexVideo) => onChange({ codexVideo })}
+      />
     ),
     gptImage2BaseModel: (
       <Input

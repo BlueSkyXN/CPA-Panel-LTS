@@ -67,3 +67,11 @@ Core 在 Management 响应中以 `X-CPA-AUTO-MODEL: 1` 声明支持全局代选�
 在配置面板的 Codex 页搜索 `client.codex.compaction`。配套 Core 在 v8 配置读取响应中提供 `X-CPA-Codex-Compaction: 1`。没有该声明时表单只读，源码编辑器保存前也会检查当前快照，阻止更改该节点。与其他设置相同，保存需审阅差异并使用当前 ETag 作为 If-Match。
 
 `prompt-profile` 默认选用 `codex` 结构化交接模板，可切回 `legacy`。多行 `summary-prompt` 和 `summary-prefix` 分别覆盖生成与回放文案，留空使用模板。恢复默认后保存，未管理的同级字段和其他设置继续保留。此设置作用于 CPA 本地摘要，客户端是否请求远程压缩由 Codex 自己的 `remote_compaction` 控制。
+
+## Codex 视频与原始配置下载
+
+在配置面板搜索 `multimedia.codex-video`，或打开「兼容性」下的「图像与视频」。实验性视频理解默认关闭。启用后，已鉴权的客户端能将单个不超过 32 MiB 的 MP4 暂存到当前实例，并通过有权限的本地 Codex OAuth 账号向上游提交视频。仅支持非流式 Responses 的画面分析。Home、插件路由和音频不在支持范围内。版本与权限限制见配套 Core 的 [视频使用说明](https://github.com/BlueSkyXN/CPA-Core-LTS/blob/main/docs/codex-video.md)。
+
+- `GET /v8/management/config.yaml` 返回 `X-CPA-Codex-Video: 1` 时允许编辑开关。保存时依据当前修订重新核对，未声明支持时，源码与可视化编辑都不会写入该字段的改动。修改其他配置不会主动添加视频开关。
+- 后端声明 `X-CPA-Config-Raw: 1` 时，源代码编辑器的下载按钮可通过 `?raw=true` 下载服务器当前保存的文件。下载前请确认连接与文件保存位置，文件可能包含密钥。原始数据按字节下载，与尚未保存的草稿分开，连接切换时放弃本次下载。若已连接的 Core 返回配置解析错误并仍声明原文读取能力，源代码编辑器保留下载入口，供用户取回原文件。
+- 可视化编辑与源代码编辑仍读取 V8 配置视图。提交前保留差异审阅、同一连接和强 ETag 的 `If-Match` 检查。原始下载不会更新用于保存的配置版本。

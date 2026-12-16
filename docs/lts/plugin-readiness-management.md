@@ -38,3 +38,7 @@ sequenceDiagram
 实际本地 Core + synthetic Go 插件验收覆盖：手动账号标签、打开不自动诊断、provider-only 不就绪、选账号本地就绪、关闭、配置保存及回读。桌面 1280×720 已截图检查；手机 390×844 的真实 DOM/交互与横向边界已检查，截图工具超时，不冒充完成手机视觉验收。文件选择上传受当前浏览器能力限制未执行，复用现有 Auth Files 上传路径；旧宿主隐藏和跨连接延迟响应由单测/既有 API generation 测试及挂载边界检查覆盖，不声称已执行对应独立浏览器场景。
 
 “配置已保存”表示既有 PATCH 持久化成功，不证明异步 reconfigure 已成功。查看 Registered/Effective，并手动诊断后再使用；插件拒绝重配置时宿主仍采用既有 reload 语义，Panel 不增加第二份运行态或自动推理请求。未部署生产。
+
+## 宿主协议和会话绑定
+
+插件管理页从 `GET /v8/management/plugins` 读取宿主的 `plugin_abi_version`、`plugin_schema_version` 和已注册插件的 `schema_version`。只有插件实际声明 `supports_session_binding_advisor` 时才显示「会话绑定建议」。该标记说明插件能提供建议，采用与否由 Core 在新建或替换会话绑定时决定。低于宿主的 schema 版本仍可能兼容。缺少元数据时隐藏对应信息，继续显示服务器提供的注册状态。

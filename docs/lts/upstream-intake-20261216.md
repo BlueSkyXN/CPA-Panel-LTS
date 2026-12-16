@@ -17,3 +17,9 @@
 
 - `npm run test:quota` 通过 58 项，`npm run validate:lts` 与 `scripts/smoke-lts-panel.py` 通过。
 - 在 Chrome 和模拟管理接口中分别打开 Kimi 国际版、国内版及 Google AI Ultra 凭据卡片，核对三个凭据各发一次额度请求，两个 Kimi 域名彼此独立，Google AI Ultra 显示共享月度余额与重置日期。未连接真实供应商。
+
+## 配套 Core 更新
+
+在合入 [Panel #180](https://github.com/BlueSkyXN/CPA-Panel-LTS/pull/180) 后，另行适配 Core 上游 `88bc4f757` 对应的 [视频设置和原始 YAML 下载](v8-config-compatibility.md) 及 [插件协议显示](plugin-readiness-management.md)。视频开关保持默认关闭。完整 Usage 继续读取 Core 实际记录，界面不根据模型名虚构视频次数或费用。
+
+优先验证同批次发行的 Core、Panel 和插件。旧版过渡检查覆盖能力缺失时的读写保护、配置保留和历史数据导入，不要求旧版支持新增功能。

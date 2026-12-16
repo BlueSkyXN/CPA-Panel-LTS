@@ -612,6 +612,17 @@ export function PluginsPage() {
 
           <span className={styles.statusDivider} />
 
+          {data.pluginAbiVersion && data.pluginSchemaVersion ? (
+            <>
+              <div className={styles.statusPill}>
+                <span className={styles.statusLabel}>{t('plugin_management.host_protocol')}</span>
+                <span className={styles.statusValue}>
+                  ABI {data.pluginAbiVersion} · Schema {data.pluginSchemaVersion}
+                </span>
+              </div>
+              <span className={styles.statusDivider} />
+            </>
+          ) : null}
           <div className={styles.statusPill}>
             <span className={styles.statusLabel}>{t('plugin_management.discovered')}</span>
             <span className={styles.statusValue}>{pluginStats.discovered}</span>
@@ -720,6 +731,9 @@ export function PluginsPage() {
                           ? t('plugin_management.configured')
                           : t('plugin_management.not_configured')}
                       </span>
+                      {plugin.supportsSessionBindingAdvisor && (
+                        <span className={styles.badge}>{t('plugin_management.session_advisor')}</span>
+                      )}
                       {plugin.supportsOAuth ? (
                         <span className={styles.badge}>{t('plugin_management.oauth')}</span>
                       ) : plugin.supportsAuth ? (
@@ -730,8 +744,11 @@ export function PluginsPage() {
 
                   <span className={styles.pluginId}>{plugin.id}</span>
 
-                  {version || author || plugin.path ? (
+                  {version || author || plugin.path || plugin.schemaVersion ? (
                     <div className={styles.pluginMeta}>
+                      {plugin.schemaVersion && (
+                        <span className={styles.metaItem}>Schema {plugin.schemaVersion}</span>
+                      )}
                       {version ? (
                         <span className={styles.metaItem}>
                           <strong>{version}</strong>

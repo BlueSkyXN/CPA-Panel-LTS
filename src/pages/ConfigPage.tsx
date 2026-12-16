@@ -1,5 +1,6 @@
 import { parseConfigDocument, projectConfigForVisual } from '@/utils/v8VisualProjection';
 import { apiClient } from '@/services/api/client';
+import type { ApiError } from '@/types';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
@@ -8,7 +9,8 @@ import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { IconChevronDown, IconChevronUp, IconSearch } from '@/components/ui/icons';
+import { downloadBlob } from '@/utils/download';
+import { IconChevronDown, IconChevronUp, IconDownload, IconSearch } from '@/components/ui/icons';
 import { VisualConfigEditor } from '@/components/config/VisualConfigEditor';
 import {
   isConfigNavigationChange,
@@ -91,6 +93,9 @@ export function ConfigPage() {
   const effectiveTab: ConfigEditorTab = requestedSection ? 'visual' : activeTab;
 
   const [supportsCompaction, setSupportsCompaction] = useState(false);
+  const [supportsCodexVideo, setSupportsCodexVideo] = useState(false);
+  const [rawGeneration, setRawGeneration] = useState<number | null>(null);
+  const showConfirmation = useNotificationStore((state) => state.showConfirmation);
   const [content, setContent] = useState('');
   const loadedYamlRef = useRef('');
   const [loading, setLoading] = useState(true);
@@ -143,12 +148,37 @@ export function ConfigPage() {
     dialog: unsavedChangesDialog,
   });
 
+  const downloadRawConfig = () => {
+    if (rawGeneration === null || disableControls) return;
+    showConfirmation({
+      title: t('config_management.raw_download'),
+      message: t('config_management.raw_download_warning'),
+      confirmText: t('config_management.raw_download'),
+      onConfirm: async () => {
+        try {
+          const blob = await configFileApi.downloadStoredYaml(rawGeneration);
+          if (!apiClient.isCurrentConnection(rawGeneration)) return;
+          downloadBlob({ filename: 'config.yaml', blob });
+        } catch {
+          showNotification(t('config_management.raw_download_failed'), 'error');
+        }
+      },
+    });
+  };
+
   const loadConfig = useCallback(async () => {
+    const generation = apiClient.getConnectionGeneration();
+    setSupportsCompaction(false);
+    setSupportsCodexVideo(false);
+    setRawGeneration(null);
     setLoading(true);
     setSaved(false);
     setLoadError(null);
     try {
-      const { content: data, supportsCompaction } = await configFileApi.fetchConfigYaml();
+      const snapshot = await configFileApi.fetchConfigYaml();
+      const { content: data, supportsCompaction } = snapshot;
+      setSupportsCodexVideo(snapshot.supportsCodexVideo === true);
+      setRawGeneration(snapshot.supportsRawYaml ? snapshot.generation : null);
       setSupportsCompaction(!!supportsCompaction);
       setContent(data);
       loadedYamlRef.current = data;
@@ -159,6 +189,15 @@ export function ConfigPage() {
       setPreviewServerYaml(data);
       loadVisualValuesFromYaml(data);
     } catch (err: unknown) {
+      // 即使服务端无法解析现存 YAML，也允许已连接用户下载原文件排查。
+      const failure = err as ApiError | undefined;
+      if (
+        failure?.status === 500 &&
+        failure.headers?.['x-cpa-config-raw'] === '1' &&
+        apiClient.isCurrentConnection(generation)
+      ) {
+        setRawGeneration(generation);
+      }
       setLoadError(err instanceof Error ? err : new Error());
     } finally {
       setLoading(false);
@@ -603,6 +642,7 @@ export function ConfigPage() {
           {effectiveTab === 'visual' ? (
             <VisualConfigEditor
               supportsCompaction={supportsCompaction}
+              supportsCodexVideo={supportsCodexVideo}
               values={visualValues}
               initialSection={requestedSection}
               initialSubsection={requestedSubsection}
@@ -661,6 +701,18 @@ export function ConfigPage() {
                 </div>
 
                 <div className={styles.searchActions}>
+                  {rawGeneration !== null && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={downloadRawConfig}
+                      disabled={disableControls || loading || saving}
+                      title={t('config_management.raw_download')}
+                      aria-label={t('config_management.raw_download')}
+                    >
+                      <IconDownload size={16} />
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"

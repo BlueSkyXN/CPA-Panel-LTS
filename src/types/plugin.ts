@@ -38,6 +38,8 @@ export interface PluginOAuthProviderEntry {
 }
 
 export interface PluginListEntry {
+  schemaVersion?: number;
+  supportsSessionBindingAdvisor?: boolean;
   id: string;
   path: string;
   configured: boolean;
@@ -61,6 +63,8 @@ export interface PluginListEntry {
 }
 
 export interface PluginListResponse {
+  pluginAbiVersion?: number;
+  pluginSchemaVersion?: number;
   pluginsEnabled: boolean;
   pluginsDir: string;
   plugins: PluginListEntry[];

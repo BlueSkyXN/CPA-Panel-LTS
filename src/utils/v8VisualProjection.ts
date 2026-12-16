@@ -128,6 +128,7 @@ const paths: [string, string][] = [
   ['xai', 'upstream.xai'],
   ['devin', 'oauth.providers.devin'],
   ['google-ultra', 'oauth.providers.google-ultra'],
+  ['codex-video', 'multimedia.codex-video'],
   ['disable-image-generation', 'multimedia.disable-image-generation'],
   ['gpt-image-2-base-model', 'multimedia.gpt-image-2-base-model'],
   ['video-result-auth-cache-ttl', 'multimedia.video-result-auth-cache-ttl'],
