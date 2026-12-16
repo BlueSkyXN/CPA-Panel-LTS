@@ -6,8 +6,11 @@ import type { AuthFileItem } from '@/types';
 import { GEMINI_CLI_IGNORED_MODEL_PREFIXES } from './constants';
 
 export function resolveAuthProvider(file: AuthFileItem): string {
-  const raw = file.provider ?? file.type ?? '';
-  const key = String(raw).trim().toLowerCase().replace(/_/g, '-');
+  return normalizeQuotaProviderKey(String(file.provider ?? file.type ?? ''));
+}
+
+export function normalizeQuotaProviderKey(raw: string): string {
+  const key = raw.trim().toLowerCase().replace(/_/g, '-');
   if (key === 'x-ai' || key === 'grok') return 'xai';
   if (key === 'kimi-ai') return 'kimi';
   return key;
