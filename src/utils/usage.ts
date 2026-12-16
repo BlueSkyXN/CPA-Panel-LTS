@@ -16,6 +16,7 @@ import {
   extractLatencyMs,
   finalizeLatencyStats,
 } from './usage/latency';
+import { isExecution, type Execution } from './usage/execution';
 import { extractRequestSize, type RequestSizeFields } from './usage/requestSize';
 import {
   getUsageCacheTokenCounts,
@@ -184,6 +185,7 @@ export interface UsageTokenStats extends UsageTokenFields {
 }
 
 export interface UsageDetail extends RequestSizeFields {
+  execution?: Execution;
   request_id?: string;
   diagnostics_id?: string;
   diagnostics_instance_id?: string;
@@ -868,6 +870,7 @@ export function collectUsageDetails(usageData: unknown): UsageDetail[] {
           failed: detailRaw.failed === true,
           failure_status: extractFailureStatus(detailRaw),
           failure_reason: extractFailureReason(detailRaw),
+          ...(isExecution(detailRaw.execution) && { execution: detailRaw.execution }),
           ...extractRequestSize(detailRaw),
           ...extractCacheDiagnosticFields(detailRaw),
           __apiBucket: apiBucket,
@@ -967,6 +970,7 @@ export function collectUsageDetailsWithEndpoint(usageData: unknown): UsageDetail
           failed: detailRaw.failed === true,
           failure_status: extractFailureStatus(detailRaw),
           failure_reason: extractFailureReason(detailRaw),
+          ...(isExecution(detailRaw.execution) && { execution: detailRaw.execution }),
           ...extractRequestSize(detailRaw),
           ...extractCacheDiagnosticFields(detailRaw),
           __apiBucket: endpoint,

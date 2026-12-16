@@ -230,6 +230,7 @@ export function useUsageQueryDetails(
   };
   return {
     options,
+    appliedFilter,
     data,
     error: current?.error ?? '',
     loading,

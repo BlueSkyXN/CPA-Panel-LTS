@@ -61,3 +61,9 @@ Core 在 Management 响应中以 `X-CPA-AUTO-MODEL: 1` 声明支持全局代选�
 - `npm run smoke:lts`：mock v8 Core（强制 If-Match、412/428、`auth_index` 注入、v0 仅限扩展路由）下的浏览器全流程。
 - `npm run smoke:lts:core -- --core-dir <CPA-Core-LTS v8>`：真实 Core（临时目录构建、纯 v8 临时配置）下的登录、配置页 If-Match 保存回读、Workbench 继承/覆盖策略与磁盘 YAML/`auth_index` 回读、完整 usage 状态条、usage/Flow/插件页面；Core 缺陷会单独列出并使 smoke 失败。
 - 本地 smoke 不代表部署、发布或线上验收。
+
+## Codex 上下文压缩
+
+在配置面板的 Codex 页搜索 `client.codex.compaction`。配套 Core 在 v8 配置读取响应中提供 `X-CPA-Codex-Compaction: 1`。没有该声明时表单只读，源码编辑器保存前也会检查当前快照，阻止更改该节点。与其他设置相同，保存需审阅差异并使用当前 ETag 作为 If-Match。
+
+`prompt-profile` 默认选用 `codex` 结构化交接模板，可切回 `legacy`。多行 `summary-prompt` 和 `summary-prefix` 分别覆盖生成与回放文案，留空使用模板。恢复默认后保存，未管理的同级字段和其他设置继续保留。此设置作用于 CPA 本地摘要，客户端是否请求远程压缩由 Codex 自己的 `remote_compaction` 控制。

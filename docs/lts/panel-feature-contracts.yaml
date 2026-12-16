@@ -58,6 +58,32 @@ features:
       - npm run test:api-client
       - python3 scripts/smoke-reasoning-effort.py
 
+  - id: codex-compaction-config
+    status: lts-maintained
+    reason: Edit CPA summary and replay templates only when the current Core confirms support.
+    routes:
+      - /config
+    panel_files:
+      - src/services/api/configFile.ts
+      - src/components/config/ConfigFieldControls.tsx
+      - src/components/config/configNavigation.ts
+      - src/utils/v8VisualProjection.ts
+      - src/hooks/useVisualConfig.ts
+      - src/lts/i18n/
+    core_endpoints:
+      - /v8/management/config.yaml
+    required_markers:
+      - codexCompaction
+      - client.codex.compaction
+      - x-cpa-codex-compaction
+      - summary-prompt
+      - summary-prefix
+      - prompt-profile
+    validation:
+      - npm run test:config
+      - npm run test:api-client
+      - npm run check:lts
+
   - id: codex-zcode-context-usage-config
     status: experimental
     reason: Optional native context counting for Codex clients using zcode search keeps client compaction totals separate from full provider usage accounting.
@@ -250,6 +276,9 @@ features:
       - src/types/usageQuery.ts
       - src/components/usage/hooks/useUsageQuery.ts
       - src/components/usage/hooks/useUsageQueryDetails.ts
+      - src/components/usage/ExecutionInsights.tsx
+      - src/utils/usage/execution.ts
+      - src/utils/usage/executionStats.ts
       - src/components/usage/hooks/usageDetailsExport.ts
       - docs/lts/usage-export.md
       - src/utils/usage/queryView.ts
@@ -303,6 +332,10 @@ features:
       - /v0/management/usage-statistics-enabled
     required_markers:
       - usageApi.getUsage
+      - execution_version
+      - compaction_mode
+      - inference_requests
+      - planning_requests
       - usageApi.exportUsage
       - usageApi.importUsage
       - usageQueryApi

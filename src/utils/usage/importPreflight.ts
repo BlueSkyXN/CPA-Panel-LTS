@@ -1,3 +1,4 @@
+import { isExecution, type Execution } from './execution';
 import { readCacheObservation } from '@/lts/cacheDiagnostics/cacheDiagnostics';
 import { normalizeTokenAccounting, tokenAccountingMatches } from './tokenAccounting';
 import { normalizeOutputTiming } from './performance';
@@ -219,6 +220,30 @@ const validateDetailMetadata = (detail: UnknownRecord): boolean =>
   validateOptionalIntegerFields(detail, DETAIL_INTEGER_FIELDS) &&
   validateOptionalIntegerFields(detail, DETAIL_NON_NEGATIVE_INTEGER_FIELDS, { nonNegative: true }) &&
   validateOptionalFields(detail, DETAIL_BOOLEAN_FIELDS, (value) => typeof value === 'boolean');
+
+// Imports must survive a v3 round trip. Live snapshots may contain newer
+// observations that this version can ignore when comparing record identities.
+const executionFields = {
+  request_kind: true,
+  client_transport: true,
+  compaction_mode: true,
+  summary_model: true,
+  planning_requests: true,
+  inference_requests: true,
+} satisfies Record<keyof Execution, true>;
+
+const validImportedExecution = (detail: UnknownRecord, version: 1 | 2 | 3): boolean => {
+  if (Object.keys(detail).some((key) => key !== 'execution' && key.toLowerCase() === 'execution')) {
+    return false;
+  }
+  if (!hasOwn(detail, 'execution')) return true;
+  const value = detail.execution;
+  return (
+    version === 3 &&
+    isExecution(value) &&
+    Object.keys(value).every((key) => hasOwn(executionFields, key))
+  );
+};
 
 const validateTimingMetadata = (
   detail: UnknownRecord,
@@ -466,6 +491,9 @@ const collectUsageDetailEntries = (
           return { entries: [], issue: 'usage_v3_token_contract_invalid' };
         }
 
+        if (strictImportedTokens && !validImportedExecution(detailValue, version)) {
+          return { entries: [], issue: 'usage_shape_invalid' };
+        }
         const timingIssue = validateTimingMetadata(detailValue, version);
         if (timingIssue) return { entries: [], issue: timingIssue };
 

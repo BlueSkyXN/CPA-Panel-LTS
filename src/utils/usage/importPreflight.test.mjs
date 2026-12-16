@@ -850,3 +850,51 @@ test('validates canonical output accounting and raw-counter correspondence', () 
   assert.deepEqual(analyzeUsageImport(v3Payload({ ...row, tokens: { ...row.tokens, input_tokens: 20 } })).issues, ['usage_v3_token_contract_invalid']);
   assert.deepEqual(analyzeUsageImport(v2Payload(row)).issues, ['usage_v2_token_contract_invalid']);
 });
+
+test('v3 execution is optional and independent of import identity', () => {
+  const execution={request_kind:'compaction',compaction_mode:'cpa',planning_requests:0,inference_requests:1};
+  const old=v3Payload(detail(v2Tokens()));
+  const current=v3Payload(detail(v2Tokens(),{execution}));
+  assert.equal(analyzeUsageImport(current,old.usage).overlapCount,1);
+  assert.equal(analyzeUsageImport(old,current.usage).overlapCount,1);
+  assert.equal(analyzeUsageImport(v3Payload(detail(v2Tokens(),{execution:{...execution,planning_requests:null}}))).valid,false);
+});
+
+test('v3 execution import accepts only fields that survive re-export', () => {
+  const full = {
+    request_kind: 'compaction',
+    compaction_mode: 'cpa',
+    summary_model: 'fixture',
+    client_transport: 'sse',
+    planning_requests: 0,
+    inference_requests: 1,
+  };
+  const payload = (fields) => v3Payload(detail(v2Tokens(), fields));
+  for (const fields of [
+    {},
+    { execution: { request_kind: 'inference' } },
+    { execution: { request_kind: 'compaction', compaction_mode: 'native' } },
+    { execution: full },
+    { execution: { request_kind: 'inference', inference_requests: 0xffffffff } },
+  ]) {
+    assert.equal(analyzeUsageImport(payload(fields)).valid, true);
+  }
+  const future = { ...full, future_counter: 1 };
+  for (const fields of [
+    { EXECUTION: full },
+    { execution: full, EXECUTION: full },
+    { execution: { ...full, CLIENT_TRANSPORT: 'sse' } },
+    { execution: future },
+    { execution: { ...full, client_transport: '' } },
+    { execution: { request_kind: 'compaction', compaction_mode: '' } },
+    { execution: { ...full, summary_model: '' } },
+    { execution: { ...full, inference_requests: 0x100000000 } },
+    { execution: { ...full, planning_requests: null } },
+    { execution: { ...full, summary_model: ' ' } },
+  ]) {
+    const result = analyzeUsageImport(payload(fields));
+    assert.equal(result.valid, false, JSON.stringify(fields));
+    assert.deepEqual(result.issues, ['usage_shape_invalid']);
+  }
+  assert.equal(analyzeUsageImport(payload({}), payload({ execution: future }).usage).overlapCount, 1);
+});

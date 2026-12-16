@@ -12,6 +12,7 @@ export interface UsageQuerySession {
   export_version?: number;
   max_export_page_size?: number;
   analytics_version?: number;
+  execution_version?: number;
   cache_observation_version?: number;
   max_analytics_rows?: number;
 }
@@ -20,6 +21,13 @@ export interface UsageQueryIdentity {
   auth_index: string;
 }
 export interface UsageQueryFilter {
+  request_kind?: 'compaction' | 'inference';
+  compaction_mode?: 'native' | 'cpa';
+  client_transport?: 'http' | 'sse' | 'websocket';
+  upstream_transport?: 'http' | 'websocket';
+  summary_model?: string;
+  planning_requests?: number;
+  inference_requests?: number;
   model?: string;
   api?: string;
   auth_index?: string;
@@ -106,6 +114,8 @@ export interface UsageQueryGroup {
   metrics: UsageQueryMetrics;
 }
 export interface UsageQuerySummary {
+  classified?: number;
+  compaction?: { metrics: UsageQueryMetrics; failures: Record<string, number> };
   version: 1;
   bound: string;
   now_ms: number;
