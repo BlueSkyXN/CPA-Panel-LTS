@@ -230,6 +230,7 @@ export type VisualConfigValues = FlowControlValues & {
   claudeHeaderStabilizeDeviceProfile: boolean;
   codexHeaderUserAgent: string;
   codexHeaderBetaFeatures: string;
+  codexCompaction: { profile: string; prompt: string; prefix: string };
   codexOptimizeMultiAgentV2: boolean;
   codexIdentityConfuse: boolean;
   codexZcodeContextUsage: string;
@@ -347,6 +348,7 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   claudeHeaderStabilizeDeviceProfile: false,
   codexHeaderUserAgent: '',
   codexHeaderBetaFeatures: '',
+  codexCompaction: { profile: 'codex', prompt: '', prefix: '' },
   codexOptimizeMultiAgentV2: false,
   codexIdentityConfuse: false,
   codexZcodeContextUsage: '',

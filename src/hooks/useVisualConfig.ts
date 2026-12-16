@@ -1984,6 +1984,11 @@ function getNextDirtyFields(
     ] as Array<keyof VisualConfigValues>
   ).forEach(updateScalarDirty);
 
+  if (patch.codexCompaction) {
+    const { profile, prompt, prefix } = baselineValues.codexCompaction;
+    const next = nextValues.codexCompaction;
+    updateDirty('codexCompaction', profile === next.profile && prompt === next.prompt && prefix === next.prefix);
+  }
   if (Object.prototype.hasOwnProperty.call(patch, 'routingSessionAffinityRebindOnModels')) {
     updateDirty(
       'routingSessionAffinityRebindOnModels',
@@ -2263,6 +2268,12 @@ export function useVisualConfig() {
       const devin = asRecord(parsed.devin);
       const googleUltra = asRecord(parsed['google-ultra']);
       const codex = asRecord(parsed.codex);
+      const compact = asRecord(codex?.compaction);
+      const compactText = (key: string) => {
+        const text = compact?.[key];
+        if (text != null && typeof text !== 'string') throw new Error('client.codex.compaction.' + key);
+        return text ?? '';
+      };
       const codexAbnormalReasoningRetry = asRecord(codex?.['abnormal-reasoning-retry']);
       const codexAbnormalReasoningHedgedRetry = asRecord(
         codexAbnormalReasoningRetry?.['hedged-retry']
@@ -2392,6 +2403,11 @@ export function useVisualConfig() {
           typeof codexHeaderDefaults?.['beta-features'] === 'string'
             ? codexHeaderDefaults['beta-features']
             : '',
+        codexCompaction: {
+          profile: compactText('prompt-profile') || 'codex',
+          prompt: compactText('summary-prompt'),
+          prefix: compactText('summary-prefix'),
+        },
         codexOptimizeMultiAgentV2: readConfigBoolean(codex?.['optimize-multi-agent-v2']),
         codexIdentityConfuse: readConfigBoolean(codex?.['identity-confuse']),
         codexZcodeContextUsage: readZcodeContextUsage(codex?.['zcode-context-usage']),
@@ -2902,6 +2918,7 @@ export function useVisualConfig() {
         const outboundDirty = CODEX_OUTBOUND_FIELDS.some(([field]) => dirtyFields.has(field));
         const contextUsageDirty = dirtyFields.has('codexZcodeContextUsage');
         const codexDirty =
+          dirtyFields.has('codexCompaction') ||
           dirtyFields.has('codexOptimizeMultiAgentV2') ||
           dirtyFields.has('codexIdentityConfuse') ||
           dirtyFields.has('codexCacheAffinityStrategy') ||
@@ -2970,6 +2987,29 @@ export function useVisualConfig() {
           }
           if (dirtyFields.has('codexIdentityConfuse')) {
             setBooleanInDoc(doc, ['codex', 'identity-confuse'], values.codexIdentityConfuse);
+          }
+          if (dirtyFields.has('codexCompaction')) {
+            const parent = ['codex', 'compaction'];
+            const compact = values.codexCompaction;
+            const node = doc.getIn(parent, true);
+            if ((node && !isMap(node)) || !['codex', 'legacy'].includes(compact.profile))
+              throw new VisualConfigApplyError('visual_apply_failed');
+            for (const [field, key] of [
+              ['profile', 'prompt-profile'],
+              ['prompt', 'summary-prompt'],
+              ['prefix', 'summary-prefix'],
+            ] as const) {
+              if (compact[field] === baselineValues.codexCompaction[field]) continue;
+              const path = [...parent, key];
+              if (isAlias(doc.getIn(path, true))) throw new VisualConfigApplyError('visual_apply_failed');
+              if (compact[field] === '' || (field === 'profile' && compact.profile === 'codex')) {
+                doc.deleteIn(path);
+              } else {
+                ensureMapInDoc(doc, parent);
+                doc.setIn(path, compact[field]);
+              }
+            }
+            deleteIfMapEmpty(doc, parent);
           }
           if (dirtyFields.has('codexOptimizeMultiAgentV2')) {
             setBooleanInDoc(

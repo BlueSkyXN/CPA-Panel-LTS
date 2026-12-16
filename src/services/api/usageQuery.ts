@@ -1,4 +1,5 @@
 import { ltsExtensionClient } from './client';
+import { isExecution } from '@/utils/usage/execution';
 import { isRecord } from '@/utils/helpers';
 import type {
   UsageQueryDetails,
@@ -62,6 +63,7 @@ const invalid = (): never => {
 const detail = (v: unknown) => {
   if (
     !isRecord(v) ||
+    (v.execution !== undefined && !isExecution(v.execution)) ||
     typeof v.timestamp !== 'string' ||
     typeof v.source !== 'string' ||
     typeof v.auth_index !== 'string' ||
@@ -97,6 +99,7 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
     (v.export_version === 1 && v.max_export_page_size === undefined) ||
     (v.analytics_version !== undefined &&
       (!number(v.analytics_version) || !Number.isSafeInteger(v.analytics_version))) ||
+    (v.execution_version !== undefined && !Number.isSafeInteger(v.execution_version)) ||
     (v.cache_observation_version !== undefined &&
       (!Number.isSafeInteger(v.cache_observation_version) || Number(v.cache_observation_version) < 1)) ||
     (v.max_analytics_rows !== undefined && !number(v.max_analytics_rows))
@@ -112,6 +115,10 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
 export function decodeUsageQuerySummary(v: unknown): UsageQuerySummary {
   if (!envelope(v) || !number(v.now_ms) || !isUsageQueryMetrics(v.totals) || !isRecord(v.groups))
     return invalid();
+  if (v.classified !== undefined && (!number(v.classified) || v.classified > v.totals.requests)) return invalid();
+  if (v.compaction !== undefined && (!isRecord(v.compaction) || !isUsageQueryMetrics(v.compaction.metrics) ||
+      !number(v.classified) || v.compaction.metrics.requests > v.classified ||
+      !isRecord(v.compaction.failures) || !Object.values(v.compaction.failures).every(number))) return invalid();
   for (const groups of Object.values(v.groups)) {
     if (
       !Array.isArray(groups) ||

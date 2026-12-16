@@ -90,6 +90,7 @@ export function ConfigPage() {
 
   const effectiveTab: ConfigEditorTab = requestedSection ? 'visual' : activeTab;
 
+  const [supportsCompaction, setSupportsCompaction] = useState(false);
   const [content, setContent] = useState('');
   const loadedYamlRef = useRef('');
   const [loading, setLoading] = useState(true);
@@ -147,7 +148,8 @@ export function ConfigPage() {
     setSaved(false);
     setLoadError(null);
     try {
-      const { content: data } = await configFileApi.fetchConfigYaml();
+      const { content: data, supportsCompaction } = await configFileApi.fetchConfigYaml();
+      setSupportsCompaction(!!supportsCompaction);
       setContent(data);
       loadedYamlRef.current = data;
       setDirty(false);
@@ -600,6 +602,7 @@ export function ConfigPage() {
 
           {effectiveTab === 'visual' ? (
             <VisualConfigEditor
+              supportsCompaction={supportsCompaction}
               values={visualValues}
               initialSection={requestedSection}
               initialSubsection={requestedSubsection}
