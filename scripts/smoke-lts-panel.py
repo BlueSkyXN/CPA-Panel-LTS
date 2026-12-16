@@ -832,11 +832,15 @@ upstream:
 
 def build_plugin_list_payload(enabled: bool = True) -> dict[str, Any]:
     return {
+        "plugin_abi_version": 1,
+        "plugin_schema_version": 14,
         "plugins_enabled": True,
         "plugins_dir": "plugins",
         "plugins": [
             {
                 "id": "mock-plugin",
+                "schema_version": 14,
+                "supports_session_binding_advisor": True,
                 "path": "plugins/mock-plugin",
                 "configured": True,
                 "registered": True,
@@ -1265,7 +1269,7 @@ class MockCoreHandler(BaseHTTPRequestHandler):
             self._send_bytes(
                 self.state.config_yaml.encode("utf-8"),
                 content_type="application/yaml; charset=utf-8",
-                headers=revision,
+                headers={**revision, "X-CPA-Codex-Video": "1", "X-CPA-Config-Raw": "1"},
             )
             return
 
@@ -1620,7 +1624,7 @@ class MockCoreHandler(BaseHTTPRequestHandler):
             "Access-Control-Expose-Headers",
             (
                 "etag,x-cpa-version,x-cpa-build-date,x-cpa-home-version,"
-                "x-cpa-home-build-date,x-cpa-support-plugin"
+                "x-cpa-home-build-date,x-cpa-support-plugin,x-cpa-codex-video,x-cpa-config-raw"
             ),
         )
         if self.state.runtime_kind == "home":
@@ -2354,6 +2358,8 @@ def assert_config_yaml_roundtrip(state: MockCoreState) -> None:
             "Visual config save did not persist transient-error-cooldown-seconds:\n"
             f"{visual_payload}"
         )
+    if "codex-video: true" not in visual_payload:
+        raise AssertionError("Visual save did not enable Codex video")
     if "disable-image-generation: passthrough" not in visual_payload:
         raise AssertionError(
             "Visual config save did not persist disable-image-generation passthrough:\n"
@@ -2437,6 +2443,8 @@ def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
     page.goto(f"{app_url}?route=plugin-config-patch#/plugins", wait_until="domcontentloaded")
     page.wait_for_function("() => window.location.hash.endsWith('/plugins')")
     page.get_by_text("Plugin Management", exact=False).first.wait_for()
+    page.get_by_text("ABI 1 · Schema 14", exact=True).wait_for()
+    page.get_by_text("Session binding advisor", exact=True).wait_for()
     page.get_by_role("button", name="Edit config").click()
     config_dialog = page.get_by_role("dialog", name="Configure Mock Resource Plugin")
     config_dialog.wait_for()
@@ -7142,6 +7150,11 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
             redis_retention.fill("60")
             locate_config_field(page, "transientErrorCooldownSeconds", "transient-error-cooldown-seconds")
             page.get_by_label("Transient Error Cooldown (seconds)").fill("-1")
+            locate_config_field(page, "codexVideo", "multimedia.codex-video")
+            video = page.get_by_label("Codex video analysis (experimental)", exact=True)
+            if video.is_checked() or video.is_disabled():
+                raise AssertionError("Codex video should start off and be editable on a capable Core")
+            video.evaluate("(element) => element.click()")
             locate_config_field(page, "disableImageGeneration", "disable-image-generation")
             disable_image_generation_select = page.get_by_label("Disable Image Generation")
             if disable_image_generation_select.inner_text().strip() != (
@@ -7198,6 +7211,9 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
             page.get_by_role("button", name="Visual Editor").click()
             locate_config_field(page, "loggingToFile", "logging-to-file")
             locate_config_field(page, "transientErrorCooldownSeconds", "transient-error-cooldown-seconds")
+            locate_config_field(page, "codexVideo", "multimedia.codex-video")
+            if not page.get_by_label("Codex video analysis (experimental)", exact=True).is_checked():
+                raise AssertionError("Codex video setting was lost on reload")
             locate_config_field(page, "disableImageGeneration", "disable-image-generation")
             if page.get_by_label("Disable Image Generation").inner_text().strip() != (
                 "passthrough (preserve client tools)"

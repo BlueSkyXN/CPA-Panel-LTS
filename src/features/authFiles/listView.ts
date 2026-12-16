@@ -1,7 +1,10 @@
 import type { AuthFileItem } from '@/types';
+import { normalizeQuotaProviderKey } from '@/utils/quota/validators';
 import { parseTimestampMs } from '@/utils/timestamp';
 import {
   OAUTH_PROVIDER_PRESETS,
+  QUOTA_PROVIDER_TYPES,
+  type QuotaProviderType,
   isProblemAuthFile,
   normalizeProviderKey,
   parsePriorityValue,
@@ -21,6 +24,12 @@ export const authFileDisplayName = (file: AuthFileItem): string =>
 
 export const authFileProvider = (file: AuthFileItem): string =>
   normalizeProviderKey(String(file.type ?? file.provider ?? '')) || 'unknown';
+
+// Kimi 国际版与国内版各有列表标签，但共用额度组件。
+export const authFileQuotaFilter = (filter: string): QuotaProviderType | null => {
+  const key = normalizeQuotaProviderKey(filter) as QuotaProviderType;
+  return QUOTA_PROVIDER_TYPES.has(key) ? key : null;
+};
 
 export const compareAuthFileProviders = (left: string, right: string): number =>
   (providerRanks.get(left) ?? providerRanks.size) -

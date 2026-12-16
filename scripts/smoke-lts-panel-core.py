@@ -1581,6 +1581,17 @@ def run_browser_config_save_smoke(page: Any, api_url: str, config_path: Path) ->
     editor = page.locator(".cm-content").first
     editor.wait_for()
 
+    _, config_headers, _ = http_request(api_url, f"{V8}/config.yaml")
+    capabilities = {name.lower(): value for name, value in config_headers.items()}
+    supports_video = capabilities.get("x-cpa-codex-video") == "1"
+    if capabilities.get("x-cpa-config-raw") == "1":
+        page.get_by_role("button", name="Download stored YAML", exact=True).click()
+        dialog = page.get_by_role("dialog")
+        with page.expect_download() as download:
+            dialog.get_by_role("button", name="Download stored YAML", exact=True).click()
+        if Path(download.value.path()).read_bytes() != config_path.read_bytes():
+            raise AssertionError("Stored YAML download differed from the Core file")
+        seen.append("BROWSER raw YAML download matches persisted bytes")
     current_yaml, _ = read_config_yaml(api_url)
     debug_match = re.search(r"^([ \t]*)debug:\s*(true|false)[ \t]*$", current_yaml, re.MULTILINE)
     if not debug_match:
@@ -1641,6 +1652,12 @@ def run_browser_config_save_smoke(page: Any, api_url: str, config_path: Path) ->
         raise AssertionError("Fresh Core must report support and default global auto selection to off")
     auto_toggle.evaluate("(element) => element.click()")
     page.get_by_label("Auto model candidates", exact=True).fill("free\nbackup")
+    locate_config_field(page, "codexVideo", "multimedia.codex-video")
+    video = page.get_by_label("Codex video analysis (experimental)", exact=True)
+    if video.is_checked() or video.is_enabled() != supports_video:
+        raise AssertionError("Codex video default or capability gate did not match Core")
+    if supports_video:
+        video.evaluate("(element) => element.click()")
     locate_config_field(page, "disableImageGeneration", "disable-image-generation")
     disable_image_generation_select = page.get_by_label("Disable Image Generation")
     disable_image_generation_select.scroll_into_view_if_needed()
@@ -1714,6 +1731,12 @@ def run_browser_config_save_smoke(page: Any, api_url: str, config_path: Path) ->
 
     visual_saved_yaml, _ = read_config_yaml(api_url)
     on_disk = disk_config(config_path)
+    if supports_video:
+        if config_at(on_disk, "multimedia.codex-video") is not True:
+            raise AssertionError("Core did not persist multimedia.codex-video")
+        seen.append("BROWSER Codex video enabled on the temporary Core")
+    elif "codex-video" in on_disk.get("multimedia", {}):
+        raise AssertionError("An old Core received the unsupported Codex video setting")
     for dotted, expected in [
         ("routing.strategy", "weighted-round-robin"),
         ("routing.cooldown.transient-error-cooldown-seconds", 0),

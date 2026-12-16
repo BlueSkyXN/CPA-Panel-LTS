@@ -65,3 +65,22 @@ test('Codex compaction keeps neighbouring client fields, comments and independen
   assert.equal(parse(reset).client.codex['optimize-multi-agent-v2'],true);
   assert.equal(parse(reset).oauth,undefined);
 });
+
+test('Codex video stays off unless selected, preserves other multimedia fields and YAML comments', () => {
+  const source = 'config-version: 8\nmultimedia:\n  disable-image-generation: chat # keep\n  vendor: extra\n';
+  const unchanged = apply(source, (v) => {
+    assert.equal(v.codexVideo, false);
+    return { port: '8400' };
+  });
+  assert.equal(parse(unchanged).multimedia['codex-video'], undefined);
+  const enabled = apply(source, () => ({ codexVideo: true }));
+  assert.match(enabled, /# keep/);
+  const saved = apply(enabled, (v) => {
+    assert.equal(v.codexVideo, true);
+    return { codexVideo: false };
+  });
+  assert.deepEqual(parse(saved).multimedia, {
+    'disable-image-generation': 'chat', vendor: 'extra', 'codex-video': false,
+  });
+  assert.equal(parse(saved)['codex-video'], undefined);
+});

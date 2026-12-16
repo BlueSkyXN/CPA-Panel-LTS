@@ -799,6 +799,9 @@ features:
     capability_gates:
       - x-cpa-support-plugin
     required_markers:
+      - plugin_schema_version
+      - plugin_abi_version
+      - supports_session_binding_advisor
       - DEFAULT_PLUGIN_STORE_SOURCE_ID
       - plugin_store_sources
       - pluginStoreAuth
@@ -943,6 +946,10 @@ features:
       - transientErrorCooldownSeconds
       - transient-error-cooldown-seconds
       - transient_error_cooldown_seconds
+      - multimedia.codex-video
+      - x-cpa-codex-video
+      - x-cpa-config-raw
+      - downloadStoredYaml
       - disableImageGeneration
       - disable-image-generation
       - disable_image_generation_passthrough

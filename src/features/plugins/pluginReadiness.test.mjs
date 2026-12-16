@@ -228,3 +228,29 @@ test('P1-09: hasEnabledPluginOAuthProvider and getPluginOAuthProviders gate by e
     'multi-quota'
   );
 });
+
+test('plugin schema and binding advice come from registered capabilities, never version guesses', async () => {
+  const saved = apiClient.get;
+  try {
+    apiClient.get = async () => ({
+      plugin_abi_version: 1, plugin_schema_version: 14,
+      plugins: [
+        { id: 'advisor', registered: true, schema_version: 14, supports_session_binding_advisor: true },
+        { id: 'legacy', registered: true, schema_version: 6 },
+        { id: 'inactive', registered: false, schema_version: 14, supports_session_binding_advisor: true },
+        { id: 'bad', registered: true, schema_version: -1, supports_session_binding_advisor: 'true' },
+      ],
+    });
+    const { plugins, pluginAbiVersion, pluginSchemaVersion } = await pluginsApi.list();
+    assert.equal(pluginAbiVersion, 1);
+    assert.equal(pluginSchemaVersion, 14);
+    assert.deepEqual(plugins.map(p => p.schemaVersion), [14, 6, undefined, undefined]);
+    assert.deepEqual(plugins.map(p => p.supportsSessionBindingAdvisor), [true, false, false, false]);
+    apiClient.get = async () => ({ plugins: [{ id: 'old' }] });
+    const old = await pluginsApi.list();
+    assert.equal(old.pluginSchemaVersion, undefined);
+    assert.equal(old.pluginAbiVersion, undefined);
+  } finally {
+    apiClient.get = saved;
+  }
+});

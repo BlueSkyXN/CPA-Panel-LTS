@@ -6,6 +6,8 @@ import { configRevision, configRevisionUnavailable } from './configRevision';
 
 export interface ConfigYamlSnapshot {
   readonly supportsCompaction?: boolean;
+  readonly supportsCodexVideo?: boolean;
+  readonly supportsRawYaml?: boolean;
   readonly content: string;
   readonly generation: number;
   /** ETag of the v8 `/config.yaml` read; every save must send it as If-Match. */
@@ -46,8 +48,26 @@ export const configFileApi = {
       content: data,
       generation,
       supportsCompaction: response.headers['x-cpa-codex-compaction'] === '1',
+      supportsCodexVideo: response.headers['x-cpa-codex-video'] === '1',
+      supportsRawYaml: response.headers['x-cpa-config-raw'] === '1',
       revision: configRevision(response, true),
     });
+  },
+
+  // 下载原文件时保留原始字节。编辑器仍然只使用经校验的 V8 配置快照。
+  async downloadStoredYaml(generation: number): Promise<Blob> {
+    guardConnection(generation);
+    const response = await apiClient.getRaw('/config.yaml', {
+      params: { raw: true },
+      responseType: 'blob',
+      headers: { Accept: YAML_ACCEPT },
+    });
+    guardConnection(generation);
+    if (response.headers['x-cpa-config-raw'] !== '1' || !(response.data instanceof Blob)) {
+      throw new Error('Raw configuration unavailable');
+    }
+    configRevision(response, true);
+    return response.data;
   },
 
   /** 412/428 surface to the caller as a conflict; the draft must be reviewed against a reload. */
@@ -60,6 +80,13 @@ export const configFileApi = {
       const compact = (yaml: string) => JSON.stringify(parseConfigDocument(yaml).toJS()?.client?.codex?.compaction);
       if (compact(snapshot.content) !== compact(content))
         throw new Error(i18n.t('compaction.unsupported') || 'client.codex.compaction');
+    }
+    if (!snapshot.supportsCodexVideo) {
+      const video = (yaml: string) =>
+        JSON.stringify(parseConfigDocument(yaml).toJS()?.multimedia?.['codex-video']);
+      if (video(snapshot.content) !== video(content)) {
+        throw new Error(i18n.t('config_management.visual.sections.network.codex_video_unavailable'));
+      }
     }
     await apiClient.put('/config.yaml', content, {
       headers: {

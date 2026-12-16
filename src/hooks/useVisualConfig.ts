@@ -1903,6 +1903,7 @@ function getNextDirtyFields(
       'pluginsEnabled',
       'passthroughHeaders',
       'disableCooling',
+      'codexVideo',
       'disableImageGeneration',
       'gptImage2BaseModel',
       'authAutoRefreshWorkers',
@@ -2347,6 +2348,7 @@ export function useVisualConfig() {
         transientErrorCooldownSeconds: String(parsed['transient-error-cooldown-seconds'] ?? ''),
         disableCooling: readConfigBoolean(parsed['disable-cooling']),
         disableImageGeneration: parseDisableImageGenerationMode(parsed['disable-image-generation']),
+        codexVideo: readConfigBoolean(parsed['codex-video']),
         gptImage2BaseModel:
           typeof parsed['gpt-image-2-base-model'] === 'string'
             ? parsed['gpt-image-2-base-model']
@@ -2755,6 +2757,9 @@ export function useVisualConfig() {
             ['disable-image-generation'],
             values.disableImageGeneration
           );
+        }
+        if (dirtyFields.has('codexVideo')) {
+          setBooleanInDoc(doc, ['codex-video'], values.codexVideo);
         }
         if (dirtyFields.has('gptImage2BaseModel')) {
           setStringInDoc(doc, ['gpt-image-2-base-model'], values.gptImage2BaseModel);

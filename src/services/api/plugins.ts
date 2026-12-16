@@ -137,6 +137,9 @@ export const hasEnabledPluginOAuthProvider = (
   );
 };
 
+const positiveVersion = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+
 const normalizePluginEntry = (value: unknown): PluginListEntry | null => {
   if (!isRecord(value)) return null;
   const id = asString(value.id).trim();
@@ -160,6 +163,9 @@ const normalizePluginEntry = (value: unknown): PluginListEntry | null => {
     path: asString(value.path).trim(),
     configured: asBoolean(value.configured),
     registered: asBoolean(value.registered),
+    schemaVersion: value.registered === true ? positiveVersion(value.schema_version) : undefined,
+    supportsSessionBindingAdvisor:
+      value.registered === true && value.supports_session_binding_advisor === true,
     enabled: value.enabled !== false,
     effectiveEnabled: asBoolean(value.effective_enabled),
     supportsOAuth: asBoolean(value.supports_oauth),
@@ -189,6 +195,8 @@ const normalizePluginList = (value: unknown): PluginListResponse => {
 
   return {
     pluginsEnabled: asBoolean(source.plugins_enabled),
+    pluginAbiVersion: positiveVersion(source.plugin_abi_version),
+    pluginSchemaVersion: positiveVersion(source.plugin_schema_version),
     pluginsDir: asString(source.plugins_dir).trim() || 'plugins',
     plugins,
   };

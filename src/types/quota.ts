@@ -725,13 +725,11 @@ export interface MetaQuotaState { status: 'idle' | 'loading' | 'success' | 'erro
 
 export interface GoogleUltraQuotaData {
   groups: AntigravityQuotaGroup[];
-  modelErrors?: string[];
 }
 
 export interface GoogleUltraQuotaState {
   status: 'idle' | 'loading' | 'success' | 'error';
   groups: AntigravityQuotaGroup[];
-  modelErrors?: string[];
   error?: string;
   errorStatus?: number;
 }

@@ -135,3 +135,54 @@ test('compaction writes require capability on the revision being saved', async (
   await configFileApi.saveConfigYaml(next,await configFileApi.fetchConfigYaml());
   assert.equal(writes,1);
 });
+
+test('Codex video checks the capability on the save snapshot, including source edits', async () => {
+  apiClient.setConfig({apiBase: 'https://example.invalid', managementKey: 'fixture'});
+  const enabled = canonical + 'multimedia: {codex-video: true}\n';
+  let supported = false, writes = 0;
+  instance.defaults.adapter = async config => {
+    if (config.method === 'put') {
+      writes++;
+      assert.equal(config.headers.get('If-Match'), revision);
+    }
+    const reply = response(config, canonical);
+    if (supported) reply.headers['x-cpa-codex-video'] = '1';
+    return reply;
+  };
+  const old = await configFileApi.fetchConfigYaml();
+  assert.equal(old.supportsCodexVideo, false);
+  assert.equal(old.supportsRawYaml, false);
+  await assert.rejects(configFileApi.saveConfigYaml(enabled, old));
+  assert.equal(writes, 0);
+  supported = true;
+  const current = await configFileApi.fetchConfigYaml();
+  assert.equal(current.supportsCodexVideo, true);
+  await configFileApi.saveConfigYaml(enabled, current);
+  assert.equal(writes, 1);
+});
+
+test('raw YAML is a separate binary download, bound to the active connection and server header', async () => {
+  apiClient.setConfig({ apiBase: 'https://example.invalid', managementKey: 'fixture' });
+  const original = new Blob(['# preserved\r\nconfig-version: 8\r\n---\r\n[invalid']);
+  let raw = true, switchOnResponse = false, requests = 0;
+  instance.defaults.adapter = async config => {
+    requests++;
+    assert.equal(config.method, 'get');
+    assert.equal(config.url, '/config.yaml');
+    assert.equal(config.params.raw, true);
+    assert.equal(config.responseType, 'blob');
+    const reply = response(config, original);
+    if (raw) reply.headers['x-cpa-config-raw'] = '1';
+    if (switchOnResponse) apiClient.setConfig({ apiBase: 'https://next.invalid', managementKey: 'next' });
+    return reply;
+  };
+  const generation = apiClient.getConnectionGeneration();
+  assert.equal(await configFileApi.downloadStoredYaml(generation), original);
+  raw = false;
+  await assert.rejects(configFileApi.downloadStoredYaml(generation));
+  raw = true;
+  switchOnResponse = true;
+  await assert.rejects(configFileApi.downloadStoredYaml(generation));
+  await assert.rejects(configFileApi.downloadStoredYaml(generation));
+  assert.equal(requests, 3);
+});

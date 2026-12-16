@@ -31,19 +31,18 @@ import { copyToClipboard } from '@/utils/clipboard';
 import {
   MAX_CARD_PAGE_SIZE,
   MIN_CARD_PAGE_SIZE,
-  QUOTA_PROVIDER_TYPES,
   clampCardPageSize,
   getTypeColor,
   getTypeLabel,
   isRuntimeOnlyAuthFile,
   normalizeProviderKey,
-  type QuotaProviderType,
 } from '@/features/authFiles/constants';
 import { AuthFileCard } from '@/features/authFiles/components/AuthFileCard';
 import { AuthFileActionsMenu } from '@/features/authFiles/components/AuthFileActionsMenu';
 import {
   authFileProvider,
   authFileProviderOptions,
+  authFileQuotaFilter,
   matchesAuthFileSearch,
   matchesAuthFileStatus,
   sortAuthFiles,
@@ -253,11 +252,7 @@ export function AuthFilesPage() {
   const disableControls = connectionStatus !== 'connected';
   const normalizedFilter = normalizeProviderKey(String(filter));
   const patDetailActive = isAccountFormProvider(normalizedFilter);
-  const quotaFilterType: QuotaProviderType | null = QUOTA_PROVIDER_TYPES.has(
-    normalizedFilter as QuotaProviderType
-  )
-    ? (normalizedFilter as QuotaProviderType)
-    : null;
+  const quotaFilterType = authFileQuotaFilter(normalizedFilter);
   const pageSize = compactMode ? pageSizeByMode.compact : pageSizeByMode.regular;
 
   useEffect(() => {

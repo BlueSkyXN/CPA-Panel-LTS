@@ -1889,6 +1889,9 @@
     "upgrade_required_desc": "当前服务器版本不支持日志查看功能，请升级到最新版本的 CPA 以使用此功能。"
   },
   "config_management": {
+    "raw_download": "下载原始 YAML",
+    "raw_download_warning": "文件来自服务器磁盘，可能包含凭据和 API 密钥，不包含未保存的修改。请妥善保管。",
+    "raw_download_failed": "原始配置下载失败，请检查连接和 Core 版本。",
     "read_conflict": "读取期间配置已变化，请重新加载后重试。",
     "save_target": "目标实例：{{name}}",
     "editor": {
@@ -1937,7 +1940,7 @@
           },
           "compatibility": {
             "antigravity": "调整 Antigravity 专属兼容行为；额度补偿属于此提供方，不是通用配额回退。",
-            "images": "设置图像生成模式与基础模型；模式决定请求处理方式，基础模型不等于客户端请求的图像模型名称。",
+            "images": "设置图像生成模式和基础模型，管理 Codex OAuth 视频理解。",
             "devin": "仅处理 Devin 系统提示词：含配置词的整行会被删除，剩余系统提示词再进行混淆；普通消息和工具参数不会被修改"
           },
           "payload": {
@@ -1983,7 +1986,7 @@
         "codex-policy_hedging": "对冲重试",
         "codex-policy_delivery": "交付与用量",
         "compatibility_antigravity": "Antigravity",
-        "compatibility_images": "图像生成",
+        "compatibility_images": "图像与视频",
         "payload_defaults": "默认规则",
         "payload_overrides": "覆盖规则",
         "payload_filters": "过滤规则",
@@ -2308,6 +2311,9 @@
           "disable_image_generation_true": "true（全部禁用）",
           "disable_image_generation_chat": "chat（从非图片端点移除图像工具）",
           "disable_image_generation_passthrough": "passthrough（原样保留客户端工具）",
+          "codex_video": "Codex 视频理解（实验性）",
+          "codex_video_hint": "允许已鉴权的客户端将单个不超过 32 MiB 的 MP4 上传到有视频权限的 Codex OAuth 账号。仅支持非流式 Responses，只分析画面，不含音频。",
+          "codex_video_unavailable": "请升级 Core 后再配置 Codex 视频理解。",
           "gpt_image_2_base_model": "GPT Image 2 基础模型",
           "gpt_image_2_base_model_hint": "代理 gpt-image-2 图片请求时使用的主线模型；留空或非法时后端使用默认值",
           "auto_model": "全局 auto 代选",
@@ -2581,6 +2587,8 @@
     "card_idle_hint": "请使用顶部“刷新全部凭证”按钮获取最新额度。"
   },
   "plugin_management": {
+    "host_protocol": "宿主协议",
+    "session_advisor": "会话绑定建议",
     "yaml_required_title": "此插件需要使用 YAML 编辑",
     "yaml_required_message": "此配置包含 JSON 表单无法表达的 YAML 值。请打开源码编辑器，以保留完整的插件配置。",
     "open_yaml": "打开 YAML 源码",
@@ -3722,6 +3730,7 @@
     "invalid_literal": "匹配文字不能为空，且不能重复。"
   },
   "google_ultra_quota": {
+    "monthly": "每月共享额度",
     "empty_title": "暂无 Google(SIWG) OAuth 认证",
     "empty_desc": "使用 Google(SIWG) OAuth 登录后即可查看额度。",
     "idle": "查询额度",

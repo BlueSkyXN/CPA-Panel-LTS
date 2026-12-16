@@ -109,3 +109,29 @@ test('all locales render account labels, filename access and credential actions 
     }
   }
 });
+
+test('Kimi tabs stay distinct while both expose the built-in quota action on full cards', async () => {
+  await i18n.changeLanguage('en');
+  const files = ['kimi', 'kimi-ai'].map((type) => ({ type, name: type + '.json' }));
+  assert.deepEqual(view.authFileProviderOptions(files), ['all', 'kimi', 'kimi-ai']);
+  assert.equal(view.authFileQuotaFilter('all'), null);
+  assert.equal(view.authFileQuotaFilter('unknown'), null);
+  assert.equal(view.authFileQuotaFilter('KIMI_AI'), 'kimi');
+  assert.equal(view.authFileQuotaFilter('x-ai'), 'xai');
+  const render = (file, filter, compact = false) =>
+    renderToStaticMarkup(createElement(AuthFileCard, {
+      file, compact, selected: false, disableControls: false, deleting: null, statusUpdating: {},
+      quotaFilterType: view.authFileQuotaFilter(filter), patDetailActive: false, statusBarCache: new Map(),
+    }));
+  const action = i18n.t('kimi_quota.idle');
+  for (const file of files) {
+    const tab = view.authFileProvider(file);
+    assert.equal(tab, file.type);
+    assert.equal(view.authFileQuotaFilter(tab), 'kimi');
+    assert.ok(render(file, tab).includes(action));
+    assert.ok(!render(file, 'all').includes(action));
+    assert.ok(!render(file, 'codex').includes(action));
+    assert.ok(!render(file, tab, true).includes(action));
+    assert.ok(!render({ ...file, runtime_only: true }, tab).includes(action));
+  }
+});
