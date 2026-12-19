@@ -3,12 +3,13 @@ export const PRICE_CURRENCY = 'USD' as const;
 export const OPENAI_CATALOG_AS_OF = '2026-10-03';
 const ULTRAFAST_CATALOG_AS_OF = '2026-12-02';
 export const GPT6_ASTRA_CATALOG_AS_OF = ULTRAFAST_CATALOG_AS_OF;
-export const ZAI_CATALOG_AS_OF = '2026-07-22';
+export const ZAI_CATALOG_AS_OF = '2026-12-20';
 export const KIMI_CATALOG_AS_OF = '2026-07-28';
 export const XAI_CATALOG_AS_OF = '2026-07-23';
 export const CODEX_SPARK_CATALOG_AS_OF = '2026-07-25';
 export const ANTHROPIC_CATALOG_AS_OF = '2026-07-26';
 const NOVEMBER_2026_CATALOG_AS_OF = '2026-11-19';
+const DECEMBER_2026_CATALOG_AS_OF = '2026-12-20';
 export const PRICE_CATALOG_AS_OF = ULTRAFAST_CATALOG_AS_OF;
 export const PRICE_CATALOG_VERSION = `api-${PRICE_CATALOG_AS_OF}`;
 export const OPENAI_PRICING_SOURCE_URL = 'https://developers.openai.com/api/docs/pricing';
@@ -22,8 +23,8 @@ export const XAI_GROK_43_CATALOG_AS_OF = '2026-10-10';
 export const XAI_GROK_47_PRICING_SOURCE_URL = 'https://docs.x.ai/developers/models/grok-4.7';
 export const XAI_GROK_47_CATALOG_AS_OF = '2026-10-10';
 export const XAI_GROK_47_FAST_PRICING_SOURCE_URL =
-  'https://docs.x.ai/developers/pricing#grok-47-fast-pricing-cursor-and-grok-build-only';
-export const XAI_GROK_47_FAST_CATALOG_AS_OF = '2026-10-13';
+  'https://docs.x.ai/developers/pricing#grok-47-fast-pricing-grok-build-only';
+export const XAI_GROK_47_FAST_CATALOG_AS_OF = '2026-12-20';
 export const DOUBAO_PRICING_SOURCE_URL = 'https://www.volcengine.com/docs/82379/1099320';
 export const DOUBAO_CATALOG_AS_OF = '2026-10-10';
 export const GEMINI_PRICING_SOURCE_URL = 'https://aistudio.google.com/docs/pricing';
@@ -127,12 +128,33 @@ const kimiPricingSourceUrl = (model: 'k3' | 'k27-code'): string =>
 
 const kimiModelNotesUrl = (model: 'k3' | 'k2-7-code'): string =>
   `https://platform.kimi.ai/docs/guide/kimi-${model}-quickstart`;
+/** Kimi Code 文档的型号表写明了 k3 与 k3-256k 的额度消耗比例。 */
+const KIMI_CODE_DOCS_URL = 'https://www.kimi.com/code/docs/en/';
 
 /**
  * Official provider rate cards, each carrying its own verification date and source.
  * OpenAI model notes define the 272K long-context uplift when their aggregate table omits it.
  */
 export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
+  // GPT-6.3 Astra 与 GPT-6.2 Astra 同价；缓存写入采用 OpenAI 的 30 分钟价格，
+  // 官方 Ultrafast 价表未列出本模型，因此不提供 UF 倍率。
+  {
+    canonicalModel: 'gpt-6.3-astra',
+    aliases: [],
+    currency: 'USD',
+    standard: {
+      short: rateCard(8, 0.4, 10, 40),
+      long: longCard(rateCard(16, 0.8, 20, 60)),
+    },
+    fast: {
+      short: rateCard(16, 0.8, 20, 80),
+      long: rateCard(32, 1.6, 40, 120),
+      longSupported: true,
+    },
+    sourceUrl: OPENAI_PRICING_SOURCE_URL,
+    pricingNotesUrl: OPENAI_FAST_PRICING_SOURCE_URL,
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
+  },
   // GPT-6.2 缓存写入采用 OpenAI 的 30 分钟价格。
   {
     canonicalModel: 'gpt-6.2-astra',
@@ -262,16 +284,16 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     // 快照版本指向本模型）；目录别名复用本条目的价格与 canonical override。
     aliases: ['gpt-5.6', 'gpt-daybreak-blue-latest'],
     currency: 'USD',
-    // 用户提供的价格表：促销价至少持续至 2026-11-21，不推测到期后的价格。
-    standard: { short: rateCard(4, 0.4, 5, 20), long: longCard(rateCard(8, 0.8, 10, 30)) },
+    // OpenAI 常规价；持续至 2026-11-21 的促销价（$4 / $0.40 / $5 / $20）已结束。
+    standard: { short: rateCard(5, 0.5, 6.25, 30), long: longCard(rateCard(10, 1, 12.5, 45)) },
     fast: {
-      short: rateCard(8, 0.8, 10, 40),
-      long: rateCard(16, 1.6, 20, 60),
+      short: rateCard(10, 1, 12.5, 60),
+      long: rateCard(20, 2, 25, 90),
       longSupported: true,
     },
     sourceUrl: OPENAI_PRICING_SOURCE_URL,
     pricingNotesUrl: modelPricingNotesUrl('gpt-5.6-sol'),
-    asOf: OPENAI_CATALOG_AS_OF,
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'gpt-5.6-terra',
@@ -512,9 +534,9 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     canonicalModel: 'glm-5.2',
     aliases: [],
     currency: 'USD',
-    // Z.AI lists cached-input storage as limited-time free. Explicit zero must
-    // remain distinct from Auto, which inherits the selected Input rate.
-    standard: { short: rateCard(1.4, 0.26, 0, 4.4) },
+    // Z.AI 把建立缓存的新内容按标准输入价计费，未公布缓存写入单价，保持 Auto；
+    // 价目表的 Cached Input Storage（存储费）限时免费不属于缓存写入。
+    standard: { short: rateCard(1.4, 0.26, undefined, 4.4) },
     sourceUrl: ZAI_PRICING_SOURCE_URL,
     pricingNotesUrl: 'https://docs.z.ai/guides/llm/glm-5.2',
     asOf: ZAI_CATALOG_AS_OF,
@@ -523,7 +545,7 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     canonicalModel: 'glm-5.3',
     aliases: ['glm-5.3-1m'],
     currency: 'USD',
-    // 用户确认的原价；未提供缓存写入单价，保持 Auto 继承输入价。
+    // 用户确认的原价；Z.AI 把建立缓存的新内容按标准输入价计费，未公布缓存写入单价，保持 Auto。
     standard: { short: rateCard(1.4, 0.26, undefined, 4.4) },
     sourceUrl: ZAI_PRICING_SOURCE_URL,
     asOf: '2026-09-03',
@@ -547,8 +569,20 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     sourceUrl: ZAI_PRICING_SOURCE_URL,
     asOf: '2026-11-07',
   },
+  {
+    canonicalModel: 'glm-5.4',
+    aliases: ['glm-5.4-1m'],
+    currency: 'USD',
+    // 官方 USD 价目与 GLM-5.3 同价，1M 上下文不单独计价；缓存存储限时免费，
+    // 未公布缓存写入单价，保持 Auto 继承输入价。
+    standard: { short: rateCard(1.4, 0.26, undefined, 4.4) },
+    sourceUrl: ZAI_PRICING_SOURCE_URL,
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
+  },
   // Kimi keeps one flat rate per model id. Do not add long-context bands for the
   // same Kimi model; reduced-context SKUs such as kimi-k3-256k are separate models.
+  // K3 cache writes are billed by TTL: the default 5m tier equals the Input rate (Auto),
+  // while the 1h tier is 2× Input and is not encoded.
   {
     canonicalModel: 'kimi-k3.1-pro',
     aliases: [],
@@ -568,14 +602,15 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     asOf: KIMI_CATALOG_AS_OF,
   },
   {
-    // Half of kimi-k3 because this SKU trims context and drops video; not a context band of k3.
+    // Kimi Code Plan 的 256K 版本，不是 k3 的上下文档位。官方说明 k3（1M）消耗的额度
+    // 约为 k3-256k 的两倍，且不支持视频输入，因此按 kimi-k3 官方 API 价的一半估算。
     canonicalModel: 'kimi-k3-256k',
     aliases: ['k3-256k'],
     currency: 'USD',
     standard: { short: rateCard(1.5, 0.15, undefined, 7.5) },
-    sourceUrl: kimiPricingSourceUrl('k3'),
-    pricingNotesUrl: kimiModelNotesUrl('k3'),
-    asOf: KIMI_CATALOG_AS_OF,
+    sourceUrl: KIMI_CODE_DOCS_URL,
+    pricingNotesUrl: kimiPricingSourceUrl('k3'),
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'kimi-k2.7-code',
@@ -641,13 +676,13 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
   },
   {
     // Cursor / Grok Build 的独立产品价格；不表示公共 API 的 Priority 档。
-    // 官方规定超过 200K 提示词 token 才提价；引擎使用包含边界的门槛。
+    // 官方措辞是提示词达到 200K 即按长上下文计费，门槛与其他 Grok 型号一样含边界。
     canonicalModel: 'grok-4.7-fast',
     aliases: ['grok-4.7-build-fast'],
     currency: 'USD',
     standard: {
       short: rateCard(4, 1, undefined, 12),
-      long: longCard(rateCard(6, 1.5, undefined, 18), XAI_LONG_CONTEXT_INPUT_TOKEN_THRESHOLD + 1),
+      long: longCard(rateCard(6, 1.5, undefined, 18), XAI_LONG_CONTEXT_INPUT_TOKEN_THRESHOLD),
     },
     sourceUrl: XAI_GROK_47_FAST_PRICING_SOURCE_URL,
     asOf: XAI_GROK_47_FAST_CATALOG_AS_OF,
@@ -689,10 +724,21 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     canonicalModel: 'gemini-3.8-flash',
     aliases: [],
     currency: 'USD',
-    // 现价有效至 2026-12-31。Google 公布自 2027-01-01 起为 $1.50 / $0.15 / $7.50。
-    standard: { short: rateCard(0.75, 0.075, undefined, 3.75) },
+    // 按 Google 公布的常规标准价估算，与 Gemini 4 Carbon / Argon 的处理方式一致；
+    // 有效至 2026-12-31 的促销价不单独编码。
+    standard: { short: rateCard(1.5, 0.15, undefined, 7.5) },
     sourceUrl: `${GEMINI_PRICING_SOURCE_URL}#gemini-3.8-flash`,
-    asOf: NOVEMBER_2026_CATALOG_AS_OF,
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
+  },
+  {
+    canonicalModel: 'gemini-3.5-flash-lite',
+    aliases: [],
+    currency: 'USD',
+    // 采用标准档文本费率，输出含 thinking；官方无长上下文分档，
+    // 缓存存储按小时另计，无法从用量事件还原。
+    standard: { short: rateCard(0.3, 0.03, undefined, 2.5) },
+    sourceUrl: `${GEMINI_PRICING_SOURCE_URL}#gemini-3.5-flash-lite`,
+    asOf: DECEMBER_2026_CATALOG_AS_OF,
   },
   {
     canonicalModel: 'gemini-3.1-pro-preview',
@@ -725,10 +771,16 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     sourceUrl: `${GEMINI_PRICING_SOURCE_URL}#gemini-2.5-pro`,
     asOf: NOVEMBER_2026_CATALOG_AS_OF,
   },
-  // DeepSeek 用服务商的峰时费率估算。
+  // DeepSeek 用服务商的峰时费率估算。tx- 前缀是网关路由到同一模型的型号名，
+  // 与 AgentLedger 价格表同步；单独定价的 origin- 网关档位不纳入目录。
   {
     canonicalModel: 'deepseek-flash',
-    aliases: ['deepseek-v4.1-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'],
+    aliases: [
+      'deepseek-v4.1-flash',
+      'deepseek-v4-flash',
+      'deepseek-v4-flash-vision-exp',
+      'tx-deepseek-v4-1-flash',
+    ],
     currency: 'USD',
     standard: { short: rateCard(0.3, 0.006, undefined, 1.2) },
     sourceUrl: DEEPSEEK_PRICING_SOURCE_URL,
@@ -736,7 +788,7 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
   },
   {
     canonicalModel: 'deepseek-v4-pro',
-    aliases: [],
+    aliases: ['tx-deepseek-v4-pro'],
     currency: 'USD',
     standard: { short: rateCard(1.32, 0.044, undefined, 3.96) },
     sourceUrl: DEEPSEEK_PRICING_SOURCE_URL,

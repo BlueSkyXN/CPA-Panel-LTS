@@ -2,9 +2,9 @@
   "v2": {
     "profile": {
       "gpt-5.6-sol": {
-        "prompt": 4,
-        "completion": 20,
-        "cache": 0.4
+        "prompt": 5,
+        "completion": 30,
+        "cache": 0.5
       },
       "gpt-5.4": {
         "prompt": 2.5,
@@ -33,10 +33,10 @@
         "gpt-5.6-sol": {
           "standard": {
             "short": {
-              "input": 4,
-              "cachedInput": 0.4,
-              "cacheWrite": 5,
-              "output": 20
+              "input": 5,
+              "cachedInput": 0.5,
+              "cacheWrite": 6.25,
+              "output": 30
             }
           }
         },
@@ -71,10 +71,10 @@
         "gpt-5.6-sol": {
           "standard": {
             "short": {
-              "input": 5,
-              "cachedInput": 0.5,
-              "cacheWrite": 6.25,
-              "output": 30
+              "input": 4,
+              "cachedInput": 0.4,
+              "cacheWrite": 5,
+              "output": 20
             }
           }
         }
