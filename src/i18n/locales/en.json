@@ -1475,6 +1475,7 @@
     "pricing_catalog_verified_as_of": "Verified: {{asOf}}",
     "pricing_catalog_unavailable": "Unavailable",
     "pricing_catalog_fast_explicit_summary": "In {{input}} · Cached {{cached}} · Write {{cacheWrite}} · Out {{output}}",
+    "pricing_catalog_scheduled_rates": "From {{date}}: In {{input}} · Cached {{cached}} · Write {{cacheWrite}} · Out {{output}}",
     "pricing_source": "Official source",
     "pricing_api_source": "API pricing source",
     "pricing_estimate_notice": "Local API-equivalent estimates are references, not provider invoices.",

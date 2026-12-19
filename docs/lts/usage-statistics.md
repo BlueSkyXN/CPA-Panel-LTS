@@ -102,8 +102,10 @@ Panel pricing 是 **browser-local estimate**，不是 Core billing API 或服务
 - Fast 可以使用独立费率或 `Standard × multiplier`；没有已验证 Fast policy 时不得默认为 Standard 价格。
 - UF 使用对应模型的 Standard 短档或长档作基数。GPT-6.2 Sol 和 Astra 在太平洋时间 2027-03-01 零点前为 3 倍，此后为 6 倍。GPT-6.1 Sol 和 GPT-6 Astra 为 6 倍。同一报表的明细、图表和分页导出均采用该次刷新的费率，继续导出时沿用这一时点。缺少 UF 价表的模型保留请求数并显示费用未覆盖。[OpenAI UF 价格](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast)
 - long-context threshold 按具体 catalog entry 决定，不是全局统一能力。
-- GPT-6.2 的 Standard 和 Fast 均在总输入超过 272,000 token 时切到长档，缓存写入采用 30 分钟价。Claude 预设采用 5 分钟写入价，Haiku 5.5 在总输入超过 100,000 token 时切到长档。Gemini 3.1 Pro Preview 和 2.5 Pro 的长档从 200,001 个输入 token 开始。
-- Gemini 预设采用供应商公开的文本 token 费率。Gemini 4 Argon 和 Carbon 采用常规标准价，3.8 Flash 采用有效至 2026-12-31 的促销价。促销价格切换随预设目录更新。DeepSeek 预设按峰时价估算。
+- GPT-6.2（Sol / Astra）与 GPT-6.3 Astra 的 Standard 和 Fast 均在总输入超过 272,000 token 时切到长档，缓存写入采用 30 分钟价格。Claude 预设采用 5 分钟写入价，Haiku 5.5 在总输入超过 100,000 token 时切到长档。Gemini 3.1 Pro Preview 和 2.5 Pro 的长档从 200,001 个输入 token 开始。xAI 的长档门槛是 200,000 个输入 token（含边界）；Grok 4.7 Fast 是 Cursor / Grok Build 的独立产品价格，官方措辞为提示词达到 200K 即提价，门槛与其他 Grok 型号相同。
+- GPT-5.6 Sol 的促销价（$4 / $0.40 / $5 / $20）在 2026-11-21 后结束，预设已恢复为官方常规价 $5 / $0.50 / $6.25 / $30。此前被保存成自定义价格的促销价仍是 custom 价格，不会被自动恢复为预设。GLM-5.4 与 GLM-5.3 同价；GLM 全系缓存写入保持 Auto，因为 Z.AI 把建立缓存的新内容按标准输入价计费，价目表里限时免费的 Cached Input Storage 是存储费，不是缓存写入。
+- `kimi-k3-256k` 是 Kimi Code Plan 的 256K 版本，不是 `kimi-k3` 的上下文档位：官方说明 `k3`（1M）消耗的额度约为 `k3-256k` 的两倍且不支持视频输入，因此按 `kimi-k3` 官方 API 价减半估算。K3 系列缓存写入按 TTL 计费，默认 5m 档等于输入价（Auto），1h 档未编码。
+- Gemini 预设采用供应商公开的文本 token 费率。Gemini 4 Argon 和 Carbon 采用常规标准价，3.5 Flash-Lite 采用标准档文本费率且无长上下文分档。3.8 Flash 采用有效至 2026-12-31 的促销价，并通过 catalog entry 的带日期费率变更（`scheduled`）自 UTC 2027-01-01 零点起自动改用 Google 公布的常规价 $1.50 / $0.15 / $7.50，不依赖目录更新；预设价目表在生效前同时预告新价，解析、查询计价和“恢复预设”判定都按同一参考时刻取生效费率。DeepSeek 预设按峰时价估算，`tx-deepseek-v4-pro` 与 `tx-deepseek-v4-1-flash` 路由名按对应模型的官方价匹配。
 - Fast long-context 支持同样来自每个 catalog entry，但 profile 的 `fastLongContext` policy 决定是否执行该限制：默认 `allow`（默认不限制，Fast 请求按长上下文费率估算），`official` 时对 preset 与 custom override 一律按各自 `longSupported` 判定；per-model“允许 Fast 与长上下文组合”开关只在 `official` policy 下生效，`allow` 时禁用。
 - unmatched、unsupported 或 coverage 不完整返回明确状态和 `amount: null`，不能显示成 `$0`。
 - request events 使用当前 browser-local `priceProfile` 和同一套 `calculateCostEstimate` 逻辑；表格、图表和 coverage 不得形成第二套计价口径。

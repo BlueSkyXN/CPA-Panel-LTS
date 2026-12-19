@@ -47,8 +47,9 @@ test('Sol V2 Auto cache-write is not equivalent to an explicit preset cache-writ
 });
 
 test('saved pre-update Sol rates remain unchanged and explicitly custom', () => {
+  // 已结束的促销价是用户钉住的旧价；目录恢复常规价后不得被当成预设等价项。
   const { profile } = pricing.normalizePriceProfileV3(fixtures.savedOldSol.profile);
   assert.deepEqual(profile.overrides['gpt-5.6-sol'].standard.short,
-    { input: 5, cachedInput: 0.5, cacheWrite: 6.25, output: 30 });
+    { input: 4, cachedInput: 0.4, cacheWrite: 5, output: 20 });
   assert.equal(pricing.restorePresetEquivalentOverrides(profile).profile, profile);
 });

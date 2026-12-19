@@ -379,6 +379,7 @@ features:
       - PRICE_CATALOG
       - glm-5.2
       - glm-5.3-flashx
+      - glm-5.4
       - ZAI_PRICING_SOURCE_URL
       - kimi-k3
       - kimi-k3-256k
@@ -404,9 +405,13 @@ features:
       - doubao-seed-2.1-pro
       - DOUBAO_PRICING_SOURCE_URL
       - gemini-4-argon
+      - gemini-3.5-flash-lite
       - GEMINI_PRICING_SOURCE_URL
       - gpt-6.1-terra
       - gpt-daybreak-blue-latest
+      - gpt-6.3-astra
+      - tx-deepseek-v4-pro
+      - tx-deepseek-v4-1-flash
       - claude-haiku-4-5-20251001
       - claude-haiku-4-5
       - claude-sonnet-4-5-20250929
@@ -429,14 +434,18 @@ features:
       - cli-proxy-model-prices-v3
       - estimateUsageDetailCost
       - aggregateCostEstimateCoverage
+      - ScheduledRateChange
+      - standardPricingAsOf
       - calculatePricingCoverage
       - analyzeUsagePricing
       - PricingEntryCard
       - PresetPricingCatalog
       - preset-pricing-catalog
+      - pricing-scheduled-rates
       - pricing_browser_notice
       - pricing_catalog_table_label
       - pricing_catalog_fast_explicit_summary
+      - pricing_catalog_scheduled_rates
       - pricing_catalog_verified_as_of
       - pricing_source
       - pricing_cost_incomplete
