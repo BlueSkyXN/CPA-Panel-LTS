@@ -1473,6 +1473,7 @@
     "pricing_catalog_verified_as_of": "核对日期：{{asOf}}",
     "pricing_catalog_unavailable": "不可用",
     "pricing_catalog_fast_explicit_summary": "入 {{input}} · 缓存读 {{cached}} · 写 {{cacheWrite}} · 出 {{output}}",
+    "pricing_catalog_scheduled_rates": "{{date}} 起：入 {{input}} · 缓存读 {{cached}} · 写 {{cacheWrite}} · 出 {{output}}",
     "pricing_source": "官方来源",
     "pricing_api_source": "API 价格来源",
     "pricing_estimate_notice": "本地 API 等价金额仅供参考，不是供应商账单。",

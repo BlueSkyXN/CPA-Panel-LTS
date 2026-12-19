@@ -311,3 +311,20 @@ test('split and combined UF pricing groups use one valuation time', (t) => {
   assert.equal(query.queryCoverage({ prices: [{ ...group, requests: 2, tokens: 2000, prompt: 2000 }] }, profile).estimatedAmount, 0.012);
   assert.equal(query.queryCoverage({ prices: [group, group] }, profile).estimatedAmount, 0.024);
 });
+
+test('query pricing applies a scheduled Standard rate change at the valuation time', (t) => {
+  const cutoff = Date.parse('2027-01-01T00:00:00Z');
+  const clock = t.mock.method(Date, 'now', () => cutoff - 1);
+  const group = { model: 'gemini-3.8-flash', tier: 'std', evidence: 'effective', band: 'short',
+    requests: 1, tokens: 1000, prompt: 800, cache_read: 200, cache_write: 0, output: 0 };
+  const profile = pricing.createDefaultPriceProfileV3();
+  // 促销价：800 × $0.75 + 200 × $0.075。
+  let coverage = query.queryCoverage({ prices: [group] }, profile);
+  assert.equal(coverage.pricedRequests, 1);
+  assert.ok(Math.abs(coverage.estimatedAmount - 0.000615) < 1e-12);
+  clock.mock.mockImplementation(() => cutoff);
+  // 常规价：800 × $1.50 + 200 × $0.15。
+  coverage = query.queryCoverage({ prices: [group] }, profile);
+  assert.equal(coverage.pricedRequests, 1);
+  assert.ok(Math.abs(coverage.estimatedAmount - 0.00123) < 1e-12);
+});

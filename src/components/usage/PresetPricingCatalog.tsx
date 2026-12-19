@@ -6,9 +6,14 @@ import {
   PRICE_CATALOG_AS_OF,
   PRICE_CATALOG_VERSION,
   type PriceCatalogEntry,
+  type StandardPricing,
   type TokenRates,
 } from '@/utils/usage';
-import { ULTRAFAST_PRICING_URL, ultrafastMultiplier } from '@/utils/usage/pricing/catalog';
+import {
+  ULTRAFAST_PRICING_URL,
+  standardPricingAsOf,
+  ultrafastMultiplier,
+} from '@/utils/usage/pricing/catalog';
 import { getCatalogExplicitFastRates, getCatalogSourceLinks } from './presetPricingCatalogUtils';
 import styles from './PresetPricingCatalog.module.scss';
 
@@ -33,18 +38,20 @@ interface PresetPricingCatalogProps {
 const formatRate = (value: number): string =>
   `$${value.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
 
-const getCatalogBands = (entry: PriceCatalogEntry): CatalogBand[] => [
+const formatDate = (value: number): string => new Date(value).toISOString().slice(0, 10);
+
+const getCatalogBands = (standard: StandardPricing): CatalogBand[] => [
   {
     kind: 'short',
-    rates: entry.standard.short,
-    thresholdTokens: entry.standard.long?.thresholdTokens ?? null,
+    rates: standard.short,
+    thresholdTokens: standard.long?.thresholdTokens ?? null,
   },
-  ...(entry.standard.long
+  ...(standard.long
     ? [
         {
           kind: 'long' as const,
-          rates: entry.standard.long.rates,
-          thresholdTokens: entry.standard.long.thresholdTokens,
+          rates: standard.long.rates,
+          thresholdTokens: standard.long.thresholdTokens,
         },
       ]
     : []),
@@ -53,6 +60,8 @@ const getCatalogBands = (entry: PriceCatalogEntry): CatalogBand[] => [
 export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: PresetPricingCatalogProps) {
   const { t } = useTranslation();
   const [openedAt] = useState(Date.now);
+  // 标准价与 Ultrafast 倍率共用同一参考时刻，带日期的调价在整张表里一致生效。
+  const referenceTime = asOf ?? openedAt;
 
   const getFastPolicyPresentation = (
     entry: PriceCatalogEntry,
@@ -150,13 +159,15 @@ export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: Pre
             </tr>
           </thead>
           {PRICE_CATALOG.map((entry) => {
+            const scheduled = entry.scheduled;
+            const upcoming = scheduled && referenceTime < scheduled.startsAt ? scheduled : null;
             return (
               <tbody
                 key={entry.canonicalModel}
                 data-testid="preset-pricing-model"
                 data-model={entry.canonicalModel}
               >
-                {getCatalogBands(entry).map((band) => {
+                {getCatalogBands(standardPricingAsOf(entry, referenceTime)).map((band) => {
                   const contextLabel = t(
                     band.kind === 'short'
                       ? 'usage_stats.pricing_catalog_short_band'
@@ -215,6 +226,20 @@ export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: Pre
                         )}
                         <strong>{contextLabel}</strong>
                         <small>{contextDetail}</small>
+                        {band.kind === 'short' && upcoming && (
+                          <small data-testid="pricing-scheduled-rates">
+                            {t('usage_stats.pricing_catalog_scheduled_rates', {
+                              date: formatDate(upcoming.startsAt),
+                              input: formatRate(upcoming.rates.input),
+                              cached: formatRate(upcoming.rates.cachedInput),
+                              cacheWrite:
+                                upcoming.rates.cacheWrite === undefined
+                                  ? t('usage_stats.pricing_auto')
+                                  : formatRate(upcoming.rates.cacheWrite),
+                              output: formatRate(upcoming.rates.output),
+                            })}
+                          </small>
+                        )}
                       </td>
                       <td
                         className={`${styles.rateCell} ${styles.inputRate}`}
@@ -259,7 +284,7 @@ export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: Pre
                         {entry.ultrafast ? (
                           <a href={ULTRAFAST_PRICING_URL} target="_blank" rel="noreferrer">
                             {t('usage_stats.pricing_api_priority_multiplier_official', {
-                              multiplier: ultrafastMultiplier(entry.ultrafast, asOf ?? openedAt),
+                              multiplier: ultrafastMultiplier(entry.ultrafast, referenceTime),
                             })}
                           </a>
                         ) : '—'}

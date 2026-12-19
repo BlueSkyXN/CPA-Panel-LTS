@@ -1480,6 +1480,7 @@
     "pricing_catalog_verified_as_of": "Проверено: {{asOf}}",
     "pricing_catalog_unavailable": "Недоступно",
     "pricing_catalog_fast_explicit_summary": "Вход {{input}} · кэш {{cached}} · запись {{cacheWrite}} · выход {{output}}",
+    "pricing_catalog_scheduled_rates": "С {{date}}: Вход {{input}} · кэш {{cached}} · запись {{cacheWrite}} · выход {{output}}",
     "pricing_source": "Официальный источник",
     "pricing_api_source": "Источник цен API",
     "pricing_estimate_notice": "Локальная API-эквивалентная оценка справочная и не является счётом поставщика.",

@@ -1473,6 +1473,7 @@
     "pricing_catalog_verified_as_of": "核對日期：{{asOf}}",
     "pricing_catalog_unavailable": "不可用",
     "pricing_catalog_fast_explicit_summary": "入 {{input}} · 快取讀 {{cached}} · 寫 {{cacheWrite}} · 出 {{output}}",
+    "pricing_catalog_scheduled_rates": "{{date}} 起：入 {{input}} · 快取讀 {{cached}} · 寫 {{cacheWrite}} · 出 {{output}}",
     "pricing_source": "官方來源",
     "pricing_api_source": "API 價格來源",
     "pricing_estimate_notice": "本機 API 等價金額僅供參考，不是供應商帳單。",

@@ -9,6 +9,7 @@ import type { ResolvedServiceTier } from '../serviceTier';
 import {
   PRICE_CATALOG,
   PRICE_CURRENCY,
+  standardPricingAsOf,
   ultrafastMultiplier,
   type FastPricing,
   type LongContextPricing,
@@ -25,6 +26,7 @@ export {
   PRICE_CATALOG_AS_OF,
   PRICE_CATALOG_VERSION,
   PRICE_CURRENCY,
+  standardPricingAsOf,
   ZAI_CATALOG_AS_OF,
   ZAI_PRICING_SOURCE_URL,
 } from './catalog';
@@ -32,6 +34,7 @@ export type {
   FastPricing,
   LongContextPricing,
   PriceCatalogEntry,
+  ScheduledRateChange,
   StandardPricing,
   TokenRates,
 } from './catalog';
@@ -357,7 +360,7 @@ const isPresetEquivalentLegacyOverride = (modelName: string, override: PriceOver
     catalog !== undefined &&
     override.fast === undefined &&
     override.standard.long === undefined &&
-    haveEquivalentTokenRates(override.standard.short, catalog.standard.short)
+    haveEquivalentTokenRates(override.standard.short, standardPricingAsOf(catalog).short)
   );
 };
 
@@ -553,7 +556,7 @@ const resolveAliasTarget = (
         modelName,
         resolvedModel: catalog.canonicalModel,
         modelMatch: 'alias',
-        standard: catalog.standard,
+        standard: standardPricingAsOf(catalog, priceProfileAsOf(profile)),
         fast: catalog.fast ?? null,
         usesCustomOverride: false,
       };
@@ -623,7 +626,7 @@ function resolveExactPriceProfile(modelName: string, normalized: PriceProfileV3)
       modelName,
       resolvedModel: catalogCanonical.canonicalModel,
       modelMatch: 'preset',
-      standard: catalogCanonical.standard,
+      standard: standardPricingAsOf(catalogCanonical, priceProfileAsOf(normalized)),
       fast: catalogCanonical.fast ?? null,
       usesCustomOverride: false,
     };
