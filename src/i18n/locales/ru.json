@@ -326,6 +326,7 @@
     "hero_verdict_partial": "Данные о трафике неполны",
     "hero_verdict_stale": "Показаны предыдущие данные",
     "hero_verdict_unavailable": "Данные о трафике недоступны",
+    "traffic_window_mismatch": "Периоды статистики трафика не совпадают. Обновите данные ещё раз.",
     "traffic_failed": "Не удалось обновить запросы для {{sources}}",
     "traffic_updated": "Обновлено в {{time}}"
   },

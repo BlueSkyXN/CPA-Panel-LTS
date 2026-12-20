@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useInterval } from '@/hooks/useInterval';
-import { apiKeyUsageApi } from '@/services/api';
+import { apiClient, apiKeyUsageApi } from '@/services/api';
 import { useAuthStore } from '@/stores';
 import {
   normalizeRecentRequestUsageEntry,
@@ -35,11 +35,17 @@ const createProviderRecentRequestsCache = (): ProviderRecentRequestsCache => ({
 export const createProviderRecentRequestsCacheController = () => {
   let currentApiBase = '';
   let currentManagementKey = '';
+  let currentGeneration = 0;
   let currentCache = createProviderRecentRequestsCache();
 
   return {
-    forScope(apiBase: string, managementKey: string): ProviderRecentRequestsCache {
-      if (apiBase !== currentApiBase || managementKey !== currentManagementKey) {
+    forScope(apiBase: string, managementKey: string, generation = 0): ProviderRecentRequestsCache {
+      if (
+        apiBase !== currentApiBase ||
+        managementKey !== currentManagementKey ||
+        generation !== currentGeneration
+      ) {
+        currentGeneration = generation;
         currentApiBase = apiBase;
         currentManagementKey = managementKey;
         currentCache = createProviderRecentRequestsCache();
@@ -100,14 +106,25 @@ const fetchProviderRecentRequests = async (
   return cache.inFlightRequest;
 };
 
-export function useProviderRecentRequests(options: UseProviderRecentRequestsOptions = {}) {
-  const enabled = options.enabled ?? true;
+function useProviderRecentRequestsCache() {
+  const generation = apiClient.getConnectionGeneration();
   const apiBase = useAuthStore((state) => state.apiBase);
   const managementKey = useAuthStore((state) => state.managementKey);
-  const cache = useMemo(
-    () => providerRecentRequestsCacheController.forScope(apiBase, managementKey),
-    [apiBase, managementKey]
+  return useMemo(
+    () => providerRecentRequestsCacheController.forScope(apiBase, managementKey, generation),
+    [apiBase, managementKey, generation]
   );
+}
+
+// 仪表盘与凭据列表一起刷新，复用同一连接的在途请求，不单独启动轮询。
+export function useProviderRecentRequestsLoader() {
+  const cache = useProviderRecentRequestsCache();
+  return useCallback(() => fetchProviderRecentRequests(cache), [cache]);
+}
+
+export function useProviderRecentRequests(options: UseProviderRecentRequestsOptions = {}) {
+  const enabled = options.enabled ?? true;
+  const cache = useProviderRecentRequestsCache();
   const [usageState, setUsageState] = useState(() => ({
     cache,
     value: cache.cachedUsageByProvider,

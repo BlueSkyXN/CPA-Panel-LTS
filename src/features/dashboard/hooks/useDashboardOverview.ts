@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { authFilesApi } from '@/services/api';
+import { apiClient, authFilesApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
 import { useInterval } from '@/hooks/useInterval';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
-import { useProviderRecentRequests } from '@/components/providers/hooks/useProviderRecentRequests';
+import {
+  useProviderRecentRequestsLoader,
+  type ProviderRecentRequests,
+} from '@/components/providers/hooks/useProviderRecentRequests';
 import {
   isRecentRequestBucketList,
   mergeRecentRequestBucketGroups,
@@ -134,24 +137,134 @@ export const getProviderKeyCounts = (config: Config) => ({
   openai: config.openaiCompatibility?.length ?? 0,
 });
 
-export function resolveTrafficState(
-  keysLoaded: boolean,
-  keysFailed: boolean,
-  filesLoaded: boolean,
-  filesFailed: boolean
+/** 流量总数、趋势和供应商明细必须来自同一次、同一时间窗口的读取。 */
+export function buildDashboardTraffic(
+  usageByProvider: ProviderRecentRequests,
+  authFiles: AuthFileItem[]
 ) {
-  if (keysLoaded && filesLoaded) return keysFailed || filesFailed ? 'stale' : 'ready';
-  if ((!keysLoaded && !keysFailed) || (!filesLoaded && !filesFailed)) return 'loading';
-  return keysLoaded || filesLoaded ? 'partial' : 'unavailable';
+  const accumulators = new Map<string, ProviderAccumulator>();
+  const allBucketGroups: RecentRequestBucket[][] = [];
+  const apiKeysFromUsage = new Set<string>();
+
+  const accumulatorFor = (providerId: string): ProviderAccumulator => {
+    const existing = accumulators.get(providerId);
+    if (existing) return existing;
+    const created = createAccumulator();
+    accumulators.set(providerId, created);
+    return created;
+  };
+
+  usageByProvider.forEach((entriesByKey, providerId) => {
+    const accumulator = accumulatorFor(providerId);
+    entriesByKey.forEach((entry, compositeKey) => {
+      const apiKey = apiKeyFromCompositeKey(compositeKey);
+      if (apiKey) {
+        apiKeysFromUsage.add(apiKey);
+      }
+      accumulator.credentials += 1;
+      if (entry.recentRequests.length > 0) {
+        accumulator.bucketGroups.push(entry.recentRequests);
+        allBucketGroups.push(entry.recentRequests);
+      }
+    });
+  });
+
+  authFiles.forEach((file) => {
+    const accountType = String(file.account_type ?? '')
+      .trim()
+      .toLowerCase();
+    const account = String(file.account ?? '').trim();
+    // 已经由 api-key-usage 统计过的凭证不再重复计入
+    if (accountType === 'api_key' && account && apiKeysFromUsage.has(account)) {
+      return;
+    }
+
+    const accumulator = accumulatorFor(providerIdOfAuthFile(file));
+    const entry = normalizeRecentRequestUsageEntry(file);
+    accumulator.credentials += 1;
+    if (entry.recentRequests.length > 0) {
+      accumulator.bucketGroups.push(entry.recentRequests);
+      allBucketGroups.push(entry.recentRequests);
+    }
+  });
+
+  // Core 按服务器时间滚动分桶。即使两次请求都成功，也可能刚好跨过十分钟边界。
+  const reference = allBucketGroups[0];
+  for (const group of allBucketGroups.slice(1)) {
+    if (
+      group.length !== reference.length ||
+      group.some((bucket, index) => !bucket.time || bucket.time !== reference[index].time)
+    )
+      return null;
+  }
+
+  const providerRows: ProviderTraffic[] = Array.from(accumulators.entries())
+    .map(([id, accumulator]) => {
+      const summary = summarizeProviderTraffic(accumulator.bucketGroups);
+      return {
+        id,
+        credentials: accumulator.credentials,
+        ...summary,
+      };
+    })
+    .sort((a, b) => b.total - a.total || b.credentials - a.credentials || a.id.localeCompare(b.id));
+
+  return {
+    traffic: buildTrafficWindow(allBucketGroups),
+    providers: providerRows,
+  };
 }
 
-/**
- * 汇总仪表盘所需的全部数据。
- *
- * 流量数据有两个互不重叠的来源：`api-key-usage`（配置内联的 API Key 凭证）
- * 与 `auth-files`（文件/运行时凭证）。后端对二者的判定条件互斥，但插件提供的
- * 凭证理论上可同时命中，因此这里按 `account_type` + `account` 做一次防御性去重。
- */
+type TrafficSnapshot = NonNullable<ReturnType<typeof buildDashboardTraffic>> & {
+  updatedAt: number;
+};
+
+type DashboardRead = {
+  generation: number;
+  files: AuthFileItem[] | null;
+  snapshot: TrafficSnapshot | null;
+  keysFailed: boolean;
+  filesFailed: boolean;
+  windowMismatch: boolean;
+};
+
+export function resolveTrafficState(read?: DashboardRead) {
+  if (!read) return 'loading';
+  if (!read.keysFailed && !read.filesFailed && !read.windowMismatch) return 'ready';
+  if (read.snapshot) return 'stale';
+  return read.keysFailed && read.filesFailed ? 'unavailable' : 'partial';
+}
+
+async function loadCredentialTraffic() {
+  const { files } = await authFilesApi.list();
+  // 仅从磁盘加载的凭据可能没有流量字段。
+  if (
+    files.some(
+      (file) =>
+        file.recent_requests !== undefined && !isRecentRequestBucketList(file.recent_requests)
+    )
+  ) {
+    throw new TypeError('Invalid credential traffic response');
+  }
+  return files;
+}
+
+async function readTrafficWindow(loadKeys: () => Promise<ProviderRecentRequests>) {
+  const updatedAt = Date.now();
+  const [keys, credentials] = await Promise.allSettled([loadKeys(), loadCredentialTraffic()]);
+  const files = credentials.status === 'fulfilled' ? credentials.value : null;
+  const totals =
+    keys.status === 'fulfilled' && files ? buildDashboardTraffic(keys.value, files) : null;
+
+  return {
+    files,
+    snapshot: totals ? { ...totals, updatedAt } : null,
+    keysFailed: keys.status === 'rejected',
+    filesFailed: credentials.status === 'rejected',
+    windowMismatch: keys.status === 'fulfilled' && files !== null && !totals,
+  };
+}
+
 export function useDashboardOverview() {
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
   const apiBase = useAuthStore((state) => state.apiBase);
@@ -166,62 +279,44 @@ export function useDashboardOverview() {
   const connected = connectionStatus === 'connected';
   const resolveApiKeysForModels = useApiKeysForModels();
 
-  const {
-    usageByProvider,
-    refreshRecentRequests,
-    hasLoaded: keysLoaded,
-    failed: keysFailed,
-    updatedAt: keysUpdatedAt,
-  } = useProviderRecentRequests({
-    enabled: connected,
-  });
-
-  const managementKey = useAuthStore((state) => state.managementKey);
-  const scope = useMemo(
-    () => ({ apiBase, managementKey, connected }),
-    [apiBase, managementKey, connected]
-  );
+  const refreshRecentRequests = useProviderRecentRequestsLoader();
+  const generation = apiClient.getConnectionGeneration();
   const requestId = useRef(0);
-  const [authSnapshot, setAuthSnapshot] = useState({
-    scope,
-    files: null as AuthFileItem[] | null,
-    failed: false,
-    updatedAt: 0,
-  });
-  const current = authSnapshot.scope === scope ? authSnapshot : null;
+  const [read, setRead] = useState<DashboardRead>();
+  const current = connected && read?.generation === generation ? read : undefined;
   const authFiles = current?.files ?? null;
-  const filesFailed = current?.failed ?? false;
-  const trafficState = resolveTrafficState(keysLoaded, keysFailed, authFiles !== null, filesFailed);
+  const filesFailed = current?.filesFailed ?? false;
+  const keysFailed = current?.keysFailed ?? false;
+  const trafficState = resolveTrafficState(current);
+  const traffic = current?.snapshot?.traffic ?? EMPTY_TRAFFIC;
+  const providers = current?.snapshot?.providers ?? [];
 
-  const loadAuthFiles = useCallback(async () => {
-    if (!scope.connected) return;
+  const loadTraffic = useCallback(async () => {
+    if (!connected) return;
     const id = ++requestId.current;
-    try {
-      const { files } = await authFilesApi.list();
-      if (id !== requestId.current) return;
-      // 只有磁盘记录的凭据可能缺少流量字段，已有请求桶则需逐项校验。
-      if (
-        files.some(
-          (file) =>
-            file.recent_requests !== undefined && !isRecentRequestBucketList(file.recent_requests)
-        )
-      ) {
-        throw new TypeError('Invalid credential traffic response');
-      }
-      setAuthSnapshot({ scope, files, failed: false, updatedAt: Date.now() });
-    } catch (error) {
-      if (id === requestId.current) {
-        setAuthSnapshot((prev) =>
-          prev.scope === scope
-            ? { ...prev, failed: true }
-            : { scope, files: null, failed: true, updatedAt: 0 }
-        );
-      }
-      throw error;
-    }
-  }, [scope]);
+    const isCurrent = () => id === requestId.current && apiClient.isCurrentConnection(generation);
+    if (!isCurrent()) return;
+    return readTrafficWindow(refreshRecentRequests)
+      .then((first) =>
+        // 跨桶时只重读一次，网络失败等待下次手动或定时刷新。
+        first.windowMismatch && isCurrent() ? readTrafficWindow(refreshRecentRequests) : first
+      )
+      .then((next) => {
+        if (!isCurrent()) return;
+        setRead((previous) => {
+          const prior = previous?.generation === generation ? previous : undefined;
+          return {
+            ...next,
+            generation,
+            files: next.files ?? prior?.files ?? null,
+            snapshot: next.snapshot ?? prior?.snapshot ?? null,
+          };
+        });
+        if (!next.snapshot) throw new Error('Incomplete dashboard traffic');
+      });
+  }, [connected, generation, refreshRecentRequests]);
 
-  useInterval(() => void loadAuthFiles().catch(() => undefined), connected ? 240_000 : null);
+  useInterval(() => void loadTraffic().catch(() => undefined), connected ? 240_000 : null);
 
   const loadModels = useCallback(async () => {
     if (!connected || !apiBase) return;
@@ -236,89 +331,25 @@ export function useDashboardOverview() {
   useEffect(() => {
     if (!connected) return;
     void fetchConfig().catch(() => undefined);
-    void loadAuthFiles().catch(() => undefined);
+    void loadTraffic().catch(() => undefined);
     void loadModels();
-  }, [connected, fetchConfig, loadAuthFiles, loadModels]);
+    return () => {
+      requestId.current += 1;
+    };
+  }, [connected, fetchConfig, loadTraffic, loadModels]);
 
   const refresh = useCallback(async () => {
     if (!connected) return;
     const results = await Promise.allSettled([
       fetchConfig(undefined, true),
-      loadAuthFiles(),
+      loadTraffic(),
       loadModels(),
-      refreshRecentRequests(),
     ]);
     // Header refresh displays a localized error without echoing management payloads.
     if (results.some((result) => result.status === 'rejected')) throw new Error();
-  }, [connected, fetchConfig, loadAuthFiles, loadModels, refreshRecentRequests]);
+  }, [connected, fetchConfig, loadTraffic, loadModels]);
 
   const providerKeyCounts = useMemo(() => (config ? getProviderKeyCounts(config) : null), [config]);
-
-  const { traffic, providers } = useMemo(() => {
-    const accumulators = new Map<string, ProviderAccumulator>();
-    const allBucketGroups: RecentRequestBucket[][] = [];
-    const apiKeysFromUsage = new Set<string>();
-
-    const accumulatorFor = (providerId: string): ProviderAccumulator => {
-      const existing = accumulators.get(providerId);
-      if (existing) return existing;
-      const created = createAccumulator();
-      accumulators.set(providerId, created);
-      return created;
-    };
-
-    usageByProvider.forEach((entriesByKey, providerId) => {
-      const accumulator = accumulatorFor(providerId);
-      entriesByKey.forEach((entry, compositeKey) => {
-        const apiKey = apiKeyFromCompositeKey(compositeKey);
-        if (apiKey) {
-          apiKeysFromUsage.add(apiKey);
-        }
-        accumulator.credentials += 1;
-        if (entry.recentRequests.length > 0) {
-          accumulator.bucketGroups.push(entry.recentRequests);
-          allBucketGroups.push(entry.recentRequests);
-        }
-      });
-    });
-
-    (authFiles ?? []).forEach((file) => {
-      const accountType = String(file.account_type ?? '')
-        .trim()
-        .toLowerCase();
-      const account = String(file.account ?? '').trim();
-      // 已经由 api-key-usage 统计过的凭证不再重复计入
-      if (accountType === 'api_key' && account && apiKeysFromUsage.has(account)) {
-        return;
-      }
-
-      const accumulator = accumulatorFor(providerIdOfAuthFile(file));
-      const entry = normalizeRecentRequestUsageEntry(file);
-      accumulator.credentials += 1;
-      if (entry.recentRequests.length > 0) {
-        accumulator.bucketGroups.push(entry.recentRequests);
-        allBucketGroups.push(entry.recentRequests);
-      }
-    });
-
-    const providerRows: ProviderTraffic[] = Array.from(accumulators.entries())
-      .map(([id, accumulator]) => {
-        const summary = summarizeProviderTraffic(accumulator.bucketGroups);
-        return {
-          id,
-          credentials: accumulator.credentials,
-          ...summary,
-        };
-      })
-      .sort(
-        (a, b) => b.total - a.total || b.credentials - a.credentials || a.id.localeCompare(b.id)
-      );
-
-    return {
-      traffic: buildTrafficWindow(allBucketGroups),
-      providers: providerRows,
-    };
-  }, [usageByProvider, authFiles]);
 
   const credentials = useMemo<CredentialHealth | null>(() => {
     if (!authFiles) return null;
@@ -371,7 +402,8 @@ export function useDashboardOverview() {
     credentials,
     /** 首屏骨架的判定：配置与凭证都还没回来 */
     initialLoading: connected && !config && authFiles === null,
-    trafficUpdatedAt: Math.min(keysUpdatedAt, current?.updatedAt ?? 0),
+    trafficUpdatedAt: current?.snapshot?.updatedAt ?? 0,
+    windowMismatch: current?.windowMismatch ?? false,
     trafficState,
     keysFailed,
     filesFailed,

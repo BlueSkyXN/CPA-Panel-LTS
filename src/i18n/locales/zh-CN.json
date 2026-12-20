@@ -326,6 +326,7 @@
     "hero_verdict_partial": "仅部分流量可用",
     "hero_verdict_stale": "上次流量数据",
     "hero_verdict_unavailable": "流量数据不可用",
+    "traffic_window_mismatch": "流量统计的时间段不一致，请重试。",
     "traffic_failed": "无法刷新 {{sources}} 的请求数据",
     "traffic_updated": "更新于 {{time}}"
   },

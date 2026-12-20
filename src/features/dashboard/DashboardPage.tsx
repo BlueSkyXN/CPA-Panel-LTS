@@ -51,6 +51,7 @@ export function DashboardPage() {
     refresh,
     trafficState,
     trafficUpdatedAt,
+    windowMismatch,
     keysFailed,
     filesFailed,
   } = useDashboardOverview();
@@ -73,9 +74,12 @@ export function DashboardPage() {
     .join(' · ');
   const trafficNote = !connected
     ? t('common.disconnected')
-    : failedSources
-      ? t('dashboard.traffic_failed', { sources: failedSources })
-      : t('common.loading');
+    : windowMismatch
+      ? t('dashboard.traffic_window_mismatch')
+      : failedSources
+        ? t('dashboard.traffic_failed', { sources: failedSources })
+        : t('common.loading');
+  const canRetryTraffic = Boolean(failedSources) || windowMismatch;
 
   const windowLabel = useMemo(() => {
     if (traffic.windowMinutes <= 0) return DASH;
@@ -289,7 +293,7 @@ export function DashboardPage() {
             {heroMetaLine}
           </p>
           <div className={styles.heroActions} data-reveal>
-            {failedSources && (
+            {canRetryTraffic && (
               <button
                 type="button"
                 className={styles.primaryAction}
@@ -298,7 +302,7 @@ export function DashboardPage() {
                 {t('common.retry')}
               </button>
             )}
-            <Link to="/usage" className={failedSources ? styles.ghostAction : styles.primaryAction}>
+            <Link to="/usage" className={canRetryTraffic ? styles.ghostAction : styles.primaryAction}>
               {t('nav.usage_stats')}
             </Link>
             <Link to="/ai-providers" className={styles.ghostAction}>

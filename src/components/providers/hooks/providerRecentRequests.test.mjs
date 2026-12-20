@@ -31,7 +31,9 @@ test('reuses recent-request cache only within the same connection scope', () => 
   const first = controller.forScope('https://server.example.test', 'key-a');
 
   assert.equal(controller.forScope('https://server.example.test', 'key-a'), first);
-  assert.notEqual(controller.forScope('https://server.example.test', 'key-b'), first);
+  assert.notEqual(controller.forScope('https://server.example.test', 'key-a', 1), first);
+  const second = controller.forScope('https://server.example.test', 'key-a', 1);
+  assert.notEqual(controller.forScope('https://server.example.test', 'key-b', 1), second);
 });
 
 test('accepts an empty usage map and the Core recent-request response', async (t) => {

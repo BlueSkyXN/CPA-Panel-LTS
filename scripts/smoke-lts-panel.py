@@ -4440,11 +4440,15 @@ def run_traffic_recovery_smoke(context: Any, app_url: str) -> None:
     inherit_smoke_tab_session(context, probe)
     probe.set_default_timeout(15_000)
     failures = {"credentials": "offline", "api-keys": "offline"}
+    traffic: dict[str, Any] = {}
 
     def serve(route: Any) -> None:
-        failure = failures.get(route.request.url.rsplit("/", 1)[-1])
+        source = route.request.url.rsplit("/", 1)[-1]
+        failure = failures.get(source)
         headers = {"Access-Control-Allow-Origin": "*"}
-        if route.request.method != "GET" or not failure:
+        if route.request.method == "GET" and not failure and source in traffic:
+            route.fulfill(status=200, headers=headers, json=traffic[source])
+        elif route.request.method != "GET" or not failure:
             route.continue_()
         elif failure == "html":
             route.fulfill(status=200, headers=headers, content_type="text/html", body="<html>Login required</html>")
@@ -4485,6 +4489,44 @@ def run_traffic_recovery_smoke(context: Any, app_url: str) -> None:
         probe.get_by_role("button", name="Refresh", exact=True).first.click()
         probe.locator('[data-traffic-state="stale"]').wait_for()
         failures.clear()
+        # 两个来源跨过桶边界时，上一轮的 5 次不能加到新时段的 7 次上。
+        def bucket(start: int, count: int) -> dict[str, Any]:
+            return {"time": f"12:{start:02d}-12:{start + 10:02d}", "success": count, "failed": 0}
+
+        def keys(start: int, count: int) -> dict[str, Any]:
+            return {"codex": {"|fixture": {"success": count, "failed": 0,
+                    "recent_requests": [bucket(start, 0), bucket(start + 10, count)]}}}
+
+        def files(start: int, first: int, last: int) -> dict[str, Any]:
+            return {"files": [{"name": "fixture.json", "type": "codex",
+                    "recent_requests": [bucket(start, first), bucket(start + 10, last)]}]}
+
+        traffic.update({"credentials": files(0, 3, 5), "api-keys": keys(0, 0)})
+        retry = probe.get_by_role("button", name="Retry", exact=True)
+        retry.click()
+        probe.locator('[data-traffic-state="ready"]').wait_for()
+        figure.filter(has_text=re.compile(r'^8$')).wait_for()
+        bars = probe.locator('figure [role="button"][aria-label]')
+        bars.last.wait_for()
+        original = bars.last.get_attribute("aria-label")
+        traffic["api-keys"] = keys(10, 7)
+        failures["credentials"] = "offline"
+        probe.get_by_role("button", name="Refresh", exact=True).first.click()
+        probe.locator('[data-traffic-state="stale"]').wait_for()
+        if bars.last.get_attribute("aria-label") != original or figure.inner_text() != "8":
+            raise AssertionError("A failed refresh mixed new API traffic with old credential buckets")
+        failures.clear()
+        retry.click()
+        probe.get_by_text("Traffic time windows differ", exact=False).first.wait_for()
+        assert bars.last.get_attribute("aria-label") == original and figure.inner_text() == "8"
+        traffic["credentials"] = files(10, 5, 0)
+        retry.click()
+        probe.locator('[data-traffic-state="ready"]').wait_for()
+        figure.filter(has_text=re.compile(r'^12$')).wait_for()
+        assert "12:10-12:20, Success 5" in bars.first.get_attribute("aria-label")
+        assert "12:20-12:30, Success 7" in bars.last.get_attribute("aria-label")
+        traffic.clear()
+
         # A failed full-usage fetch cannot silently relabel recent activity as all-time totals.
         def unavailable(route: Any) -> None:
             if route.request.method == "GET":

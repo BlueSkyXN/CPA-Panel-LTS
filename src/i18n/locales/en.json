@@ -326,6 +326,7 @@
     "hero_verdict_partial": "Partial traffic data",
     "hero_verdict_stale": "Showing previous traffic",
     "hero_verdict_unavailable": "Traffic unavailable",
+    "traffic_window_mismatch": "Traffic time windows differ. Try refreshing again.",
     "traffic_failed": "Could not refresh requests for {{sources}}",
     "traffic_updated": "Updated {{time}}"
   },

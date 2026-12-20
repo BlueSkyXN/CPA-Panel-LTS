@@ -326,6 +326,7 @@
     "hero_verdict_partial": "僅有部分流量資料",
     "hero_verdict_stale": "上次的流量資料",
     "hero_verdict_unavailable": "無法取得流量資料",
+    "traffic_window_mismatch": "流量統計的時段不一致，請再試一次。",
     "traffic_failed": "無法更新 {{sources}} 的請求資料",
     "traffic_updated": "更新於 {{time}}"
   },
