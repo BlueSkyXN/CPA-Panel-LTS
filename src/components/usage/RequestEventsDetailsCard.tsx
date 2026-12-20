@@ -832,10 +832,7 @@ export function RequestEventsDetailsCard({
   const [executionFilter, setExecutionFilter] = useState<ExecutionFilter>({});
   const [cacheFilter, setCacheFilter] = useState(persisted.cache ?? ALL_FILTER);
   const supportsRequestedUltrafast = !querySession || querySession.service_tier_version === 2;
-  const reportProfile = useMemo(
-    () => preparePriceProfile(priceProfile, referenceNowMs || undefined),
-    [priceProfile, referenceNowMs]
-  );
+  const reportProfile = useMemo(() => preparePriceProfile(priceProfile), [priceProfile]);
   const unavailableTier = !supportsRequestedUltrafast && serviceTierFilter === SERVICE_TIER_FILTER_VALUES.ultrafast;
   const supportsCacheStates = !querySession || querySession.cache_observation_version === 1;
   const [cacheReadState, setCacheReadState] = useState((restoreCacheView ? persisted.cacheReadState : initialCacheReadState) ?? persisted.cacheReadState);

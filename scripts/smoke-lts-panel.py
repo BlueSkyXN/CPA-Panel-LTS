@@ -33,6 +33,7 @@ INDEX_HTML = DIST / "index.html"
 PRICING_FIXTURES = json.loads(
     (ROOT / "scripts/fixtures/usage-pricing-smoke.json").read_text(encoding="utf-8")
 )
+ULTRAFAST_PRICING_URL = "https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast"
 
 
 def find_free_port() -> int:
@@ -3184,6 +3185,7 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
             raise AssertionError("Empty usage unexpectedly produced usage-backed pricing rows")
 
         for model_name in [
+            "gpt-6.3-astra",
             "gpt-6.1-sol",
             "gpt-5.6-sol",
             "gpt-5.6-terra",
@@ -3202,7 +3204,10 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
             "grok-4.7",
             "grok-4.7-fast",
             "glm-5.3-flashx",
+            "glm-5.4",
             "gemini-4-argon",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
             "gpt-6.1-terra",
             # gpt-daybreak-blue-latest 是 gpt-5.6-sol 的官方弃用别名，
             # 目录按 canonicalModel 渲染，不再有独立行；别名解析与
@@ -3238,7 +3243,6 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
         for label, expected_rate in [
             ("Input", "$1.4"),
             ("Cached input", "$0.26"),
-            ("Cache write", "$0"),
             ("Output", "$4.4"),
         ]:
             actual_rate = (
@@ -3248,6 +3252,13 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 raise AssertionError(
                     f"GLM-5.2 {label} rate is {actual_rate!r}, expected {expected_rate!r}"
                 )
+        # Z.AI 按标准输入价计费建立缓存的新内容，目录不再把 GLM-5.2 的缓存写入写成免费。
+        glm_cache_write = glm_row.locator('td[data-label="Cache write"]')
+        if (
+            (glm_cache_write.locator("strong").text_content() or "") != "Auto / input rate"
+            or (glm_cache_write.locator("small").text_content() or "") != "$1.4"
+        ):
+            raise AssertionError("GLM-5.2 Cache write did not inherit the Input rate")
         if "Unavailable" not in (
             glm_row.locator('td[data-label="Fast policies"]').text_content() or ""
         ):
@@ -3268,26 +3279,30 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
         ):
             raise AssertionError("GLM-5.2 Model notes does not point to the model overview")
 
-        for model_name, expected_rates, expected_source in [
+        for model_name, expected_rates, expected_source, expected_notes in [
             (
                 "kimi-k3",
                 {"Input": "$3", "Cached input": "$0.3", "Output": "$15"},
                 "https://platform.kimi.ai/docs/pricing/chat-k3",
+                "https://platform.kimi.ai/docs/guide/kimi-k3-quickstart",
             ),
             (
                 "kimi-k3-256k",
                 {"Input": "$1.5", "Cached input": "$0.15", "Output": "$7.5"},
+                "https://www.kimi.com/code/docs/en/",
                 "https://platform.kimi.ai/docs/pricing/chat-k3",
             ),
             (
                 "kimi-k2.7-code",
                 {"Input": "$0.95", "Cached input": "$0.19", "Output": "$4"},
                 "https://platform.kimi.ai/docs/pricing/chat-k27-code",
+                "https://platform.kimi.ai/docs/guide/kimi-k2-7-code-quickstart",
             ),
             (
                 "kimi-k2.7-code-highspeed",
                 {"Input": "$1.9", "Cached input": "$0.38", "Output": "$8"},
                 "https://platform.kimi.ai/docs/pricing/chat-k27-code",
+                "https://platform.kimi.ai/docs/guide/kimi-k2-7-code-quickstart",
             ),
         ]:
             kimi_row = catalog.locator(
@@ -3326,8 +3341,16 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 != expected_source
             ):
                 raise AssertionError(f"{model_name} Official source does not point to Kimi pricing")
+            if (
+                kimi_row.locator('[data-testid="pricing-notes-source"]').get_attribute("href")
+                != expected_notes
+            ):
+                raise AssertionError(f"{model_name} Model notes does not point to the Kimi reference page")
+            if model_name == "kimi-k3-256k" and "Estimated from kimi-k3" not in kimi_row.inner_text():
+                raise AssertionError("Kimi K3 256K lost the quota-based estimate note")
 
         for model_name, expected_aliases in [
+            ("gemini-3.8-flash", ["gemini-3.8-flash-high", "gemini-3.8-flash-tiered"]),
             ("kimi-k3", ["k3"]),
             ("kimi-k3-256k", ["k3-256k"]),
             ("kimi-k2.7-code", ["kimi-for-coding"]),
@@ -3346,15 +3369,78 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 if alias not in model_text:
                     raise AssertionError(f"{model_name} catalog row is missing alias {alias}")
 
-        for model_name in ["gemini-4-argon", "gemini-4-carbon"]:
+        for model_name, expected_rates in [
+            ("gemini-4-argon", {"Input": "$4", "Cached input": "$0.2", "Output": "$20"}),
+            ("gemini-4-carbon", {"Input": "$4", "Cached input": "$0.2", "Output": "$20"}),
+            # Gemini 4 与 3.8 Flash 都按常规标准价，促销期价格不单独编码。
+            ("gemini-3.8-flash", {"Input": "$1.5", "Cached input": "$0.15", "Output": "$7.5"}),
+            ("gemini-3.5-flash-lite", {"Input": "$0.3", "Cached input": "$0.03", "Output": "$2.5"}),
+        ]:
             row = catalog.locator(
                 f'[data-testid="preset-pricing-model"][data-model="{model_name}"] '
                 'tr[data-context-band="short"]'
             )
-            for label, expected_rate in [("Input", "$4"), ("Cached input", "$0.2"), ("Output", "$20")]:
+            for label, expected_rate in expected_rates.items():
                 actual_rate = row.locator(f'td[data-label="{label}"] strong').inner_text()
                 if actual_rate != expected_rate:
                     raise AssertionError(f"{model_name} {label}: {actual_rate!r}, expected {expected_rate!r}")
+            if (
+                row.locator('[data-testid="pricing-official-source"]').get_attribute("href")
+                != f"https://aistudio.google.com/docs/pricing#{model_name}"
+            ):
+                raise AssertionError(f"{model_name} Official source does not point to Google AI Studio pricing")
+
+        # GLM-5.4 与 GLM-5.3 同价；缓存写入保持 Auto，官方没有 Fast 档。
+        glm54_model = catalog.locator(
+            '[data-testid="preset-pricing-model"][data-model="glm-5.4"]'
+        )
+        if glm54_model.locator("tr").count() != 1:
+            raise AssertionError("GLM-5.4 catalog did not render a single standard row")
+        glm54_row = glm54_model.locator('tr[data-context-band="short"]')
+        for label, expected_rate in [
+            ("Input", "$1.4"),
+            ("Cached input", "$0.26"),
+            ("Output", "$4.4"),
+        ]:
+            actual_rate = (
+                glm54_row.locator(f'td[data-label="{label}"] strong').first.text_content() or ""
+            )
+            if actual_rate != expected_rate:
+                raise AssertionError(
+                    f"GLM-5.4 {label} rate is {actual_rate!r}, expected {expected_rate!r}"
+                )
+        glm54_cache_write = glm54_row.locator('td[data-label="Cache write"]')
+        if (
+            (glm54_cache_write.locator("strong").text_content() or "") != "Auto / input rate"
+            or (glm54_cache_write.locator("small").text_content() or "") != "$1.4"
+        ):
+            raise AssertionError("GLM-5.4 Cache write did not inherit the Input rate")
+        if "Unavailable" not in (
+            glm54_row.locator('td[data-label="Fast policies"]').text_content() or ""
+        ):
+            raise AssertionError("GLM-5.4 row did not expose Fast as unavailable")
+        if "glm-5.4-1m" not in (glm54_model.inner_text() or ""):
+            raise AssertionError("GLM-5.4 catalog row is missing alias glm-5.4-1m")
+        glm54_official = glm54_row.locator('[data-testid="pricing-official-source"]')
+        if (
+            (glm54_official.text_content() or "").strip() != "Official source"
+            or glm54_official.get_attribute("href") != "https://docs.z.ai/guides/overview/pricing"
+        ):
+            raise AssertionError("GLM-5.4 Official source does not point to the Z.AI pricing table")
+
+        # 与 AgentLedger 价格表同步的 tx- 路由名沿用对应 DeepSeek 官方价。
+        for model_name, expected_alias in [
+            ("deepseek-flash", "tx-deepseek-v4-1-flash"),
+            ("deepseek-v4-pro", "tx-deepseek-v4-pro"),
+        ]:
+            deepseek_text = (
+                catalog.locator(
+                    f'[data-testid="preset-pricing-model"][data-model="{model_name}"]'
+                ).inner_text()
+                or ""
+            )
+            if expected_alias not in deepseek_text:
+                raise AssertionError(f"{model_name} catalog row is missing alias {expected_alias}")
 
         anthropic_source = "https://platform.claude.com/docs/en/about-claude/pricing"
         anthropic_notes = (
@@ -3411,6 +3497,11 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 "claude-fable-5",
                 [],
                 {"Input": "$10", "Cached input": "$1", "Cache write": "$12.5", "Output": "$50"},
+            ),
+            (
+                "claude-fable-5-2",
+                ["claude-fable-5.2"],
+                {"Input": "$8", "Cached input": "$0.2", "Cache write": "$10", "Output": "$40"},
             ),
         ]:
             claude_model = catalog.locator(
@@ -3568,7 +3659,7 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                     "short": {"Input": "$4", "Cached input": "$1", "Output": "$12"},
                     "long": {"Input": "$6", "Cached input": "$1.5", "Output": "$18"},
                 },
-                "https://docs.x.ai/developers/pricing#grok-47-fast-pricing-cursor-and-grok-build-only",
+                "https://docs.x.ai/developers/pricing#grok-47-fast-pricing-grok-build-only",
             ),
         ]:
             grok_new = catalog.locator(
@@ -3609,7 +3700,8 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                         f"{grok_new_model} {band} row did not expose Fast as unavailable"
                     )
 
-            threshold = "200,001" if grok_new_model == "grok-4.7-fast" else "200,000"
+            # 官方措辞是提示词达到 200K 即提价，grok-4.7-fast 与其他 Grok 型号共用含边界的门槛。
+            threshold = "200,000"
             if threshold not in grok_new.inner_text():
                 raise AssertionError(
                     f"{grok_new_model} catalog did not expose the exact {threshold} pricing threshold"
@@ -3669,8 +3761,8 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
 
         sol_model = catalog.locator('[data-testid="preset-pricing-model"][data-model="gpt-5.6-sol"]')
         for band, expected_rates in [
-            ("short", {"Input": "$4", "Cached input": "$0.4", "Cache write": "$5", "Output": "$20"}),
-            ("long", {"Input": "$8", "Cached input": "$0.8", "Cache write": "$10", "Output": "$30"}),
+            ("short", {"Input": "$5", "Cached input": "$0.5", "Cache write": "$6.25", "Output": "$30"}),
+            ("long", {"Input": "$10", "Cached input": "$1", "Cache write": "$12.5", "Output": "$45"}),
         ]:
             sol_row = sol_model.locator(f'tr[data-context-band="{band}"]')
             for label, expected_rate in expected_rates.items():
@@ -3698,6 +3790,37 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
             fast_text = sol61_row.locator('td[data-label="Fast policies"]').inner_text()
             if "API explicit rates" not in fast_text or expected_fast not in fast_text:
                 raise AssertionError(f"GPT-6.1 Sol {band} lost exact Fast prices: {fast_text!r}")
+
+        for model_name in ["gpt-6.2-sol", "gpt-6.2-astra"]:
+            uf_links = catalog.locator(
+                f'[data-testid="preset-pricing-model"][data-model="{model_name}"] '
+                f'a[href="{ULTRAFAST_PRICING_URL}"]'
+            )
+            if uf_links.all_inner_texts() != ["Official API ×6", "Official API ×6"]:
+                raise AssertionError(f"{model_name} must show the regular UF multiplier in both bands")
+
+        # GPT-6.3 Astra 支持 Fast，不支持 Ultrafast。
+        astra63_model = catalog.locator(
+            '[data-testid="preset-pricing-model"][data-model="gpt-6.3-astra"]'
+        )
+        for band, expected_rates, expected_fast in [
+            ("short", {"Input": "$8", "Cached input": "$0.4", "Cache write": "$10", "Output": "$40"},
+             "In $16 · Cached $0.8 · Write $20 · Out $80"),
+            ("long", {"Input": "$16", "Cached input": "$0.8", "Cache write": "$20", "Output": "$60"},
+             "In $32 · Cached $1.6 · Write $40 · Out $120"),
+        ]:
+            astra63_row = astra63_model.locator(f'tr[data-context-band="{band}"]')
+            for label, expected_rate in expected_rates.items():
+                actual = astra63_row.locator(f'td[data-label="{label}"] strong').inner_text()
+                if actual != expected_rate:
+                    raise AssertionError(f"GPT-6.3 Astra {band} {label}: {actual!r}")
+            fast_text = astra63_row.locator('td[data-label="Fast policies"]').inner_text()
+            if "API explicit rates" not in fast_text or expected_fast not in fast_text:
+                raise AssertionError(f"GPT-6.3 Astra {band} lost exact Fast prices: {fast_text!r}")
+        if "272,001" not in astra63_model.inner_text():
+            raise AssertionError("GPT-6.3 Astra catalog did not expose the 272K long-context threshold")
+        if astra63_model.locator(f'a[href="{ULTRAFAST_PRICING_URL}"]').count() != 0:
+            raise AssertionError("GPT-6.3 Astra exposed an Ultrafast multiplier without an official card")
 
         long_context_cell_text = (
             catalog.locator(
@@ -3985,9 +4108,9 @@ def run_usage_pricing_smoke(page: Any) -> None:
         """() => JSON.parse(localStorage.getItem('cli-proxy-model-prices-v3'))
           .overrides['gpt-5.6-sol'].fast"""
     )
-    if stored_fast.get("long") != {"input": 16, "cachedInput": 0.07, "cacheWrite": 20, "output": 60}:
+    if stored_fast.get("long") != {"input": 20, "cachedInput": 0.07, "cacheWrite": 25, "output": 90}:
         raise AssertionError(f"Editor lost independent Fast long prices: {stored_fast!r}")
-    if stored_fast.get("short") != {"input": 8, "cachedInput": 0.8, "cacheWrite": 10, "output": 40}:
+    if stored_fast.get("short") != {"input": 10, "cachedInput": 1, "cacheWrite": 12.5, "output": 60}:
         raise AssertionError(f"Editing Fast long prices changed short rates: {stored_fast!r}")
     with page.expect_download() as explicit_download:
         page.get_by_role("button", name="Export profile", exact=True).click()
@@ -4064,6 +4187,8 @@ def run_usage_pricing_smoke(page: Any) -> None:
 
     imported_profile = json.loads(json.dumps(exported_profile))
     imported_profile.setdefault("aliases", {})["vendor/unmatched-model"] = "gpt-5.4"
+    # 即使别名与未出现在当前用量里的正式型号重名，也能继续编辑其他型号。
+    imported_profile["aliases"]["glm-5.4"] = "glm-5.3"
     page.locator('input[type="file"][accept*="json"]').set_input_files(
         {
             "name": "pricing-profile-v3.json",
@@ -4077,6 +4202,14 @@ def run_usage_pricing_smoke(page: Any) -> None:
     page.get_by_text("Pricing profile imported", exact=True).last.wait_for()
     if "Alias" not in unmatched_row.inner_text():
         raise AssertionError("Imported pricing alias was not applied")
+    gpt56_row.click()
+    editor.get_by_role("heading", name="gpt-5.6-sol", exact=True).wait_for()
+    if editor.get_by_role("button", name="Save", exact=True).is_disabled():
+        raise AssertionError("A shadowed alias blocked edits to another model")
+    if page.evaluate(
+        "() => 'glm-5.4' in JSON.parse(localStorage.getItem('cli-proxy-model-prices-v3')).aliases"
+    ):
+        raise AssertionError("A canonical preset kept a conflicting alias after import")
 
     page.get_by_role("button", name="Restore all defaults", exact=True).click()
     reset_dialog = page.get_by_role("dialog", name="Restore all preset prices")

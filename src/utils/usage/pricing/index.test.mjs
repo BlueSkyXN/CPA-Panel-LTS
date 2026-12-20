@@ -18,7 +18,10 @@ const approx = (actual, expected) =>
 
 test('catalog is versioned, self-describing, exact, and keeps provider rate boundaries explicit', () => {
   const sol = pricing.findCatalogEntry('gpt-5.6-sol');
-  assert.equal(pricing.PRICE_CATALOG_AS_OF, '2026-12-02');
+  const dates = pricing.PRICE_CATALOG.map((entry) => entry.asOf);
+  for (const date of dates) assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(pricing.PRICE_CATALOG_AS_OF, dates.sort().at(-1));
+  assert.equal(pricing.PRICE_CATALOG_VERSION, `api-${pricing.PRICE_CATALOG_AS_OF}`);
   assert.equal(sol.currency, 'USD');
   assert.deepEqual(sol.aliases, ['gpt-5.6', 'gpt-daybreak-blue-latest']);
   assert.equal(sol.sourceUrl, 'https://developers.openai.com/api/docs/pricing');
@@ -69,14 +72,13 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
   assert.deepEqual(glm.standard.short, {
     input: 1.4,
     cachedInput: 0.26,
-    cacheWrite: 0,
     output: 4.4,
   });
   assert.equal(glm.standard.long, undefined);
   assert.equal(glm.fast, undefined);
   assert.equal(glm.sourceUrl, 'https://docs.z.ai/guides/overview/pricing');
   assert.equal(glm.pricingNotesUrl, 'https://docs.z.ai/guides/llm/glm-5.2');
-  assert.equal(glm.asOf, '2026-07-22');
+  assert.equal(glm.asOf, '2026-12-20');
 
   for (const [modelName, rates, sourceUrl, notesUrl, aliases] of [
     [
@@ -85,13 +87,6 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
       'https://platform.kimi.ai/docs/pricing/chat-k3',
       'https://platform.kimi.ai/docs/guide/kimi-k3-quickstart',
       ['k3'],
-    ],
-    [
-      'kimi-k3-256k',
-      { input: 1.5, cachedInput: 0.15, output: 7.5 },
-      'https://platform.kimi.ai/docs/pricing/chat-k3',
-      'https://platform.kimi.ai/docs/guide/kimi-k3-quickstart',
-      ['k3-256k'],
     ],
     [
       'kimi-k2.7-code',
@@ -118,6 +113,17 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
     assert.equal(entry.pricingNotesUrl, notesUrl);
     assert.equal(entry.asOf, '2026-07-28');
   }
+
+  // Kimi Code Plan 的 k3-256k 消耗约为 k3 一半的额度，按 kimi-k3 官方 API 价减半估算。
+  const kimiK3256k = pricing.findCatalogEntry('kimi-k3-256k');
+  assert.deepEqual(kimiK3256k.aliases, ['k3-256k']);
+  assert.deepEqual(kimiK3256k.standard.short, { input: 1.5, cachedInput: 0.15, output: 7.5 });
+  assert.equal(kimiK3256k.standard.long, undefined);
+  assert.equal(kimiK3256k.fast, undefined);
+  assert.equal(kimiK3256k.sourceUrl, 'https://www.kimi.com/code/docs/en/');
+  assert.equal(kimiK3256k.quotaEstimateFrom, 'kimi-k3');
+  assert.equal(kimiK3256k.pricingNotesUrl, 'https://platform.kimi.ai/docs/pricing/chat-k3');
+  assert.equal(kimiK3256k.asOf, '2026-12-20');
 
   const grok = pricing.findCatalogEntry('grok-4.5');
   assert.equal(grok.currency, 'USD');
@@ -184,15 +190,15 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
   assert.deepEqual(grok47Fast.aliases, ['grok-4.7-build-fast']);
   assert.deepEqual(grok47Fast.standard.short, { input: 4, cachedInput: 1, output: 12 });
   assert.deepEqual(grok47Fast.standard.long, {
-    thresholdTokens: 200_001,
+    thresholdTokens: 200_000,
     basis: 'inputTokens',
     appliesTo: 'entireRequest',
     rates: { input: 6, cachedInput: 1.5, output: 18 },
   });
   assert.equal(grok47Fast.fast, undefined);
-  assert.equal(grok47Fast.sourceUrl, 'https://docs.x.ai/developers/pricing#grok-47-fast-pricing-cursor-and-grok-build-only');
+  assert.equal(grok47Fast.sourceUrl, 'https://docs.x.ai/developers/pricing#grok-47-fast-pricing-grok-build-only');
   assert.equal(grok47Fast.pricingNotesUrl, undefined);
-  assert.equal(grok47Fast.asOf, '2026-10-13');
+  assert.equal(grok47Fast.asOf, '2026-12-20');
 
   const doubao = pricing.findCatalogEntry('doubao-seed-2.1-pro');
   assert.equal(doubao.currency, 'USD');
@@ -215,9 +221,9 @@ test('catalog is versioned, self-describing, exact, and keeps provider rate boun
   assert.deepEqual(doubaoEstimate.rates, { input: 0.882, cachedInput: 0.176, output: 4.412 });
 });
 
-test('September GPT-5.6 rates price Standard and Fast in both context bands', () => {
+test('GPT-5.6 list rates price Standard and Fast in both context bands', () => {
   for (const [model, short, long] of [
-    ['gpt-5.6-sol', [4, 0.4, 5, 20], [8, 0.8, 10, 30]],
+    ['gpt-5.6-sol', [5, 0.5, 6.25, 30], [10, 1, 12.5, 45]],
     ['gpt-5.6-terra', [2, 0.2, 2.5, 12], [4, 0.4, 5, 18]],
     ['gpt-5.6-luna', [0.2, 0.02, 0.25, 1.2], [0.4, 0.04, 0.5, 1.8]],
   ]) {
@@ -250,8 +256,10 @@ test('September GPT-5.6 rates price Standard and Fast in both context bands', ()
 });
 
 test('Sol pricing update preserves saved old rates instead of treating them as current presets', () => {
+  // 已结束的促销价曾被保存为自定义价格；目录恢复常规价后，它仍是用户钉住的旧价，
+  // 不得被当成与当前预设等价而清除。
   const { profile } = pricing.migrateModelPricesV2ToV3({
-    'gpt-5.6-sol': { prompt: 5, cache: 0.5, cacheWrite: 6.25, completion: 30 },
+    'gpt-5.6-sol': { prompt: 4, cache: 0.4, cacheWrite: 5, completion: 20 },
   });
   const before = JSON.stringify(profile);
   const estimate = pricing.estimateUsageCost('gpt-5.6-sol', {
@@ -259,9 +267,19 @@ test('Sol pricing update preserves saved old rates instead of treating them as c
     cache_read_tokens: 30_000, cache_creation_tokens: 40_000,
   }, profile, tier());
   assert.equal(estimate.modelMatch, 'custom');
-  approx(estimate.amount, 3.915);
+  approx(estimate.amount, 2.732);
   assert.deepEqual(pricing.restorePresetEquivalentOverrides(profile).restoredModels, []);
   assert.equal(JSON.stringify(profile), before);
+
+  // 促销前保存的常规价现在与预设等价，只能由用户显式恢复。
+  const listPrice = pricing.migrateModelPricesV2ToV3({
+    'gpt-5.6-sol': { prompt: 5, cache: 0.5, cacheWrite: 6.25, completion: 30 },
+  }).profile;
+  approx(pricing.estimateUsageCost('gpt-5.6-sol', {
+    input_tokens: 200_000, output_tokens: 100_000,
+    cache_read_tokens: 30_000, cache_creation_tokens: 40_000,
+  }, listPrice, tier()).amount, 3.915);
+  assert.deepEqual(pricing.restorePresetEquivalentOverrides(listPrice).restoredModels, ['gpt-5.6-sol']);
 });
 
 test('GPT-5.3 Codex Spark is a free preset across every billable token category', () => {
@@ -441,10 +459,10 @@ test('v2 migration preserves Auto cache-write, explicit zero, and old string val
 test('v2 migration preserves matching rates until the user explicitly restores complete presets', () => {
   const { profile } = pricing.migrateModelPricesV2ToV3({
     'gpt-5.6-sol': {
-      prompt: 4,
-      completion: 20,
-      cache: 0.4,
-      cacheWrite: 5,
+      prompt: 5,
+      completion: 30,
+      cache: 0.5,
+      cacheWrite: 6.25,
     },
     'gpt-5.4': {
       prompt: 2.5,
@@ -471,7 +489,7 @@ test('v2 migration preserves matching rates until the user explicitly restores c
   assert.deepEqual(pricing.resolvePriceProfile('gpt-5.6-sol', recovery.profile).fast, pricing.findCatalogEntry('gpt-5.6-sol').fast);
   assert.equal(
     pricing.resolvePriceProfile('gpt-5.6-sol', recovery.profile).standard.long.rates.output,
-    30
+    45
   );
 });
 
@@ -482,7 +500,7 @@ test('preset-equivalent v3 recovery is opt-in and preserves real custom override
     overrides: {
       'gpt-5.6-sol': {
         standard: {
-          short: { input: 4, cachedInput: 0.4, cacheWrite: 5, output: 20 },
+          short: { input: 5, cachedInput: 0.5, cacheWrite: 6.25, output: 30 },
         },
       },
       'gpt-5.6-terra': {
@@ -696,7 +714,7 @@ test('normalization keeps the GPT long-context assumption backward compatible', 
   assert.deepEqual(invalidFast.warnings, ['fast-long-context-invalid']);
 });
 
-test('GLM-5.2 keeps official Standard rates and explicit free cache write', () => {
+test('GLM-5.2 keeps official Standard rates and bills cache writes at the Input rate', () => {
   const estimate = pricing.estimateUsageCost(
     'glm-5.2',
     {
@@ -711,13 +729,13 @@ test('GLM-5.2 keeps official Standard rates and explicit free cache write', () =
 
   assert.equal(estimate.status, 'priced');
   assert.equal(estimate.contextBand, 'short');
+  // Z.AI 按标准输入价计费建立缓存的新内容；存储费限时免费不属于缓存写入。
   assert.deepEqual(estimate.rates, {
     input: 1.4,
     cachedInput: 0.26,
-    cacheWrite: 0,
     output: 4.4,
   });
-  approx(estimate.amount, 5.152);
+  approx(estimate.amount, 5.572);
 });
 
 test('GLM-5.3 models use list prices, exact aliases and inherited cache-write rates', () => {
@@ -925,12 +943,12 @@ test('Grok 4.3 and Grok 4.7 switch the entire request to long-context rates at 2
   }
 });
 
-test('Grok 4.7 Fast changes rates strictly above 200K prompt tokens without implying API Priority', () => {
+test('Grok 4.7 Fast changes rates once prompt tokens reach 200K without implying API Priority', () => {
   const shortRates = { input: 4, cachedInput: 1, output: 12 };
   const longRates = { input: 6, cachedInput: 1.5, output: 18 };
   for (const [inputTokens, contextBand, rates] of [
     [199_999, 'short', shortRates],
-    [200_000, 'short', shortRates],
+    [200_000, 'long', longRates],
     [200_001, 'long', longRates],
   ]) {
     const estimate = pricing.estimateUsageCost(
@@ -1034,7 +1052,7 @@ test('cost uses the normalized cache split and honors Auto versus explicit free 
     cacheWriteTokens: 40_000,
     promptTokens: 130_000,
   });
-  approx(preset.amount, 2.732);
+  approx(preset.amount, 3.915);
 
   const auto = pricing.migrateModelPricesV2ToV3({
     local: { prompt: 10, completion: 20, cache: 1 },
@@ -1044,6 +1062,32 @@ test('cost uses the normalized cache split and honors Auto versus explicit free 
   }).profile;
   approx(pricing.estimateUsageCost('local', usage, auto, tier()).amount, 3.73);
   approx(pricing.estimateUsageCost('local', usage, free, tier()).amount, 3.33);
+});
+
+test('canonical model names discard shadowed aliases without blocking other price edits', () => {
+  const profile = pricing.createDefaultPriceProfileV3();
+  profile.aliases = {
+    ' GLM-5.4 ': 'glm-5.3',
+    'gpt-6.3-astra': 'gpt-6.2-astra',
+    'gemini-3.5-flash-lite': 'gemini-3.8-flash',
+    'glm-5.4-1m': 'glm-5.2',
+    'team/sol': 'gpt-5.6-sol',
+  };
+  profile.overrides['gpt-6.3-astra'] = { standard: { short: { input: 9, cachedInput: 1, output: 42 } } };
+  const original = JSON.stringify(profile);
+  const normalized = pricing.normalizePriceProfileV3(profile);
+  assert.deepEqual(normalized.warnings, []);
+  assert.deepEqual(normalized.profile.aliases, { 'glm-5.4-1m': 'glm-5.2', 'team/sol': 'gpt-5.6-sol' });
+  assert.equal(pricing.resolvePriceProfile('glm-5.4', normalized.profile).modelMatch, 'preset');
+  assert.equal(pricing.resolvePriceProfile('glm-5.4-1m', normalized.profile).resolvedModel, 'glm-5.2');
+  assert.equal(pricing.resolvePriceProfile('gpt-6.3-astra', normalized.profile).standard.short.input, 9);
+  const imported = pricing.importPriceProfileV3(original);
+  assert.equal(imported.valid, true);
+  assert.deepEqual(imported.profile, normalized.profile);
+  assert.equal(JSON.stringify(profile), original);
+  imported.profile.overrides['gpt-5.6-sol'] = { standard: { short: { input: 1, cachedInput: 0, output: 2 } } };
+  assert.equal(pricing.preflightPriceProfileImportV3(imported.profile).valid, true);
+  assert.deepEqual(JSON.parse(pricing.serializePriceProfileV3(imported.profile)), imported.profile);
 });
 
 test('strict import preflight rejects damaged data, alias collisions, and invalid targets; roundtrip stays valid', () => {
@@ -1233,7 +1277,7 @@ test('Astra pricing is exact and keeps other provider verification dates unchang
   assert.equal(pricing.findCatalogEntry('gpt-6-astra-preview'), null);
   assert.equal(pricing.findCatalogEntry('tenant/gpt-6-astra'), astra);
   assert.equal(pricing.findCatalogEntry('gpt-6–astra'), null);
-  assert.equal(pricing.findCatalogEntry('gpt-5.6-sol').asOf, '2026-10-03');
+  assert.equal(pricing.findCatalogEntry('gpt-5.6-terra').asOf, '2026-10-03');
 });
 
 test('Astra long pricing starts above 272K and uses total input including cache', () => {
@@ -1436,7 +1480,7 @@ test('November 2026 catalog additions price the previously unmatched models', ()
 
   for (const [model, short, long] of [
     ['gpt-6.1-terra', [1, 0.05, 1.25, 5], [2, 0.1, 2.5, 7.5]],
-    ['gpt-daybreak-blue-latest', [4, 0.4, 5, 20], [8, 0.8, 10, 30]],
+    ['gpt-daybreak-blue-latest', [5, 0.5, 6.25, 30], [10, 1, 12.5, 45]],
   ]) {
     for (const [input, band, rates] of [[200_000, 'short', short], [300_000, 'long', long]]) {
       const estimate = pricing.estimateUsageCost(model, {
@@ -1477,15 +1521,12 @@ test('November 2026 catalog additions price the previously unmatched models', ()
   assert.equal(alias.modelMatch, 'alias');
   assert.equal(alias.resolvedModel, 'grok-4.7-fast');
   assert.deepEqual(alias.rates, { input: 4, cachedInput: 1, output: 12 });
-  const longAlias = pricing.estimateUsageCost('grok-4.7-build-fast', {
+  // 官方措辞是提示词达到 200K 即提价，别名与规范型号共用含边界的门槛。
+  const atThreshold = pricing.estimateUsageCost('grok-4.7-build-fast', {
     input_tokens: 200_000, output_tokens: 10_000,
   }, undefined, tier());
-  assert.equal(longAlias.contextBand, 'short');
-  const above = pricing.estimateUsageCost('grok-4.7-build-fast', {
-    input_tokens: 200_001, output_tokens: 10_000,
-  }, undefined, tier());
-  assert.equal(above.contextBand, 'long');
-  assert.deepEqual(above.rates, { input: 6, cachedInput: 1.5, output: 18 });
+  assert.equal(atThreshold.contextBand, 'long');
+  assert.deepEqual(atThreshold.rates, { input: 6, cachedInput: 1.5, output: 18 });
 });
 
 test('GPT-6.2 prices both Standard and Fast bands above the full-input 272K boundary', () => {
@@ -1516,6 +1557,91 @@ test('GPT-6.2 prices both Standard and Fast bands above the full-input 272K boun
   }
 });
 
+test('December 2026 catalog additions price GPT-6.3 Astra, GLM-5.4 and Gemini 3.5 Flash-Lite', () => {
+  const astra = pricing.findCatalogEntry('gpt-6.3-astra');
+  assert.deepEqual(astra.aliases, []);
+  assert.equal(astra.asOf, '2026-12-20');
+  assert.equal(astra.sourceUrl, 'https://developers.openai.com/api/docs/pricing');
+  assert.equal(astra.ultrafast, undefined);
+  for (const [tierName, shortRates, longRates] of [
+    ['std', [8, 0.4, 10, 40], [16, 0.8, 20, 60]],
+    ['fast', [16, 0.8, 20, 80], [32, 1.6, 40, 120]],
+  ]) {
+    for (const [inputTokens, contextBand, expected] of [
+      [272_000, 'short', shortRates],
+      [272_001, 'long', longRates],
+    ]) {
+      const estimate = pricing.estimateUsageCost(
+        'gpt-6.3-astra',
+        { input_tokens: inputTokens, cache_read_tokens: 60_000, cache_creation_tokens: 12_000, output_tokens: 100 },
+        undefined,
+        tier(tierName)
+      );
+      const [input, cachedInput, cacheWrite, output] = expected;
+      assert.equal(estimate.status, 'priced');
+      assert.equal(estimate.modelMatch, 'preset');
+      assert.equal(estimate.contextBand, contextBand);
+      assert.deepEqual(estimate.rates, { input, cachedInput, cacheWrite, output });
+      approx(estimate.amount, ((inputTokens - 72_000) * input + 60_000 * cachedInput +
+        12_000 * cacheWrite + 100 * output) / 1_000_000);
+    }
+  }
+  // 官方 Ultrafast 价表未列出 GPT-6.3 Astra，UF 请求保留为 unsupported，不按 6 倍外推。
+  const ultrafast = pricing.estimateUsageCost(
+    'gpt-6.3-astra', { input_tokens: 1000 }, undefined, tier('ultrafast', 'request')
+  );
+  assert.equal(ultrafast.status, 'unsupported');
+  assert.equal(ultrafast.amount, null);
+
+  const glm54 = pricing.findCatalogEntry('glm-5.4');
+  assert.deepEqual(glm54.aliases, ['glm-5.4-1m']);
+  assert.deepEqual(glm54.standard.short, pricing.findCatalogEntry('glm-5.3').standard.short);
+  assert.equal(glm54.standard.long, undefined);
+  assert.equal(glm54.fast, undefined);
+  assert.equal(glm54.asOf, '2026-12-20');
+  assert.equal(glm54.sourceUrl, 'https://docs.z.ai/guides/overview/pricing');
+  const glmAlias = pricing.estimateUsageCost('zai/glm-5.4-1m', {
+    input_tokens: 1_000_000, cache_read_tokens: 200_000, output_tokens: 1_000_000,
+  }, undefined, tier());
+  assert.equal(glmAlias.status, 'priced');
+  assert.equal(glmAlias.modelMatch, 'alias');
+  assert.equal(glmAlias.resolvedModel, 'glm-5.4');
+  assert.equal(glmAlias.rates.cacheWrite, undefined);
+  approx(glmAlias.amount, 0.8 * 1.4 + 0.2 * 0.26 + 4.4);
+
+  const flashLite = pricing.findCatalogEntry('gemini-3.5-flash-lite');
+  assert.deepEqual(flashLite.standard.short, { input: 0.3, cachedInput: 0.03, output: 2.5 });
+  assert.equal(flashLite.standard.long, undefined);
+  assert.equal(flashLite.asOf, '2026-12-20');
+  assert.equal(flashLite.sourceUrl, 'https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite');
+  const flashLiteCost = pricing.estimateUsageCost('gemini-3.5-flash-lite', {
+    input_tokens: 2_000_000, cache_read_tokens: 1_000_000, output_tokens: 1_000_000,
+  }, undefined, tier());
+  assert.equal(flashLiteCost.contextBand, 'short');
+  approx(flashLiteCost.amount, 2.83);
+});
+
+test('Core model aliases use exact preset rates and inherit canonical overrides', () => {
+  for (const [alias, model, rates] of [
+    ['claude-fable-5.2', 'claude-fable-5-2', { input: 8, cachedInput: 0.2, cacheWrite: 10, output: 40 }],
+    ['gemini-3.8-flash-high', 'gemini-3.8-flash', { input: 1.5, cachedInput: 0.15, output: 7.5 }],
+    ['gemini-3.8-flash-tiered', 'gemini-3.8-flash', { input: 1.5, cachedInput: 0.15, output: 7.5 }],
+  ]) {
+    const profile = pricing.createDefaultPriceProfileV3();
+    const tokens = { input_tokens: 100_000, output_tokens: 10_000 };
+    for (const name of [alias, `gateway/${alias}`]) {
+      const estimate = pricing.estimateUsageCost(name, tokens, profile);
+      assert.equal(estimate.modelMatch, 'alias');
+      assert.equal(estimate.resolvedModel, model);
+      assert.deepEqual(estimate.rates, rates);
+    }
+    profile.overrides[model] = { standard: { short: { input: 1, cachedInput: 0, output: 2 } } };
+    approx(pricing.estimateUsageCost(alias, tokens, profile).amount, 0.12);
+  }
+  assert.equal(pricing.findCatalogEntry('gemini-3.8-flash-tts'), null);
+  assert.equal(pricing.findCatalogEntry('claude-fable-5.2-preview'), null);
+});
+
 test('Claude 5.5 uses the current cache read and five-minute write prices', () => {
   for (const [model, inputTokens, band, canonical, rates] of [
     ['claude-haiku-5-5', 100_000, 'short', 'claude-haiku-5-5', [0.1, 0.01, 0.125, 0.5]],
@@ -1534,11 +1660,13 @@ test('Claude 5.5 uses the current cache read and five-minute write prices', () =
 });
 
 test('Gemini uses paid text rates and switches Pro long context above 200K', () => {
+  // Gemini 4 与 3.8 Flash 都按常规标准价估算，促销期价格不单独编码。
   for (const [model, shortRates, longRates] of [
     ['gemini-4-carbon', [4, 0.2, 20]],
     ['gemini-4-hydrogen', [1.5, 0.075, 7.5]],
     ['gemini-4-neon', [3, 0.15, 15]],
-    ['gemini-3.8-flash', [0.75, 0.075, 3.75]],
+    ['gemini-3.8-flash', [1.5, 0.15, 7.5]],
+    ['gemini-3.5-flash-lite', [0.3, 0.03, 2.5]],
     ['gemini-3.1-pro', [2, 0.2, 12], [4, 0.4, 18]],
     ['gemini-3.1-pro-preview-customtools', [2, 0.2, 12], [4, 0.4, 18]],
     ['gemini-3-flash', [0.5, 0.05, 3]],
@@ -1557,8 +1685,15 @@ test('Gemini uses paid text rates and switches Pro long context above 200K', () 
   }
 });
 
-test('DeepSeek Flash aliases use the published peak rate without matching gateway variants', () => {
-  for (const model of ['deepseek-flash', 'deepseek-v4.1-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp']) {
+test('DeepSeek aliases use the published peak rate without matching separately priced gateway tiers', () => {
+  for (const model of [
+    'deepseek-flash',
+    'deepseek-v4.1-flash',
+    'deepseek-v4-flash',
+    'deepseek-v4-flash-vision-exp',
+    // 与 AgentLedger 价格表同步的网关路由名，指向同一模型的官方峰时价。
+    'tx-deepseek-v4-1-flash',
+  ]) {
     const result = pricing.estimateUsageCost(model, {
       input_tokens: 1_000_000,
       cache_read_tokens: 250_000,
@@ -1569,19 +1704,25 @@ test('DeepSeek Flash aliases use the published peak rate without matching gatewa
     assert.deepEqual(result.rates, { input: 0.3, cachedInput: 0.006, output: 1.2 });
     approx(result.amount, 0.3465);
   }
+  // origin- 网关档位单独定价，不套用官方峰时价。
   assert.equal(pricing.findCatalogEntry('origin-deepseek-v4-1-flash'), null);
   assert.deepEqual(pricing.findCatalogEntry('deepseek-v4-pro').standard.short, {
     input: 1.32, cachedInput: 0.044, output: 3.96,
   });
+  const pro = pricing.estimateUsageCost('gateway/tx-deepseek-v4-pro', {
+    input_tokens: 1_000_000, output_tokens: 100_000,
+  }, undefined, tier());
+  assert.equal(pro.modelMatch, 'alias');
+  assert.equal(pro.resolvedModel, 'deepseek-v4-pro');
+  approx(pro.amount, 1.32 + 0.396);
 });
 
-test('requested UF uses the current model multiplier and the Standard context band', (t) => {
-  const cutoff = Date.parse('2027-03-01T08:00:00Z');
-  const clock = t.mock.method(Date, 'now', () => cutoff - 1);
+test('requested UF uses fixed list rates for both Standard bands without reading the clock', (t) => {
+  t.mock.method(Date, 'now', () => assert.fail('pricing must be independent of the clock'));
   const uf = tier('ultrafast', 'request');
   const estimate = (model, input) => pricing.estimateUsageCost(model, { input_tokens: input }, undefined, uf);
   for (const [model, input, output] of [
-    ['gpt-6.2-sol[1m]', 6, 30], ['gpt-6.2-astra', 24, 120],
+    ['gpt-6.2-sol[1m]', 12, 60], ['gpt-6.2-astra', 48, 240],
     ['gpt-6-astra', 60, 300], ['gpt-6.1-sol', 12, 60],
   ]) {
     const cost = estimate(model, 272000);
@@ -1593,21 +1734,15 @@ test('requested UF uses the current model multiplier and the Standard context ba
     assert.equal(estimate(model, 272001).rates.output, 1.5 * output);
   }
   const short = estimate('gpt-6.2-sol', 1000);
-  approx(short.amount, 0.006);
-  approx(short.rates.cachedInput, 0.30);
-  assert.equal(short.rates.cacheWrite, 7.50);
+  approx(short.amount, 0.012);
+  approx(short.rates.cachedInput, 0.60);
+  assert.equal(short.rates.cacheWrite, 15);
+  const long = estimate('gpt-6.2-astra[1m]', 272_001);
+  approx(long.rates.cachedInput, 4.8);
+  assert.equal(long.rates.cacheWrite, 120);
   const noCard = estimate('gpt-5.5', 1000);
   assert.equal(noCard.status, 'unsupported');
   assert.equal(noCard.amount, null);
-  const profile = pricing.createDefaultPriceProfileV3();
-  const before = pricing.preparePriceProfile(profile);
-  clock.mock.mockImplementation(() => cutoff);
-  assert.equal(pricing.estimateUsageCost('gpt-6.2-sol', { input_tokens: 1000 }, before, uf).amount, 0.006);
-  const refreshed = pricing.preparePriceProfile(before, cutoff);
-  assert.equal(pricing.estimateUsageCost('gpt-6.2-sol', { input_tokens: 1000 }, refreshed, uf).amount, 0.012);
-  assert.equal(pricing.serializePriceProfileV3(before), pricing.serializePriceProfileV3(refreshed));
-  approx(estimate('gpt-6.2-sol', 1000).amount, 0.012);
-  assert.equal(estimate('gpt-6.1-sol', 1000).rates.input, 12);
 });
 
 test('provider-prefixed requests use the last model segment and honor full-name prices first', () => {
@@ -1615,24 +1750,24 @@ test('provider-prefixed requests use the last model segment and honor full-name 
   const profile = pricing.createDefaultPriceProfileV3();
   const uf = tier('ultrafast', 'request');
   const estimate = (name) => pricing.estimateUsageCost(name, { input_tokens: 1000 },
-    pricing.preparePriceProfile(profile, Date.UTC(2026, 11, 2)), uf);
+    pricing.preparePriceProfile(profile), uf);
 
   const fallback = estimate(observed);
   assert.equal(fallback.modelName, observed);
   assert.equal(fallback.resolvedModel, 'gpt-6.2-sol');
-  assert.equal(fallback.amount, 0.006);
+  assert.equal(fallback.amount, 0.012);
   assert.equal(estimate('gateway/gpt-6.2-sol-preview').status, 'unmatched');
   assert.equal(estimate('gateway/gpt-6.2-sol/').status, 'unmatched');
 
   profile.overrides['gpt-6.2-sol'] = { standard: { short: { input: 5, cachedInput: 0, output: 7 } } };
-  assert.equal(estimate(observed).amount, 0.015);
+  assert.equal(estimate(observed).amount, 0.030);
   profile.aliases.local = 'gpt-6.2-astra';
   assert.equal(estimate('gateway/local').resolvedModel, 'gpt-6.2-astra');
   profile.aliases[observed] = 'gpt-6.2-astra';
-  assert.equal(estimate(observed).amount, 0.024);
+  assert.equal(estimate(observed).amount, 0.048);
 
   delete profile.aliases[observed];
   profile.overrides[observed] = { standard: { short: { input: 3, cachedInput: 0, output: 5 } } };
   assert.equal(estimate(observed).modelMatch, 'custom');
-  assert.equal(estimate(observed).amount, 0.009);
+  assert.equal(estimate(observed).amount, 0.018);
 });

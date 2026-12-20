@@ -9,7 +9,6 @@ import type { ResolvedServiceTier } from '../serviceTier';
 import {
   PRICE_CATALOG,
   PRICE_CURRENCY,
-  ultrafastMultiplier,
   type FastPricing,
   type LongContextPricing,
   type PriceCatalogEntry,
@@ -413,6 +412,8 @@ export function normalizePriceProfileV3(value: unknown): PriceProfileNormalizati
   if (isRecord(value.aliases)) {
     Object.entries(value.aliases).forEach(([aliasName, target]) => {
       const key = normalizeModelKey(aliasName);
+      // 正式型号始终优先于同名别名。加载、导入和保存共用这条规则。
+      if (CATALOG_CANONICAL.has(key)) return;
       if (!key || !isNonEmptyString(target)) warnings.push(`alias-invalid:${aliasName}`);
       else if (aliases[key] !== undefined) warnings.push(`alias-conflict:${aliasName}`);
       else aliases[key] = target.trim();
@@ -463,7 +464,7 @@ export function preflightPriceProfileImportV3(value: unknown): PriceProfileImpor
   Object.entries(normalized.profile.aliases).forEach(([alias, target]) => {
     const targetKey = normalizeModelKey(target);
     if (alias === targetKey) errors.push(`alias-self-reference:${alias}`);
-    if (normalized.profile.overrides[alias] !== undefined || CATALOG_CANONICAL.has(alias)) {
+    if (normalized.profile.overrides[alias] !== undefined) {
       errors.push(`alias-conflicts-with-direct-model:${alias}`);
     }
     if (!isKnownAliasTarget(target, normalized.profile.overrides)) {
@@ -563,26 +564,21 @@ const resolveAliasTarget = (
 export function resolvePriceProfile(modelName: string, profile: PriceProfileV3): ResolvedPrice {
   const prepared = preparedProfiles.get(profile);
   if (prepared) {
-    const cached = prepared.models.get(modelName);
+    const cached = prepared.get(modelName);
     if (cached) return cached;
     const result = resolveNormalizedPriceProfile(modelName, profile);
-    prepared.models.set(modelName, result);
+    prepared.set(modelName, result);
     return result;
   }
   const normalized = normalizePriceProfileV3(profile).profile;
   return resolveNormalizedPriceProfile(modelName, normalized);
 }
 
-const preparedProfiles = new WeakMap<PriceProfileV3, { asOf: number; models: Map<string, ResolvedPrice> }>();
-
-export function priceProfileAsOf(profile: PriceProfileV3): number {
-  return preparedProfiles.get(profile)?.asOf ?? Date.now();
-}
+const preparedProfiles = new WeakMap<PriceProfileV3, Map<string, ResolvedPrice>>();
 
 /** 返回独立、不可变的查询配置；配置变更产生新对象，不复用旧解析结果。 */
-export function preparePriceProfile(profile: PriceProfileV3, asOf?: number): PriceProfileV3 {
-  const prepared = preparedProfiles.get(profile);
-  if (prepared && (asOf === undefined || asOf === prepared.asOf)) return profile;
+export function preparePriceProfile(profile: PriceProfileV3): PriceProfileV3 {
+  if (preparedProfiles.has(profile)) return profile;
   const normalized = normalizePriceProfileV3(profile).profile;
   const freeze = (value: unknown): void => {
     if (!value || typeof value !== 'object' || Object.isFrozen(value)) return;
@@ -590,7 +586,7 @@ export function preparePriceProfile(profile: PriceProfileV3, asOf?: number): Pri
     Object.freeze(value);
   };
   freeze(normalized);
-  preparedProfiles.set(normalized, { asOf: asOf ?? Date.now(), models: new Map() });
+  preparedProfiles.set(normalized, new Map());
   return normalized;
 }
 
@@ -749,7 +745,7 @@ export function estimateUsageCost(
     };
   }
   if (ultrafast) {
-    rates = multiplyRates(standardRates, ultrafastMultiplier(ultrafast, priceProfileAsOf(profile)));
+    rates = multiplyRates(standardRates, ultrafast.multiplier);
   } else if (tier.tier === 'fast') {
     if (resolved.fast === null) {
       warnings.push('fallbackStandard');

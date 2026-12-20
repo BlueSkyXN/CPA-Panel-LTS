@@ -42,7 +42,6 @@ import {
   type StandardPricing,
   type TokenRates,
 } from '@/utils/usage';
-import { preparePriceProfile, priceProfileAsOf } from '@/utils/usage/pricing';
 import { parseNonNegativePrice } from '@/utils/usage/modelPrices';
 import styles from './UsagePricingPage.module.scss';
 import { useUsageQuerySummary } from '@/components/usage/hooks/useUsageQuery';
@@ -367,10 +366,8 @@ export function UsagePricingPage() {
     [draft, priceProfile, selectedSummary]
   );
   const draftAnalysis = useMemo(
-    () => draftResult.profile
-      ? analyzeUsagePricing(usage, preparePriceProfile(draftResult.profile, priceProfileAsOf(priceProfile)))
-      : null,
-    [draftResult.profile, priceProfile, usage]
+    () => draftResult.profile ? analyzeUsagePricing(usage, draftResult.profile) : null,
+    [draftResult.profile, usage]
   );
   const draftCoverage = draftAnalysis?.coverage ?? null;
   const draftSummary =
@@ -971,7 +968,7 @@ export function UsagePricingPage() {
         />
       </section>
 
-      <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} asOf={priceProfileAsOf(priceProfile)} />
+      <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} />
 
       {baseError && <div className={styles.notice} role="alert">{baseError}</div>}
       {summaryQuery.error && <div className={styles.notice} role="alert">{summaryQuery.error}</div>}
