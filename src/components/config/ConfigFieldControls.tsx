@@ -4,6 +4,7 @@ import { useCodexPolicyControls } from '@/lts/codexPolicy/useCodexPolicyControls
 import { useCallback, useId, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProxyUrlField } from '@/components/common/ProxyUrlField';
+import { getSafeIntegerError } from '@/hooks/useVisualConfig';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -204,7 +205,11 @@ export function useConfigFieldControls({
         value={values.maxRequestBodyBytes}
         onChange={(e) => onChange({ maxRequestBodyBytes: e.target.value })}
         disabled={disabled}
-        hint={t('config_management.visual.additions.maxRequestBodyBytes.hint')}
+        hint={
+          (!maxRequestBodyBytesError &&
+            getValidationMessage(t, getSafeIntegerError(values.maxRequestBodyBytes))) ||
+          t('config_management.visual.additions.maxRequestBodyBytes.hint')
+        }
         error={maxRequestBodyBytesError}
       />
     ),

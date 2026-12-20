@@ -13,6 +13,10 @@ $diff-del-color: #f85149;
 $diff-hunk-color: #388bfd;
 
 .diffModal {
+  :global(.modal-footer) {
+    flex-wrap: wrap;
+  }
+
   :global(.modal-body) {
     padding: 0;
     max-height: none;
@@ -36,6 +40,16 @@ $diff-hunk-color: #388bfd;
   overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.5;
+}
+
+.reviewNotice {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  color: var(--text-primary);
+  background: color-mix(in srgb, #e0aa14 18%, var(--bg-primary));
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .emptyState {
@@ -156,11 +170,6 @@ $diff-hunk-color: #388bfd;
   justify-content: center;
   align-self: stretch;
   border-right: 1px solid color-mix(in srgb, $diff-hunk-color 12%, var(--border-color));
-}
-
-.hunkExpandIcon {
-  color: color-mix(in srgb, $diff-hunk-color 70%, var(--text-tertiary));
-  opacity: 0.7;
 }
 
 .hunkText {

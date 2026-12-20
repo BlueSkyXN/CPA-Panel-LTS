@@ -44,7 +44,7 @@ test('concurrent client/provider list changes cannot be overwritten by a stale d
   );
 });
 
-function apply(source, edit) {
+function apply(source, edit, submit = (config) => config.applyVisualChangesToYaml(source)) {
   let output;
   function Harness() {
     const config = useVisualConfig();
@@ -55,7 +55,7 @@ function apply(source, edit) {
     } else if (phase === 1) {
       config.setVisualValues(edit(config.visualValues));
       setPhase(2);
-    } else output = config.applyVisualChangesToYaml(source);
+    } else output = submit(config);
     return null;
   }
   renderToStaticMarkup(createElement(Harness));
@@ -391,4 +391,164 @@ test('Core v8.1.17-v8.1.25 config companions round-trip and validate cleanly', (
     }).modelsCatalog,
     'invalid_catalog_source'
   );
+});
+
+test('an untouched int64 survives config and Flow edits and the normalized diff baseline', async () => {
+  const { normalizeYamlForVisualDiff } = await vite.ssrLoadModule('/src/components/config/configDraftYaml.ts');
+  const tail = '---\r\n# untouched second document\r\nother: 9007199254740995\r\n';
+  const source = '\uFEFFconfig-version: 8\n' +
+    'server: {port: 8317, max-request-body-bytes: 9007199254740993}\n' +
+    'plugins:\n  configs:\n    x:\n      private: &private {7: -9007199254740993} # opaque\n      other: *private\n' + tail;
+  for (const out of [
+    normalizeYamlForVisualDiff(source),
+    apply(source, values => {
+      assert.equal(values.maxRequestBodyBytes, '9007199254740993');
+      assert.equal(getVisualConfigValidationErrors(values, new Set(['port'])).maxRequestBodyBytes, undefined);
+      assert.equal(getVisualConfigValidationErrors(values, new Set(['maxRequestBodyBytes'])).maxRequestBodyBytes, 'unsafe_integer_use_source');
+      return { port: '8318' };
+    }),
+    apply(source, () => ({ flowControlEnabled: true })),
+  ]) {
+    assert.ok(out.startsWith('\uFEFF'));
+    assert.ok(out.endsWith(tail));
+    for (const token of ['max-request-body-bytes: 9007199254740993', '7: -9007199254740993', '&private', '*private', '# opaque']) {
+      assert.ok(out.includes(token), token);
+    }
+  }
+  const edited = apply(source, () => ({ maxRequestBodyBytes: '+1024' }));
+  assert.match(edited, /max-request-body-bytes: 1024/);
+  for (const value of ['9007199254740997', '1e3', '+']) {
+    assert.throws(() => apply(source, () => ({ maxRequestBodyBytes: value })), { code: 'visual_apply_failed' });
+  }
+});
+
+test('replacing payload and Flow rule sequences preserves large integers by original node', () => {
+  const payload = grouped.replace('future: keep', 'future: 9007199254740993');
+  const changed = apply(payload, values => ({
+    payloadOverrideRules: values.payloadOverrideRules.map(rule => ({
+      ...rule, params: rule.params.map(param => ({ ...param, value: '2' })),
+    })),
+  }));
+  assert.match(changed, /temperature: 2/);
+  assert.match(changed, /future: 9007199254740993/);
+  const flow = `config-version: 8
+flow-control:
+  enabled: true
+  rules:
+    - {id: first, stage: request, scope: key, max-concurrent: 2, extra: 9007199254740993}
+    - {id: second, stage: request, scope: key, max-concurrent: 3, extra: 9007199254740995}
+`;
+  const reordered = apply(flow, values => ({
+    flowControlRulesText: JSON.stringify(JSON.parse(values.flowControlRulesText).reverse()),
+  }));
+  const rules = parse(reordered, { intAsBigInt: true })['flow-control'].rules;
+  assert.deepEqual(rules.map(rule => [rule.id, rule.extra]), [['second', 9007199254740995n], ['first', 9007199254740993n]]);
+});
+
+
+test('visual writes and diff keep original decimal literals, even when JS rounds to an integer', async () => {
+  const { normalizeYamlForVisualDiff } = await vite.ssrLoadModule('/src/components/config/configDraftYaml.ts');
+  const literals = [
+    '9007199254740993.0', '1.0000000000000001', '12.34567890123456789',
+    '-0.000000000000000000123456789123456789', '3.141592653589793238462643383279e+10',
+    '5e-600', '9.123456789e+600', '0xDEADBEEF', '9007199254740993', '-0.00',
+    '!!float 9007199254740993.0', "!!float '12.34567890123456789'", '!!float "1.0000000000000001"',
+    '!!float 1.0000000000000001', '!!float .inf', '.Inf', '-.Inf', '.NaN', '!!float 1.0e+1000',
+  ];
+  const tail = '---\r\nother: 12.34567890123456789 # keep second document\r\n';
+  const source = '\uFEFFconfig-version: 8\r\nserver: {port: 8317}\r\nplugins:\r\n  configs:\r\n    synthetic:\r\n' +
+    literals.map((literal, index) => `      val${index}: ${literal} # keep ${index}\r\n`).join('') +
+    '      copies: &values {7: 9007199254740993.0}\r\n      ref: *values\r\n' + tail;
+  const baseline = normalizeYamlForVisualDiff(source);
+  const port = apply(source, () => ({ port: '8320' }));
+  const flow = apply(source, () => ({ flowControlRealtime: true }));
+  assert.equal(port, baseline.replace('port: 8317', 'port: 8320'));
+  for (const result of [baseline, port, flow]) {
+    assert.ok(result.startsWith('\uFEFF'));
+    assert.ok(result.endsWith(tail));
+    for (const [index, value] of literals.entries()) {
+      assert.ok(result.includes(`val${index}: ${value} # keep ${index}`), value);
+    }
+    assert.match(result, /&values \{ 7: 9007199254740993\.0 \}/);
+    assert.match(result, /ref: \*values/);
+  }
+  assert.notEqual(baseline, normalizeYamlForVisualDiff(source.replace('1.0000000000000001', '1.00000000000000001')));
+});
+
+test('edited payload scalars change and untouched decimals follow reordered Flow rules', () => {
+  const original = grouped.replace('temperature: 1', 'temperature: 1.0000000000000001')
+    .replace('future: keep', 'future: 9007199254740993.0');
+  const changed = apply(original, values => ({
+    payloadOverrideRules: values.payloadOverrideRules.map(rule => ({
+      ...rule, params: rule.params.map(param => ({ ...param, value: '2.5' })),
+    })),
+  }));
+  assert.match(changed, /temperature: 2\.5/);
+  assert.match(changed, /future: 9007199254740993\.0/);
+  const flow = `config-version: 8
+flow-control:
+  version: 3
+  rules:
+    - {id: first, max-concurrent: 2, extra: 1.0000000000000001}
+    - {id: second, max-concurrent: 7, extra: 9007199254740993.0}
+`;
+  const reordered = apply(flow, values => ({
+    flowControlRulesText: JSON.stringify(JSON.parse(values.flowControlRulesText).reverse()),
+  }));
+  assert.match(reordered, /id: second, max-concurrent: 7, extra: 9007199254740993\.0[\s\S]*id: first, max-concurrent: 2, extra: 1\.0000000000000001/);
+});
+
+test('Flow preview and re-review reject concurrent list changes against the original draft', async () => {
+  const { mergeFlowConfigDraft, saveReviewedConfig } = await vite.ssrLoadModule('/src/components/config/configDraftYaml.ts');
+  const source = `config-version: 8
+flow-control:
+  version: 3
+  rules:
+    - {id: A, max-concurrent: 2, extra: 1.0000000000000001}
+`;
+  const baseline = { generation: 1, revision: 'first', content: source };
+  const unrelated = { ...baseline, revision: 'second', content: source + 'server: {port: 8320}\n' };
+  const concurrent = {
+    ...baseline, revision: 'third',
+    content: source + '    - {id: B, max-concurrent: 7}\nserver: {port: 8320}\n',
+  };
+  const editLimit = values => ({
+    flowControlRulesText: JSON.stringify(JSON.parse(values.flowControlRulesText).map(
+      rule => ({ ...rule, 'max-concurrent': 4 })
+    )),
+  });
+  const preview = (latest, edit = editLimit) => apply(source, edit, config => mergeFlowConfigDraft(
+    baseline, latest, config.visualDirtyFields.has('flowControlRulesText'), config.applyVisualChangesToYaml
+  ));
+  assert.throws(() => preview(concurrent), /concurrently/);
+  const firstPreview = preview(unrelated);
+  assert.match(firstPreview, /port: 8320/);
+  assert.match(firstPreview, /max-concurrent: 4/);
+  for (const notice of [undefined, 'revision_conflict']) {
+    assert.equal(await saveReviewedConfig(firstPreview, unrelated, concurrent, notice), 'baseline_changed');
+    assert.throws(() => preview(concurrent), /concurrently/);
+  }
+  assert.throws(() => preview({ ...baseline, content: source.replace('1.0000000000000001', '1.00000000000000001') }), /concurrently/);
+  assert.throws(() => preview({ ...baseline, content: source.replace('max-concurrent: 2', 'max-concurrent: 3') }), /concurrently/);
+  assert.throws(() => preview({ ...baseline, generation: 2 }), /connection changed/);
+  const merged = preview(concurrent, () => ({ flowControlRealtime: true }));
+  assert.match(merged, /id: B, max-concurrent: 7/);
+  assert.match(merged, /realtime: true/);
+  assert.equal(preview({ ...unrelated, content: firstPreview }), firstPreview);
+});
+
+
+test('rebase keeps server decimal literals and new unsafe payload integers request source editing', async () => {
+  const { rebaseConfigDraft } = await vite.ssrLoadModule('/src/services/api/configPatch.ts');
+  const source = 'config-version: 8\nserver: {port: 8300}\n';
+  const server = source + 'opaque: {limit: 9007199254740993.0, threshold: 1.0000000000000001}\n';
+  const result = rebaseConfigDraft(source, source.replace('8300', '8301'), server);
+  assert.match(result, /port: 8301/);
+  assert.match(result, /limit: 9007199254740993\.0/);
+  assert.match(result, /threshold: 1\.0000000000000001/);
+  assert.throws(() => apply(grouped, values => ({
+    payloadOverrideRules: values.payloadOverrideRules.map(rule => ({
+      ...rule, params: rule.params.map(param => ({ ...param, value: '9007199254740993' })),
+    })),
+  })), { code: 'visual.validation.unsafe_integer_use_source' });
 });

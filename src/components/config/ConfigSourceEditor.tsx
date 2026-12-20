@@ -3,12 +3,12 @@ import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { yaml } from '@codemirror/lang-yaml';
 import { search, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { keymap } from '@codemirror/view';
+import { useThemeStore } from '@/stores/useThemeStore';
 
 type ConfigSourceEditorProps = {
   value: string;
   onChange: (value: string) => void;
   editorRef?: Ref<ReactCodeMirrorRef>;
-  theme?: 'light';
   editable: boolean;
   placeholder: string;
 };
@@ -17,10 +17,10 @@ export default function ConfigSourceEditor({
   value,
   onChange,
   editorRef,
-  theme = 'light',
   editable,
   placeholder,
 }: ConfigSourceEditorProps) {
+  const dark = useThemeStore((state) => state.theme === 'aurora-nebula');
   const extensions = useMemo(
     () => [yaml(), search(), highlightSelectionMatches(), keymap.of(searchKeymap)],
     []
@@ -32,7 +32,7 @@ export default function ConfigSourceEditor({
       value={value}
       onChange={onChange}
       extensions={extensions}
-      theme={theme}
+      theme={dark ? 'dark' : 'light'}
       editable={editable}
       placeholder={placeholder}
       height="100%"

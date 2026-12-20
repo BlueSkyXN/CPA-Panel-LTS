@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { parseConfigDocument } from '@/utils/v8VisualProjection';
+import { ConfigListConflictError } from '@/utils/configListConflict';
 import { useNavigate } from 'react-router-dom';
 import { AnalyticsLayout, AnalyticsPageHeader } from './AnalyticsLayout';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +14,13 @@ import {
   type ConfigDraftStatus,
 } from '@/components/config/ConfigDraftActionBar';
 import { useConfigDraftReload, useConfigSaveFailureNotifier } from '@/hooks/useConfigDraftSave';
-import { normalizeYamlForVisualDiff } from '@/components/config/configDraftYaml';
+import {
+  configBaselineChanged,
+  mergeFlowConfigDraft,
+  normalizeYamlForVisualDiff,
+  saveReviewedConfig,
+  type ConfigReviewNotice,
+} from '@/components/config/configDraftYaml';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useActionBarHeightVar } from '@/hooks/useActionBarHeightVar';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -21,7 +28,7 @@ import { useVisualConfig } from '@/hooks/useVisualConfig';
 import { registerSessionBusyCheck } from '@/services/connectionSession';
 import { getManagedConnection } from '@/services/connectionRuntime';
 import { readProfiles } from '@/services/storage/connectionProfiles';
-import { configFileApi } from '@/services/api/configFile';
+import { configFileApi, type ConfigYamlSnapshot } from '@/services/api/configFile';
 import { FlowControlFields } from '@/lts/flowControl/FlowControlFields';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import configStyles from './ConfigPage.module.scss';
@@ -52,6 +59,7 @@ export function FlowControlPage() {
   const {
     visualValues,
     visualDirty,
+    visualDirtyFields,
     visualParseError,
     visualValidationErrors,
     loadVisualValuesFromYaml,
@@ -69,7 +77,9 @@ export function FlowControlPage() {
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [serverYaml, setServerYaml] = useState('');
   const [mergedYaml, setMergedYaml] = useState('');
-  const [previewServerYaml, setPreviewServerYaml] = useState('');
+  const baselineRef = useRef<ConfigYamlSnapshot | null>(null);
+  const [preview, setPreview] = useState<ConfigYamlSnapshot | null>(null);
+  const [reviewNotice, setReviewNotice] = useState<ConfigReviewNotice>();
   const actionBarRef = useRef<HTMLDivElement>(null);
 
   const disableControls = connectionStatus !== 'connected';
@@ -94,24 +104,44 @@ export function FlowControlPage() {
     dialog: unsavedChangesDialog,
   });
 
+  const loadDraft = useCallback((snapshot: ConfigYamlSnapshot) => {
+    baselineRef.current = snapshot;
+    setPreview(snapshot);
+    setReviewNotice(undefined);
+    setServerYaml(snapshot.content);
+    setMergedYaml(snapshot.content);
+    loadVisualValuesFromYaml(snapshot.content);
+    setStatusRevision((value) => value + 1);
+  }, [loadVisualValuesFromYaml]);
+
+  const mergeDraft = (latest: ConfigYamlSnapshot) =>
+    mergeFlowConfigDraft(
+      baselineRef.current,
+      latest,
+      visualDirtyFields.has('flowControlRulesText'),
+      applyVisualChangesToYaml
+    );
+
+  const handleDraftError = (err: unknown) => {
+    if (err instanceof ConfigListConflictError) {
+      showNotification(t('config_management.visual_flow_conflict'), 'error');
+    } else notifyConfigFailure(err);
+  };
+
   const loadConfig = useCallback(async () => {
     setLoading(true);
     setSaved(false);
     setLoadError(null);
     try {
-      const { content: data } = await configFileApi.fetchConfigYaml();
-      setServerYaml(data);
-      setMergedYaml(data);
-      setPreviewServerYaml(data);
-      loadVisualValuesFromYaml(data);
-      setStatusRevision((value) => value + 1);
+      const snapshot = await configFileApi.fetchConfigYaml();
+      loadDraft(snapshot);
       setLoaded(true);
     } catch (err: unknown) {
       setLoadError(err instanceof Error ? err : new Error());
     } finally {
       setLoading(false);
     }
-  }, [loadVisualValuesFromYaml]);
+  }, [loadDraft]);
 
   useEffect(() => {
     loadConfig();
@@ -160,22 +190,20 @@ export function FlowControlPage() {
         );
         return;
       }
-      const nextMergedYaml = applyVisualChangesToYaml(latestServerYaml);
+      const nextMergedYaml = mergeDraft(snapshot);
       const diffOriginal = normalizeYamlForVisualDiff(latestServerYaml);
       if (diffOriginal === nextMergedYaml) {
-        setServerYaml(latestServerYaml);
-        setMergedYaml(nextMergedYaml);
-        setPreviewServerYaml(latestServerYaml);
-        loadVisualValuesFromYaml(latestServerYaml);
+        loadDraft(snapshot);
         showNotification(t('config_management.diff.no_changes'), 'info');
         return;
       }
       setServerYaml(diffOriginal);
       setMergedYaml(nextMergedYaml);
-      setPreviewServerYaml(latestServerYaml);
+      setReviewNotice(configBaselineChanged(preview, snapshot) ? 'baseline_changed' : undefined);
+      setPreview(snapshot);
       setDiffModalOpen(true);
     } catch (err: unknown) {
-      notifyConfigFailure(err);
+      handleDraftError(err);
     } finally {
       setSaving(false);
     }
@@ -188,37 +216,40 @@ export function FlowControlPage() {
       const snapshot = await configFileApi.fetchConfigYaml();
       const latestServerYaml = snapshot.content;
       if (!apiClient.isCurrentConnection(generation)) return;
-      if (latestServerYaml !== previewServerYaml) {
+      const result = await saveReviewedConfig(mergedYaml, preview, snapshot, reviewNotice);
+      if (!apiClient.isCurrentConnection(generation)) return;
+      if (result === 'revision_conflict') {
+        setReviewNotice(result);
+        return;
+      }
+      if (result === 'baseline_changed') {
+        // 若列表冲突导致重新合并失败，保留草稿与重载入口。
+        setReviewNotice('revision_conflict');
         // Server config changed since the preview: re-merge the flow draft and
         // let the diff reflect the newer baseline instead of writing stale YAML.
-        const nextMergedYaml = applyVisualChangesToYaml(latestServerYaml);
+        const nextMergedYaml = mergeDraft(snapshot);
         const nextServerYaml = normalizeYamlForVisualDiff(latestServerYaml);
-        setPreviewServerYaml(latestServerYaml);
+        setPreview(snapshot);
+        setReviewNotice(result);
         setServerYaml(nextServerYaml);
         setMergedYaml(nextMergedYaml);
         if (nextServerYaml === nextMergedYaml) {
           setDiffModalOpen(false);
-          loadVisualValuesFromYaml(latestServerYaml);
+          loadDraft(snapshot);
           showNotification(t('config_management.diff.no_changes'), 'info');
         }
         return;
       }
 
-      if (!apiClient.isCurrentConnection(generation)) return;
-      await configFileApi.saveConfigYaml(mergedYaml, snapshot);
-      const { content: latestContent } = await configFileApi.fetchConfigYaml();
+      const savedSnapshot = await configFileApi.fetchConfigYaml();
       if (!apiClient.isCurrentConnection(generation)) return;
       setSaved(true);
       setDiffModalOpen(false);
-      setServerYaml(latestContent);
-      setMergedYaml(latestContent);
-      setPreviewServerYaml(latestContent);
-      loadVisualValuesFromYaml(latestContent);
+      loadDraft(savedSnapshot);
       await syncConfigStore();
-      setStatusRevision((value) => value + 1);
       showNotification(t('config_management.save_success'), 'success');
     } catch (err: unknown) {
-      notifyConfigFailure(err);
+      handleDraftError(err);
     } finally {
       setSaving(false);
     }
@@ -288,7 +319,7 @@ export function FlowControlPage() {
                 <FlowControlFields
                   key={statusRevision}
                   values={visualValues}
-                  disabled={disableControls || loading}
+                  disabled={disableControls || loading || saving}
                   onChange={setVisualValues}
                   active={isCurrentLayer}
                 />
@@ -302,6 +333,11 @@ export function FlowControlPage() {
           : null}
         <DiffModal
           open={diffModalOpen}
+          notice={reviewNotice}
+          onReload={() => {
+            setDiffModalOpen(false);
+            handleReload();
+          }}
           original={serverYaml}
           modified={mergedYaml}
           onConfirm={handleConfirmSave}

@@ -49,6 +49,10 @@ def run_receipt_safety_checks(page, context, base):
         {'name': 'b.json', 'type': 'codex', 'size': 128, 'success': 1, 'failed': 0, 'auth_index': 'receipt-b'},
     ]
     list_requests = []
+    upload_requests = []
+    list_status = 200
+    hold_list = False
+    held_lists = []
     next_post_reply = {'status': 200, 'body': {'status': 'ok'}}
     next_delete_reply = {'status': 200, 'body': {'status': 'ok'}}
 
@@ -66,15 +70,21 @@ def run_receipt_safety_checks(page, context, base):
             return
         if path == '/v8/management/credentials' and req.method == 'GET':
             list_requests.append(len(server_files))
+            if hold_list:
+                held_lists.append(route)
+                return
             route.fulfill(
-                status=200,
+                status=list_status,
                 content_type='application/json',
                 headers=cors_headers,
                 body=json.dumps({'files': server_files}),
             )
             return
         if path == '/v8/management/credentials' and req.method == 'POST':
+            upload_requests.append(len(list_requests))
             reply = next_post_reply
+            if 'add_file' in reply:
+                server_files.append(reply['add_file'])
             route.fulfill(
                 status=reply['status'],
                 content_type='application/json',
@@ -126,6 +136,61 @@ def run_receipt_safety_checks(page, context, base):
         {'name': 'b.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":2}'},
     ]
 
+    # 同批重名不能互相覆盖，取消已有凭据覆盖确认也不能产生 POST。
+    file_input.set_input_files([two_files[0], two_files[0]])
+    page.get_by_text('The selection contains duplicate filenames', exact=False).wait_for()
+    assert not upload_requests
+    clear_toasts(page)
+    file_input.set_input_files(two_files)
+    dialog = page.get_by_role('dialog')
+    dialog.get_by_text('Uploading will replace existing credentials', exact=False).wait_for()
+    dialog.get_by_role('button', name='Cancel', exact=True).focus()
+    page.keyboard.press('Control+k')
+    assert page.locator('.command-palette').count() == 0
+    dialog.get_by_role('button', name='Cancel', exact=True).click()
+    dialog.wait_for(state='hidden')
+    page.wait_for_function("() => !document.body.classList.contains('modal-open') && document.body.style.position !== 'fixed'")
+    assert not upload_requests
+
+    # 同批文件只在大小写或 Unicode 规范形式上有差异，也不能直接写入。
+    for left, right in [('sample.json', 'SAMPLE.JSON'), ('Café.json', 'CAFE\u0301.json')]:
+        file_input.set_input_files([dict(two_files[0], name=left), dict(two_files[1], name=right)])
+        page.get_by_text('The selection contains duplicate filenames', exact=False).wait_for()
+        assert not upload_requests
+        clear_toasts(page)
+
+    # 选择文件之后再核对清单。列表失败时即使已有页面缓存也不写入。
+    incoming = [dict(two_files[0], name='SAMPLE.json')]
+    list_status = 503
+    file_input.set_input_files(incoming)
+    page.get_by_text('Could not check existing credentials', exact=False).wait_for()
+    assert not upload_requests
+    list_status = 200
+    clear_toasts(page)
+
+    # 页面初次读取后才出现的文件也必须确认，核对过程中重复选取不能产生第二次请求。
+    server_files.append({'name': 'sample.json', 'type': 'codex'})
+    hold_list = True
+    with page.expect_request(lambda req: req.method == 'GET' and urlparse(req.url).path == '/v8/management/credentials'):
+        file_input.set_input_files(incoming)
+    file_input.set_input_files(incoming)
+    assert len(held_lists) == 1 and not upload_requests
+    hold_list = False
+    held_lists.pop().fulfill(status=200, headers=cors_headers, json={'files': server_files})
+    dialog.get_by_text('These filenames may match existing credentials', exact=False).wait_for()
+    assert 'SAMPLE.json' in dialog.inner_text() and 'sample.json' in dialog.inner_text()
+    assert not upload_requests
+    dialog.get_by_role('button', name='Cancel', exact=True).click()
+    dialog.wait_for(state='hidden')
+    assert not upload_requests
+
+    # 允许区分大小写的服务器在用户确认后保留原名上传，成功后重新拉取列表。
+    file_input.set_input_files(incoming)
+    dialog.get_by_role('button', name='Confirm', exact=True).click()
+    dialog.wait_for(state='hidden')
+    assert len(upload_requests) == 1 and len(list_requests) > upload_requests[-1]
+    server_files.pop()
+
     # 1-3. Three malformed multi-file upload receipts must all fail closed (error toast, NO success toast, resync GET)
     malformed_upload_cases = [
         ('unknown_filename', 200, {'status': 'ok', 'uploaded': 2, 'files': ['a.json', 'c.json']}),
@@ -146,25 +211,35 @@ def run_receipt_safety_checks(page, context, base):
         before_gets = len(list_requests)
         next_post_reply = {'status': status_code, 'body': body}
         file_input.set_input_files(two_files)
+        page.get_by_role('dialog').get_by_role('button', name='Confirm', exact=True).click()
         page.wait_for_function(
             """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential upload receipt'))"""
         )
-        page.wait_for_function(
-            f"(before) => window.__cpaReceiptCheckReady !== false && true",
-            arg=before_gets,
-        )
         # Wait until the resync GET completes
         deadline_checks = 0
-        while len(list_requests) <= before_gets and deadline_checks < 50:
+        while len(list_requests) <= before_gets + 1 and deadline_checks < 50:
             page.wait_for_timeout(50)
             deadline_checks += 1
-        assert len(list_requests) > before_gets, f'Upload error case {case_name} did not resync credential list'
+        assert len(list_requests) > before_gets + 1, f'Upload error case {case_name} did not resync credential list'
         assert page.locator('.notification-container .notification.success').count() == 0, (
             f'Upload error case {case_name} falsely displayed a success notification'
         )
         assert page.locator('.notification-container .notification.warning').count() == 0, (
             f'Upload error case {case_name} falsely displayed a partial-success warning'
         )
+
+    # 207 部分成功仅发起一次上传，展示分项结果并重新读取列表。
+    clear_toasts(page)
+    before_gets, before_posts = len(list_requests), len(upload_requests)
+    next_post_reply = {'status': 207, 'body': {
+        'status': 'partial', 'uploaded': 1, 'files': ['a.json'],
+        'failed': [{'name': 'b.json', 'error': 'fixture failure'}],
+    }}
+    file_input.set_input_files(two_files)
+    page.get_by_role('dialog').get_by_role('button', name='Confirm', exact=True).click()
+    page.locator('.notification.warning').filter(has_text='1/2').wait_for()
+    page.locator('.notification.error').filter(has_text='b.json: fixture failure').wait_for()
+    assert len(list_requests) > before_gets + 1 and len(upload_requests) == before_posts + 1
 
     # 4. Malformed batch delete: HTTP 200 with status="error", deleted=2, files=["a.json","b.json"]
     #    MUST reject receipt, show error (NO success), resync server state, AND keep a.json & b.json visible!
@@ -211,10 +286,10 @@ def run_receipt_safety_checks(page, context, base):
         """() => [...document.querySelectorAll('.notification-container .notification.error .message')].some(e => e.textContent.includes('Invalid credential upload receipt'))"""
     )
     deadline_checks = 0
-    while len(list_requests) <= before_gets and deadline_checks < 50:
+    while len(list_requests) <= before_gets + 1 and deadline_checks < 50:
         page.wait_for_timeout(50)
         deadline_checks += 1
-    assert len(list_requests) > before_gets, 'Contradictory single-file upload receipt did not resync credential list'
+    assert len(list_requests) > before_gets + 1, 'Contradictory single-file upload receipt did not resync credential list'
     assert page.locator('.notification-container .notification.success').count() == 0, (
         'Contradictory single-file upload receipt falsely displayed a success notification'
     )
@@ -250,10 +325,10 @@ def run_receipt_safety_checks(page, context, base):
 
     # 5. Valid single-file shorthand `{status: "ok"}` upload & delete still succeed
     clear_toasts(page)
-    next_post_reply = {'status': 200, 'body': {'status': 'ok'}}
-    server_files.append(
-        {'name': 'single.json', 'type': 'codex', 'size': 128, 'success': 0, 'failed': 0, 'auth_index': 'receipt-s'}
-    )
+    next_post_reply = {
+        'status': 200, 'body': {'status': 'ok'},
+        'add_file': {'name': 'single.json', 'type': 'codex', 'size': 128, 'success': 0, 'failed': 0, 'auth_index': 'receipt-s'},
+    }
     file_input.set_input_files(
         [{'name': 'single.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":3}'}]
     )

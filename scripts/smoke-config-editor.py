@@ -190,8 +190,16 @@ def run_payload_integrity_smoke(page, state):
         confirm.click()
         wait_for_conflict()
         assert writes() == before
-        assert confirm.is_visible()
-        page.get_by_role('dialog').get_by_role('button', name='Cancel', exact=True).click()
+        dialog = page.get_by_role('dialog')
+        assert not confirm.is_visible(), 'An unresolved conflict still offered an immediate write'
+        review = dialog.get_by_role('button', name='Review diff again', exact=True)
+        review.wait_for()
+        with page.page.expect_response(lambda r: r.request.method == 'GET' and r.url.endswith('/v8/management/config.yaml')):
+            review.click()
+        wait_for_conflict()
+        assert writes() == before
+        assert review.is_visible()
+        dialog.get_by_role('button', name='Cancel', exact=True).click()
         assert_draft(field, '2')
 
         anchored = '''requests:
@@ -419,6 +427,10 @@ def run():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     app_port, api_port = base.find_free_port(), base.find_free_port()
     state = base.MockCoreState()
+    precise = 'limit: 9007199254740993.0'
+    state.config_yaml = state.config_yaml.replace(
+        'plugins:\n', f'plugins:\n  configs:\n    fixture:\n      {precise}\n', 1
+    )
     state.config_yaml += '\nflow-control:\n  version: 3\n  enabled: false\n  rules: []\n'
     errors = []
     with base.run_server(base.StaticPanelHandler, app_port), base.run_server(ConfigCore, api_port, state), sync_playwright() as pw:
@@ -549,6 +561,7 @@ def run():
         assert 'unmanaged-lts-smoke: keep-me' in state.config_yaml
         assert 'concurrent-editor-marker: preserve-me' in state.config_yaml
         assert 'concurrent-after-preview: preserve-too' in state.config_yaml
+        assert precise in state.config_yaml, 'Visual edits rounded an unrelated plugin setting'
         assert 'action: retry' in state.config_yaml
         page.get_by_role('button', name='Visual Editor', exact=True).click()
         assert not page.locator('[data-config-domain="codex-policy"]').get_attribute('aria-label').endswith('Unsaved changes')
@@ -585,6 +598,32 @@ def run():
         if success_toast.count():
             success_toast.first.wait_for(state='detached')
         puts_before_flow_save = config_puts()
+        # Another editor adds a rule while the diff is open. Neither re-review nor
+        # reopening the preview may treat the old draft as a deletion of that rule.
+        original = state.config_yaml
+        server_rule = 'rules:\n    - {id: other-editor, stage: request, scope: key, max-concurrent: 7}'
+        save = page.locator('button[aria-label="Save"]')
+        save.click()
+        dialog = page.get_by_role('dialog')
+        confirm = dialog.get_by_role('button', name='Confirm Save', exact=True)
+        confirm.wait_for()
+        state.config_yaml = original.replace('rules: []', server_rule)
+        assert 'id: other-editor' in state.config_yaml
+        confirm.click()
+        review = dialog.get_by_role('button', name='Review diff again', exact=True)
+        review.wait_for()
+        with page.page.expect_response(lambda r: r.request.method == 'GET' and r.url.endswith('/v8/management/config.yaml')):
+            review.click()
+        dialog.get_by_role('button', name='Cancel', exact=True).click()
+        dialog.wait_for(state='hidden')
+        with page.page.expect_response(lambda r: r.request.method == 'GET' and r.url.endswith('/v8/management/config.yaml')):
+            save.click()
+        page.wait_for_function('!document.querySelector(\'button[aria-label="Save"]\').disabled')
+        assert dialog.count() == 0
+        assert config_puts() == puts_before_flow_save and 'id: other-editor' in state.config_yaml
+        assert disclosures.first.get_by_label('Rule ID (stable IDs preserve rate history)', exact=True).input_value() == 'renamed-rule'
+        # Once that editor reverts the competing rule, unrelated changes still merge.
+        state.config_yaml = original + '\nflow-unrelated-marker: preserve-me\n'
         page.locator('button[aria-label="Save"]').click()
         page.get_by_role('button', name='Confirm Save', exact=True).click()
         wait_for_config_puts(puts_before_flow_save + 1)
@@ -592,11 +631,16 @@ def run():
         assert 'renamed-rule' in state.config_yaml
         assert 'unmanaged-lts-smoke: keep-me' in state.config_yaml
         assert 'hedge-delay-ms: 250' in state.config_yaml, 'Flow save must not clobber other config edits'
+        assert 'flow-unrelated-marker: preserve-me' in state.config_yaml
+        assert precise in state.config_yaml, 'Flow edits rounded an unrelated plugin setting'
         # Bookmarked editor deep links redirect to the dedicated page.
         page.goto(app_url + '#/config?section=flow-control&subsection=monitoring')
         page.wait_for_function("location.hash === '#/analytics/flow/config'")
         page.get_by_test_id('flow-control-settings').wait_for()
-        page.goto(app_url + '#/analytics/flow')
+        # Complete the bookmark redirect in the active frame before leaving it.
+        # The shell may still be synchronizing the redirected hash in the outer page.
+        page.get_by_role('button', name='Flow dashboard', exact=True).click()
+        page.wait_for_function("location.hash === '#/analytics/flow'")
         # Observation connects only while the dashboard is mounted; leaving the
         # route unmounts the sidecar and drops the live subscription with it.
         page.get_by_role('button', name='Observe live', exact=True).click()

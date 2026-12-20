@@ -746,7 +746,7 @@ export function AuthFilesPage() {
             <Button
               size="sm"
               onClick={handleUploadClick}
-              disabled={disableControls || uploading}
+              disabled={disableControls || uploading || loading || refreshing || Boolean(error)}
               loading={uploading}
             >
               {t('auth_files.upload_button')}

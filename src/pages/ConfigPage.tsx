@@ -9,6 +9,7 @@ import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { downloadBlob } from '@/utils/download';
 import { IconChevronDown, IconChevronUp, IconDownload, IconSearch } from '@/components/ui/icons';
 import { VisualConfigEditor } from '@/components/config/VisualConfigEditor';
@@ -24,7 +25,10 @@ import {
 import { useConfigDraftReload, useConfigSaveFailureNotifier } from '@/hooks/useConfigDraftSave';
 import {
   blockingVisualParseError,
+  configBaselineChanged,
   normalizeYamlForVisualDiff,
+  saveReviewedConfig,
+  type ConfigReviewNotice,
 } from '@/components/config/configDraftYaml';
 import { useActionBarHeightVar } from '@/hooks/useActionBarHeightVar';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -34,7 +38,7 @@ import { readProfiles } from '@/services/storage/connectionProfiles';
 import { optionalLocalStorage } from '@/services/storage/optionalStorage';
 import { useVisualConfig } from '@/hooks/useVisualConfig';
 import { useNotificationStore, useAuthStore, useConfigStore } from '@/stores';
-import { configFileApi } from '@/services/api/configFile';
+import { configFileApi, type ConfigYamlSnapshot } from '@/services/api/configFile';
 import { readConfigBoolean } from '@/utils/configBoolean';
 import { assertConfigListsUnchanged } from '@/utils/configListConflict';
 import styles from './ConfigPage.module.scss';
@@ -110,7 +114,9 @@ export function ConfigPage() {
   const [diffModalOpen, setDiffModalOpen] = useState(false);
   const [serverYaml, setServerYaml] = useState('');
   const [mergedYaml, setMergedYaml] = useState('');
-  const [previewServerYaml, setPreviewServerYaml] = useState('');
+  const [preview, setPreview] = useState<ConfigYamlSnapshot | null>(null);
+  const [reviewNotice, setReviewNotice] = useState<ConfigReviewNotice>();
+  const previewServerYaml = preview?.content ?? '';
   const [previewTab, setPreviewTab] = useState<ConfigEditorTab>('visual');
 
   // Search state
@@ -186,13 +192,16 @@ export function ConfigPage() {
       setDiffModalOpen(false);
       setServerYaml(data);
       setMergedYaml(data);
-      setPreviewServerYaml(data);
+      setPreview(snapshot);
+      setReviewNotice(undefined);
       loadVisualValuesFromYaml(data);
     } catch (err: unknown) {
       // 即使服务端无法解析现存 YAML，也允许已连接用户下载原文件排查。
       const failure = err as ApiError | undefined;
       if (
-        failure?.status === 500 &&
+        typeof failure?.status === 'number' &&
+        failure.status >= 500 &&
+        failure.status < 600 &&
         failure.headers?.['x-cpa-config-raw'] === '1' &&
         apiClient.isCurrentConnection(generation)
       ) {
@@ -226,7 +235,15 @@ export function ConfigPage() {
       const snapshot = await configFileApi.fetchConfigYaml();
       const latestServerYaml = snapshot.content;
       if (!apiClient.isCurrentConnection(generation)) return;
-      if (latestServerYaml !== previewServerYaml) {
+      const result = await saveReviewedConfig(mergedYaml, preview, snapshot, reviewNotice);
+      if (!apiClient.isCurrentConnection(generation)) return;
+      if (result === 'revision_conflict') {
+        setReviewNotice(result);
+        return;
+      }
+      if (result === 'baseline_changed') {
+        // 若列表冲突导致重新合并失败，保留草稿与重载入口。
+        setReviewNotice('revision_conflict');
         assertConfigListsUnchanged(previewServerYaml, mergedYaml, latestServerYaml);
         const nextMergedYaml =
           previewTab === 'visual' && !dirty
@@ -235,7 +252,8 @@ export function ConfigPage() {
         const nextServerYaml =
           previewTab === 'visual' ? normalizeYamlForVisualDiff(latestServerYaml) : latestServerYaml;
 
-        setPreviewServerYaml(latestServerYaml);
+        setPreview(snapshot);
+        setReviewNotice(result);
         setServerYaml(nextServerYaml);
         setMergedYaml(nextMergedYaml);
 
@@ -243,6 +261,7 @@ export function ConfigPage() {
           setDirty(false);
           setDiffModalOpen(false);
           setContent(latestServerYaml);
+          loadedYamlRef.current = latestServerYaml;
           loadVisualValuesFromYaml(latestServerYaml);
           showNotification(t('config_management.diff.no_changes'), 'info');
         }
@@ -253,9 +272,8 @@ export function ConfigPage() {
       const nextCommercialMode = readCommercialModeFromYaml(mergedYaml);
       const commercialModeChanged = previousCommercialMode !== nextCommercialMode;
 
-      if (!apiClient.isCurrentConnection(generation)) return;
-      await configFileApi.saveConfigYaml(mergedYaml, snapshot);
-      const { content: latestContent } = await configFileApi.fetchConfigYaml();
+      const savedSnapshot = await configFileApi.fetchConfigYaml();
+      const { content: latestContent } = savedSnapshot;
       if (!apiClient.isCurrentConnection(generation)) return;
       setSaved(true);
       setDirty(false);
@@ -264,7 +282,7 @@ export function ConfigPage() {
       loadedYamlRef.current = latestContent;
       setServerYaml(latestContent);
       setMergedYaml(latestContent);
-      setPreviewServerYaml(latestContent);
+      setPreview(savedSnapshot);
       loadVisualValuesFromYaml(latestContent);
 
       // Keep the global config store in sync so sidebar / other pages reflect YAML changes immediately.
@@ -380,9 +398,10 @@ export function ConfigPage() {
       if (diffOriginal === nextMergedYaml) {
         setDirty(false);
         setContent(latestServerYaml);
+        loadedYamlRef.current = latestServerYaml;
         setServerYaml(latestServerYaml);
         setMergedYaml(nextMergedYaml);
-        setPreviewServerYaml(latestServerYaml);
+        setPreview(snapshot);
         loadVisualValuesFromYaml(latestServerYaml);
         showNotification(t('config_management.diff.no_changes'), 'info');
         return;
@@ -390,7 +409,8 @@ export function ConfigPage() {
 
       setServerYaml(diffOriginal);
       setMergedYaml(nextMergedYaml);
-      setPreviewServerYaml(latestServerYaml);
+      setReviewNotice(configBaselineChanged(preview, snapshot) ? 'baseline_changed' : undefined);
+      setPreview(snapshot);
       setPreviewTab(dirty ? 'source' : 'visual');
       setDiffModalOpen(true);
     } catch (err: unknown) {
@@ -630,7 +650,22 @@ export function ConfigPage() {
 
       <div className={styles.workspaceShell}>
         <div className={styles.content}>
-          {error && <div className="error-box">{error}</div>}
+          {error && (
+            <div className="error-box">
+              {error}
+              {effectiveTab === 'visual' && rawGeneration !== null && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={downloadRawConfig}
+                  disabled={disableControls || loading || saving}
+                >
+                  <IconDownload size={16} />
+                  {t('config_management.raw_download')}
+                </Button>
+              )}
+            </div>
+          )}
           {!error && blockingParseError && (
             <div className="error-box">
               {t('config_management.visual_mode_unavailable_detail', {
@@ -659,7 +694,7 @@ export function ConfigPage() {
               }}
               validationErrors={visualValidationErrors}
               hasPayloadValidationErrors={visualHasPayloadValidationErrors}
-              disabled={disableControls || loading}
+              disabled={disableControls || loading || saving}
               onChange={setVisualValues}
             />
           ) : (
@@ -739,13 +774,12 @@ export function ConfigPage() {
               </div>
 
               <div className={styles.editorWrapper}>
-                <Suspense fallback={null}>
+                <Suspense fallback={<LoadingSpinner />}>
                   <LazyConfigSourceEditor
                     editorRef={editorRef}
                     value={content}
                     onChange={handleChange}
-                    theme="light"
-                    editable={!disableControls && !loading}
+                    editable={!disableControls && !loading && !saving}
                     placeholder={t('config_management.editor_placeholder')}
                   />
                 </Suspense>
@@ -760,6 +794,11 @@ export function ConfigPage() {
         : null}
       <DiffModal
         open={diffModalOpen}
+        notice={reviewNotice}
+        onReload={() => {
+          setDiffModalOpen(false);
+          handleReload();
+        }}
         original={serverYaml}
         modified={mergedYaml}
         onConfirm={handleConfirmSave}

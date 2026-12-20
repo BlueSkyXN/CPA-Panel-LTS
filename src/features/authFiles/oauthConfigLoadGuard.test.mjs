@@ -155,7 +155,10 @@ plugins:
   configs:
     fixture:
       aliases: *aliases
-      opaque: {7: value}
+      opaque: {7: value, large: 9007199254740993}
+      decimal: !!float 9007199254740993.0
+      fraction: 1.0000000000000001
+      infinity: .inf
 # keep document foot comment
 `);
   ltsExtensionClient.get = async () => ({});
@@ -163,6 +166,10 @@ plugins:
     const snapshot = await authFilesApi.getOauthModelPolicySnapshot();
     await authFilesApi.saveOauthModelPolicy('codex', { denylist: { enabled: true, models: ['old'] } }, snapshot, true);
     for (const text of ['# keep OAuth comment', '# keep provider comment', '# keep document foot comment', '&aliases', '*aliases']) assert.ok(core.yaml.includes(text), text);
+    assert.match(core.yaml, /large: 9007199254740993/);
+    assert.match(core.yaml, /decimal: !!float 9007199254740993\.0/);
+    assert.match(core.yaml, /fraction: 1\.0000000000000001/);
+    assert.match(core.yaml, /infinity: \.inf/);
     assert.deepEqual(core.doc.plugins.configs.fixture.aliases, [{ name: 'real', alias: 'public' }]);
     assert.deepEqual(core.doc.oauth['excluded-models'], { kimi: ['keep'] });
     assert.equal(parseDocument(core.yaml).getIn(['plugins', 'configs', 'fixture', 'opaque'], true).items[0].key.value, 7);

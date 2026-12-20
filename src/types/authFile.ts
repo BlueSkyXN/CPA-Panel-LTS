@@ -63,6 +63,7 @@ export interface AuthFileItem {
   quotaPluginId?: string;
   siwcBindSupported?: boolean;
   useSiwc?: boolean;
+  http_to_websockets?: boolean;
   siwcBound?: boolean;
   siwcStatus?: 'off' | 'valid' | 'invalid';
   siwcExpiresAt?: string;

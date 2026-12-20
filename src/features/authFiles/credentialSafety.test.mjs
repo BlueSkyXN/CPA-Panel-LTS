@@ -16,7 +16,7 @@ test.after(async () => {
 });
 
 const { apiClient } = await vite.ssrLoadModule('/src/services/api/client.ts');
-const { authFilesApi, normalizeAuthFilesResponse } = await vite.ssrLoadModule(
+const { authFilesApi, credentialUploadCollisionKey, normalizeAuthFilesResponse } = await vite.ssrLoadModule(
   '/src/services/api/authFiles.ts'
 );
 const { downloadAuthFiles } = await vite.ssrLoadModule(
@@ -29,6 +29,89 @@ const { buildOpenAIConfig } = await vite.ssrLoadModule(
 const { readProvidersWorkbenchUiState } = await vite.ssrLoadModule(
   '/src/features/providers/uiState.ts'
 );
+
+test('v8 credential listing and patch preserve an explicit false HTTP-to-WebSocket override', async () => {
+  const entry = normalizeAuthFilesResponse({ files: [{ name: 'sample.json', http_to_websockets: false }] }).files[0];
+  assert.equal(entry.http_to_websockets, false);
+  const original = apiClient.patch;
+  try {
+    apiClient.patch = async (url, data) => ({ url, data });
+    for (const value of [false, true, null]) {
+      const result = await authFilesApi.patchFields(entry.name, { http_to_websockets: value });
+      assert.deepEqual(result, {
+        url: '/credentials/fields',
+        data: { name: 'sample.json', http_to_websockets: value },
+      });
+    }
+  } finally {
+    apiClient.patch = original;
+  }
+});
+
+test('upload collisions use the submitted basename without changing the multipart filename', async () => {
+  const key = credentialUploadCollisionKey;
+  assert.equal(key('folder/SAMPLE.json'), key(' sample.JSON '));
+  assert.equal(key('dir\\Cafe\u0301.json'), key('CAFÉ.json'));
+  assert.notEqual(key('sample-a.json'), key('sample-b.json'));
+  const original = apiClient.postForm;
+  try {
+    apiClient.postForm = async (_path, data) => {
+      assert.equal(data.get('file').name, 'SAMPLE.json');
+      return { status: 'ok' };
+    };
+    const result = await authFilesApi.uploadFiles([new File(['{}'], 'SAMPLE.json')]);
+    assert.deepEqual(result.files, ['SAMPLE.json']);
+  } finally {
+    apiClient.postForm = original;
+  }
+});
+
+test('upload requires a complete inventory and preserves distinct case-sensitive entries', async () => {
+  const original = apiClient.get;
+  try {
+    for (const payload of [
+      null, {}, { files: [{}] }, { files: [], error: 'failed' }, { status: 'error', files: [] },
+      { files: [], has_more: true }, { files: [], total: 2 }, { files: [], page: 2 },
+      { files: [], ok: false },
+    ]) {
+      apiClient.get = async () => payload;
+      await assert.rejects(authFilesApi.listUploadNames(), TypeError);
+    }
+    apiClient.get = async (path) => {
+      assert.equal(path, '/credentials');
+      return { files: [{ name: 'SAMPLE.json' }, { name: 'sample.json' }], total: 2 };
+    };
+    assert.deepEqual((await authFilesApi.listUploadNames()).sort(), ['SAMPLE.json', 'sample.json']);
+  } finally {
+    apiClient.get = original;
+  }
+});
+
+test('upload attributes each multipart result once, including duplicate basenames in a partial receipt', async () => {
+  const original = apiClient.postForm;
+  const files = ['one/dup.json', 'two\\dup.json', 'third.json'].map((name) => new File(['{}'], name));
+  const receipt = {
+    status: 'partial', uploaded: 2, files: ['dup.json', 'third.json'],
+    failed: [{ name: 'dup.json', error: 'invalid' }],
+  };
+  let calls = 0;
+  try {
+    apiClient.postForm = async (path, data) => {
+      calls++;
+      assert.equal(path, '/credentials');
+      assert.deepEqual(data.getAll('file').map(file => file.name), ['dup.json', 'dup.json', 'third.json']);
+      return receipt;
+    };
+    assert.deepEqual(await authFilesApi.uploadFiles(files), receipt);
+    assert.equal(calls, 1);
+    for (const names of [['dup.json', 'dup.json'], ['third.json', 'third.json'], ['third.json']]) {
+      apiClient.postForm = async () => ({ ...receipt, files: names, uploaded: names.length });
+      await assert.rejects(authFilesApi.uploadFiles(files), TypeError);
+    }
+  } finally {
+    apiClient.postForm = original;
+  }
+});
 
 test('uploadFiles strictly validates receipt status, names, duplicates, overlap, and single-file shorthand', async () => {
   const origPostForm = apiClient.postForm;
