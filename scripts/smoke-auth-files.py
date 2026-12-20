@@ -136,6 +136,16 @@ def run_receipt_safety_checks(page, context, base):
         {'name': 'b.json', 'mimeType': 'application/json', 'buffer': b'{"synthetic":2}'},
     ]
 
+    # 浏览器会把双引号改成 %22。清单中即使已有编码后的名称，也不能发出替换请求。
+    server_files.append({'name': 'demo%22name.json', 'type': 'codex'})
+    quoted = dict(two_files[0], name='demo"name.json')
+    for selection in ([quoted], [dict(two_files[1], name='new.json'), quoted]):
+        file_input.set_input_files(selection)
+        page.get_by_text('Rename files containing', exact=False).wait_for()
+        assert not upload_requests and not page.get_by_role('dialog').count()
+        clear_toasts(page)
+    server_files.pop()
+
     # 同批重名不能互相覆盖，取消已有凭据覆盖确认也不能产生 POST。
     file_input.set_input_files([two_files[0], two_files[0]])
     page.get_by_text('The selection contains duplicate filenames', exact=False).wait_for()

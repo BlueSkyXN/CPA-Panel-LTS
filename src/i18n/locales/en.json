@@ -886,6 +886,7 @@
     "prefix_hint": "Optional prefix to distinguish models with the same name.",
     "delete_title": "Delete auth file",
     "delete_all_title": "Delete all auth files",
+    "upload_unsafe_filename": "Rename files containing double quotes or line breaks and try again.",
     "upload_duplicate_names": "The selection contains duplicate filenames or names that may conflict ({{names}}). Rename the files or upload them separately.",
     "upload_inventory_failed": "Could not check existing credentials. No files were uploaded. Refresh the list and try again.",
     "upload_possible_overwrite": "These filenames may match existing credentials ({{names}}). Uploading will replace them if the server treats the names as identical. Continue?",

@@ -84,6 +84,9 @@ export const AUTH_FILE_INVALID_JSON_OBJECT_ERROR = 'AUTH_FILE_INVALID_JSON_OBJEC
 
 export const credentialUploadName = (name: string) => name.split(/[\\/]/).pop()?.trim() ?? '';
 
+// 浏览器会在 multipart 的 filename 中转义这些字符，Core 会把转义结果当成另一个文件名。
+export const isUnsafeCredentialUploadName = (name: string) => /["\r\n]/.test(name);
+
 // 只用于提示可能冲突的名字。上传和回执仍严格使用原始 basename。
 export const credentialUploadCollisionKey = (name: string) =>
   credentialUploadName(name).normalize('NFC').toLowerCase().toUpperCase().normalize('NFC');
@@ -733,6 +736,9 @@ export const authFilesApi = {
     apiClient.patch('/credentials/fields', { name, ...fields }),
 
   uploadFiles: async (files: File[]): Promise<AuthFileBatchUploadResult> => {
+    if (files.some((file) => isUnsafeCredentialUploadName(file.name))) {
+      throw new TypeError('Invalid credential filename');
+    }
     // 先统一 multipart 文件名与 Core 回执使用的 basename，保留同名文件的重数。
     const requestedNames = files.map((file) => credentialUploadName(file.name));
     if (requestedNames.some((name) => !name)) throw new TypeError('Invalid credential filename');

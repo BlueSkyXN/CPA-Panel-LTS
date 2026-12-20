@@ -6,6 +6,7 @@ import {
   authFilesApi,
   credentialUploadCollisionKey,
   credentialUploadName,
+  isUnsafeCredentialUploadName,
 } from '@/services/api';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
@@ -268,6 +269,10 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
 
       event.target.value = '';
       if (!validFiles.length || uploadPendingRef.current || !isCurrentLayer) return;
+      if (validFiles.some((file) => isUnsafeCredentialUploadName(file.name))) {
+        showNotification(t('auth_files.upload_unsafe_filename'), 'error');
+        return;
+      }
       const selected = new Map<string, string>();
       const duplicates = new Set<string>();
       for (const file of validFiles) {

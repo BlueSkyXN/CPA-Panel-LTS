@@ -66,6 +66,20 @@ test('upload collisions use the submitted basename without changing the multipar
   }
 });
 
+test('multipart filenames cannot be changed by browser escaping, even via the shared save path', async (t) => {
+  const sent = t.mock.method(apiClient, 'postForm', async () => ({ status: 'ok' }));
+  const file = (name) => new File(['{}'], name);
+  for (const name of ['demo"name.json', 'demo\rname.json', 'demo\nname.json']) {
+    await assert.rejects(authFilesApi.uploadFiles([file('valid.json'), file(name)]), TypeError);
+    await assert.rejects(authFilesApi.saveJsonObject(name, {}), TypeError);
+  }
+  assert.equal(sent.mock.callCount(), 0);
+  for (const name of ['demo%22name.json', '账户 Café + 10%.json']) {
+    assert.deepEqual((await authFilesApi.uploadFiles([file(name)])).files, [name]);
+    assert.equal(sent.mock.calls.at(-1).arguments[1].get('file').name, name);
+  }
+});
+
 test('upload requires a complete inventory and preserves distinct case-sensitive entries', async () => {
   const original = apiClient.get;
   try {

@@ -884,6 +884,7 @@
     "prefix_hint": "可选。用此前缀区分同名模型。",
     "delete_title": "删除认证文件",
     "delete_all_title": "删除全部认证文件",
+    "upload_unsafe_filename": "文件名含有双引号或换行符，请重命名后重试。",
     "upload_duplicate_names": "所选文件的名称相同或可能冲突（{{names}}）。请先重命名或分开上传，以免相互覆盖。",
     "upload_inventory_failed": "无法核对已有凭据，未上传文件。请刷新列表后重试。",
     "upload_possible_overwrite": "以下文件名可能与已有凭据冲突（{{names}}）。如果服务器将它们视为同一文件，上传会覆盖原凭据。确定继续吗？",

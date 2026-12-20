@@ -884,6 +884,7 @@
     "prefix_hint": "選填。用此前綴區分同名模型。",
     "delete_title": "刪除認證檔案",
     "delete_all_title": "刪除所有認證檔案",
+    "upload_unsafe_filename": "檔名含有雙引號或換行符號，請重新命名後再試。",
     "upload_duplicate_names": "所選檔案的名稱相同或可能衝突（{{names}}）。請先重新命名或分開上傳，以免互相覆寫。",
     "upload_inventory_failed": "無法核對現有憑證，未上傳檔案。請重新整理清單後再試。",
     "upload_possible_overwrite": "以下檔名可能與現有憑證衝突（{{names}}）。如果伺服器將它們視為同一個檔案，上傳會覆寫原憑證。確定繼續嗎？",
