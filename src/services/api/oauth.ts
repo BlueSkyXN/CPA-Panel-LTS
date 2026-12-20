@@ -2,7 +2,8 @@
  * OAuth 与设备码登录相关 API
  */
 
-import { apiClient, ltsExtensionClient } from './client';
+import { apiClient } from './client';
+import { readPluginAccountRoute } from './plugins';
 
 export type OAuthProvider =
   | 'codex'
@@ -126,11 +127,7 @@ export const oauthApi = {
   // Copilot 设备码登录的 user_code 展示通道：Core 插件 management 路由，
   // state 是 copilot-auth-url 返回的登录流 ID；device_code 不外发。
   copilotLoginInfo: (state: string, signal?: AbortSignal) =>
-    // Plugin-owned management routes are served only under the LTS extension prefix.
-    ltsExtensionClient.get<CopilotLoginInfo>(`/plugins/copilot/login-info`, {
-      params: { state },
-      signal,
-    }),
+    readPluginAccountRoute<CopilotLoginInfo>('copilot', { state }, signal),
 
   submitCallback: (provider: OAuthProvider, redirectUrl: string, signal?: AbortSignal) =>
     apiClient.post<OAuthCallbackResponse>(

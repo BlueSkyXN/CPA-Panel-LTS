@@ -58,6 +58,7 @@ Response-only `auth_index` / `auth-index` are stripped from groups and keys befo
 | `/api-call` | `POST /requests/api-call` | `APICall` |
 | `/latest-version` | `GET /server/latest-version` | `GetLatestVersion` |
 | `/plugins` GET, `/plugins/:id` DELETE | same paths under v8 | `ListPlugins` / `DeletePlugin` |
+| Plugin login information and PAT summaries | `GET /plugin-routes/{registered-id}/plugins/copilot/login-info`, `GET /plugin-routes/{registered-id}/plugins/{pat}/summary` | Verify the single active owner and exact GET route in `/plugins`. Send `X-CPA-Plugin-Generation` and the advertised `X-CPA-Plugin-SHA256`. A stale instance requires fresh discovery. |
 | `/plugin-store`, `/plugin-store/:id/install` | `GET /plugins/store`, `POST /plugins/store/:id/install` | `ListPluginStore` / `InstallPluginFromStore` |
 | `/plugins/:id/quota` POST | `POST /plugins/:id/quota` (Core v8 also registers GET/DELETE) | `FetchPluginQuota` |
 | scalar setters (`/debug`, `/proxy-url`, …) | removed from Panel; edited through `/config.yaml` or `/config/{path}` | — |
@@ -72,7 +73,7 @@ Response-only `auth_index` / `auth-index` are stripped from groups and keys befo
 | Old-Core usage probe | `GET /usage-statistics-enabled` (read only) | probe only; no write |
 | Flow control V3 | `/flow-control` and its `/events`, `/summary`, `/details`, `/preview`, `/migration-preview` subroutes | The Panel reads SSE events with `fetch` via `computeLtsExtensionApiUrl` and requests rule explanations through `/preview`. Core also exposes `GET /flow-control/explain` for other clients. |
 | Plugin readiness | `GET /plugins/:id/readiness` | no v8 route |
-| Plugin-owned management routes | `GET /plugins/copilot/login-info`, `GET /plugins/{pat}/summary` | pluginhost serves only under `/v0/management` |
+| Plugin-owned management routes | `GET /plugins/copilot/login-info`, `GET /plugins/{pat}/summary` | Legacy hosts without instance descriptors only. Never retry a rejected v8 request on v0. |
 | Model policy capability probe and preview | `GET /oauth-model-policy`, `GET /auth-files/models/policy-preview` | Existing LTS read-only operations; configuration writes use v8 |
 | Proxy probe | `POST /proxy-url/test` | Read-only probe; no v8 route |
 | Per-credential model refresh | `POST /auth-files/models/refresh` | no v8 route |

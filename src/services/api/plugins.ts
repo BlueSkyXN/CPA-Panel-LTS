@@ -145,6 +145,7 @@ const normalizePluginEntry = (value: unknown): PluginListEntry | null => {
   const id = asString(value.id).trim();
   if (!id) return null;
 
+  const fused = value.registered === true && value.fused === true;
   const metadata = normalizeMetadata(value.metadata);
   const configFields = normalizeConfigFields(value.config_fields);
   const oauthProviderRaw = asString(value.oauth_provider).trim();
@@ -166,8 +167,13 @@ const normalizePluginEntry = (value: unknown): PluginListEntry | null => {
     schemaVersion: value.registered === true ? positiveVersion(value.schema_version) : undefined,
     supportsSessionBindingAdvisor:
       value.registered === true && value.supports_session_binding_advisor === true,
+    supportsSessionBindingOutcomeObserver:
+      value.registered === true && value.supports_session_binding_outcome_observer === true,
+    supportsSessionBindingRestorer:
+      value.registered === true && value.supports_session_binding_restorer === true,
+    fused,
     enabled: value.enabled !== false,
-    effectiveEnabled: asBoolean(value.effective_enabled),
+    effectiveEnabled: !fused && asBoolean(value.effective_enabled),
     supportsOAuth: asBoolean(value.supports_oauth),
     supportsAuth: asBoolean(value.supports_auth),
     supportsQuota: asBoolean(value.supports_quota),
@@ -196,6 +202,13 @@ const normalizePluginList = (value: unknown): PluginListResponse => {
   return {
     pluginsEnabled: asBoolean(source.plugins_enabled),
     pluginAbiVersion: positiveVersion(source.plugin_abi_version),
+    pluginAbiVersions: Array.isArray(source.plugin_abi_versions)
+      ? [
+          ...new Set(
+            source.plugin_abi_versions.filter((v): v is number => positiveVersion(v) !== undefined)
+          ),
+        ]
+      : undefined,
     pluginSchemaVersion: positiveVersion(source.plugin_schema_version),
     pluginsDir: asString(source.plugins_dir).trim() || 'plugins',
     plugins,
@@ -340,6 +353,65 @@ const normalizeInstallResult = (value: unknown): PluginStoreInstallResult => {
 export interface PluginStoreInstallOptions {
   sourceId?: string;
   version?: string;
+}
+
+// 只允许已知账号读取操作。路径由客户端生成，插件清单只用于核对所有者和实例。
+export async function readPluginAccountRoute<T>(
+  id: 'copilot' | 'codebuddy' | 'qoder',
+  params: { state: string } | { auth_index: string },
+  signal?: AbortSignal
+): Promise<T> {
+  if (!['copilot', 'codebuddy', 'qoder'].includes(id) || (id === 'copilot') !== ('state' in params)) {
+    throw new Error('plugin_unavailable');
+  }
+  const assertConnection = guardConfigConnection();
+  const listing = await apiClient.get<unknown>('/plugins', { signal });
+  assertConnection();
+  signal?.throwIfAborted();
+  if (!isRecord(listing) || !Array.isArray(listing.plugins) || listing.plugins_enabled !== true) {
+    throw new Error('plugin_unavailable');
+  }
+  const action = id === 'copilot' ? 'login-info' : 'summary';
+  const legacyPath = `/plugins/${id}/${action}`;
+  const entries = listing.plugins.filter(isRecord);
+  const scoped = 'plugin_abi_versions' in listing || entries.some((item) =>
+    ['management_routes', 'runtime_generation', 'artifact_sha256', 'fused'].some((field) => field in item)
+  );
+  const owners = entries.filter((item) => {
+    if (item.registered !== true || item.effective_enabled !== true || item.fused === true) return false;
+    // 库文件可改名。核对注册名或 ID，再核对宿主登记的精确路由。
+    const name = isRecord(item.metadata) ? item.metadata.name : undefined;
+    if (![id, `cpa-provider-${id}`].some((alias) => alias === item.id || alias === name)) return false;
+    if (!scoped) return true;
+    return item.fused === false && Array.isArray(item.management_routes) && item.management_routes.some(
+      (route: unknown) => isRecord(route) && route.method === 'GET' && route.path === `/v0/management${legacyPath}`
+    );
+  });
+  if (owners.length !== 1) throw new Error('plugin_unavailable');
+  // 只有旧 Core 缺少整个实例描述时才使用 v0，不能在新版拒绝调用后降级重试。
+  if (!scoped) {
+    const result = await ltsExtensionClient.get<T>(legacyPath, { params, signal });
+    assertConnection();
+    return result;
+  }
+  const entry = owners[0];
+  const owner = entry.id;
+  const generation = positiveVersion(entry.runtime_generation);
+  const digest = entry.artifact_sha256;
+  if (typeof owner !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(owner) ||
+      !generation || (digest !== undefined && (typeof digest !== 'string' || !/^[a-f0-9]{64}$/i.test(digest)))) {
+    throw new Error('plugin_unavailable');
+  }
+  const result = await apiClient.get<T>(`/plugin-routes/${owner}/plugins/${id}/${action}`, {
+    params,
+    signal,
+    headers: {
+      'X-CPA-Plugin-Generation': String(generation),
+      ...(digest ? { 'X-CPA-Plugin-SHA256': digest } : {}),
+    },
+  });
+  assertConnection();
+  return result;
 }
 
 export const pluginsApi = {

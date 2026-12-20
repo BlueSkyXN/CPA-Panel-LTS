@@ -2591,6 +2591,9 @@
   },
   "plugin_management": {
     "host_protocol": "Host protocol",
+    "session_observer": "Binding outcome notifications",
+    "session_restore": "Session restore",
+    "status_fused": "Suspended after a fault",
     "session_advisor": "Session binding advisor",
     "yaml_required_title": "This plugin requires YAML editing",
     "yaml_required_message": "This configuration contains YAML values that a JSON form cannot represent. Open the source editor to preserve the complete plugin configuration.",

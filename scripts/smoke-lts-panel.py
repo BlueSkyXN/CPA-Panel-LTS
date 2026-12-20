@@ -834,14 +834,18 @@ upstream:
 def build_plugin_list_payload(enabled: bool = True) -> dict[str, Any]:
     return {
         "plugin_abi_version": 1,
-        "plugin_schema_version": 14,
+        "plugin_abi_versions": [1, 2],
+        "plugin_schema_version": 16,
         "plugins_enabled": True,
         "plugins_dir": "plugins",
         "plugins": [
             {
                 "id": "mock-plugin",
-                "schema_version": 14,
+                "schema_version": 16,
                 "supports_session_binding_advisor": True,
+                "supports_session_binding_outcome_observer": True,
+                "supports_session_binding_restorer": True,
+                "fused": False,
                 "path": "plugins/mock-plugin",
                 "configured": True,
                 "registered": True,
@@ -2444,8 +2448,10 @@ def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
     page.goto(f"{app_url}?route=plugin-config-patch#/plugins", wait_until="domcontentloaded")
     page.wait_for_function("() => window.location.hash.endsWith('/plugins')")
     page.get_by_text("Plugin Management", exact=False).first.wait_for()
-    page.get_by_text("ABI 1 · Schema 14", exact=True).wait_for()
+    page.get_by_text("ABI 1 / 2 · Schema 16", exact=True).wait_for()
     page.get_by_text("Session binding advisor", exact=True).wait_for()
+    page.get_by_text("Binding outcome notifications", exact=True).wait_for()
+    page.get_by_text("Session restore", exact=True).wait_for()
     page.get_by_role("button", name="Edit config").click()
     config_dialog = page.get_by_role("dialog", name="Configure Mock Resource Plugin")
     config_dialog.wait_for()
@@ -2461,6 +2467,21 @@ def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
     ):
         config_dialog.get_by_role("button", name="Save", exact=True).click()
     page.get_by_text("Plugin config saved", exact=False).first.wait_for()
+
+    def fused_runtime(route: Any) -> None:
+        payload = build_plugin_list_payload()
+        payload["plugins"][0].update(fused=True, supports_readiness=True)
+        route.fulfill(json=payload)
+
+    pattern = "**/v8/management/plugins"
+    page.route(pattern, fused_runtime)
+    try:
+        page.reload(wait_until="domcontentloaded")
+        page.get_by_text("Suspended after a fault", exact=True).wait_for()
+        if not page.get_by_role("button", name="Check readiness").is_disabled():
+            raise AssertionError("A fused plugin allowed a readiness request")
+    finally:
+        page.unroute(pattern, fused_runtime)
 
 
 def run_oauth_attempt_smoke(page: Any, app_url: str) -> None:

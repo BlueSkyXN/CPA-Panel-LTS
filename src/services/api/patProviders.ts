@@ -1,5 +1,4 @@
-import { ltsExtensionClient } from './client';
-import { pluginsApi } from './plugins';
+import { pluginsApi, readPluginAccountRoute } from './plugins';
 import {
   parsePatSummary,
   type AccountFormProvider,
@@ -81,9 +80,7 @@ export const patProvidersApi = {
     };
   },
   async summary(provider: PatProvider, authIndex: string) {
-    const response = await ltsExtensionClient.get<unknown>(`/plugins/${provider}/summary`, {
-      params: { auth_index: authIndex },
-    });
+    const response = await readPluginAccountRoute<unknown>(provider, { auth_index: authIndex });
     return parsePatSummary(response, provider, authIndex);
   },
 };

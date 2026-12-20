@@ -84,3 +84,26 @@ test('Codex video stays off unless selected, preserves other multimedia fields a
   });
   assert.equal(parse(saved)['codex-video'], undefined);
 });
+
+test('visual edits preserve Core v8.1.32 client recognition and cooldown response settings', () => {
+  const source = `config-version: 8
+client:
+  codex:
+    extra-user-agents: [custom_client, "Editor/"] # client names
+routing:
+  cooldown:
+    status-code: 529 # keep status
+    transient-error-cooldown-seconds: 30
+`;
+  const edited = apply(source, ({ codexCompaction }) => ({
+    codexCompaction: { ...codexCompaction, profile: 'legacy' },
+    transientErrorCooldownSeconds: '20',
+  }));
+  const config = parse(edited);
+  assert.deepEqual(config.client.codex['extra-user-agents'], ['custom_client', 'Editor/']);
+  assert.equal(config.client.codex.compaction['prompt-profile'], 'legacy');
+  assert.equal(config.routing.cooldown['status-code'], 529);
+  assert.equal(config.routing.cooldown['transient-error-cooldown-seconds'], 20);
+  assert.match(edited, /# client names/);
+  assert.match(edited, /# keep status/);
+});
