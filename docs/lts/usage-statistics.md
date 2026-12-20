@@ -95,17 +95,15 @@ Panel 在浏览器本地按同一条明细派生以下指标：
 
 Panel pricing 是 **browser-local estimate**，不是 Core billing API 或服务商账单：
 
-- preset catalog 随 Panel source/release 发布，并保存来源和 `verified as of` 信息。
-- custom profile 保存在当前浏览器；它不会自动同步到 Core 或其他浏览器。
-- 价格先按用量记录的完整模型名匹配预设、自定义价格或别名。未命中时，按最后一个 `/` 后的模型名使用相同规则精确匹配。例如 `gateway/gpt-6.2-sol[1m]` 默认采用 `gpt-6.2-sol` 的费率。统计分组和导出保留完整模型名。
-- `cacheWrite` 缺失表示 Auto/继承 input，显式 `0` 才表示免费。
-- Fast 可以使用独立费率或 `Standard × multiplier`；没有已验证 Fast policy 时不得默认为 Standard 价格。
-- UF 使用对应模型的 Standard 短档或长档作基数。GPT-6.2 Sol 和 Astra 在太平洋时间 2027-03-01 零点前为 3 倍，此后为 6 倍。GPT-6.1 Sol 和 GPT-6 Astra 为 6 倍。同一报表的明细、图表和分页导出均采用该次刷新的费率，继续导出时沿用这一时点。缺少 UF 价表的模型保留请求数并显示费用未覆盖。[OpenAI UF 价格](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast)
-- long-context threshold 按具体 catalog entry 决定，不是全局统一能力。
-- GPT-6.2（Sol / Astra）与 GPT-6.3 Astra 的 Standard 和 Fast 均在总输入超过 272,000 token 时切到长档，缓存写入采用 30 分钟价格。Claude 预设采用 5 分钟写入价，Haiku 5.5 在总输入超过 100,000 token 时切到长档。Gemini 3.1 Pro Preview 和 2.5 Pro 的长档从 200,001 个输入 token 开始。xAI 的长档门槛是 200,000 个输入 token（含边界）；Grok 4.7 Fast 是 Cursor / Grok Build 的独立产品价格，官方措辞为提示词达到 200K 即提价，门槛与其他 Grok 型号相同。
-- GPT-5.6 Sol 的促销价（$4 / $0.40 / $5 / $20）在 2026-11-21 后结束，预设已恢复为官方常规价 $5 / $0.50 / $6.25 / $30。此前被保存成自定义价格的促销价仍是 custom 价格，不会被自动恢复为预设。GLM-5.4 与 GLM-5.3 同价；GLM 全系缓存写入保持 Auto，因为 Z.AI 把建立缓存的新内容按标准输入价计费，价目表里限时免费的 Cached Input Storage 是存储费，不是缓存写入。
-- `kimi-k3-256k` 是 Kimi Code Plan 的 256K 版本，不是 `kimi-k3` 的上下文档位：官方说明 `k3`（1M）消耗的额度约为 `k3-256k` 的两倍且不支持视频输入，因此按 `kimi-k3` 官方 API 价减半估算。K3 系列缓存写入按 TTL 计费，默认 5m 档等于输入价（Auto），1h 档未编码。
-- Gemini 预设采用供应商公开的常规标准文本 token 费率，促销期价格不单独编码：Gemini 4 Argon、Carbon 与 3.8 Flash 均按常规标准价估算，3.5 Flash-Lite 采用标准档文本费率且无长上下文分档。DeepSeek 预设按峰时价估算，`tx-deepseek-v4-pro` 与 `tx-deepseek-v4-1-flash` 路由名按对应模型的官方价匹配。
+- 预设价格随 Panel 发布，每个条目保留来源与核对日期。目录版本取最新核对日期。所有历史用量均按当前目录和浏览器中的自定义配置重算，预设采用常规价，不按促销日期切换。
+- 自定义配置仅保存在当前浏览器。价格先按用量记录的完整模型名精确匹配，顺序为自定义价格、正式预设、自定义别名、预设别名。未命中时，再按最后一个 `/` 后的模型名执行同样的匹配。例如 `gateway/gpt-6.2-sol[1m]` 默认采用 `gpt-6.2-sol` 的费率。统计分组和导出保留完整模型名。
+- 加载、导入和保存价格配置时，忽略与正式型号同名的别名。显式自定义价格仍然优先。其他别名仍需通过目标和冲突校验。
+- `cacheWrite` 缺失时继承输入价（Auto），显式 `0` 表示免费。GLM 按标准输入价计算新写入的内容，缓存存储费另计。参见 [Z.AI 缓存计费](https://docs.z.ai/guides/capabilities/cache)。
+- Fast 可以使用独立费率或 `Standard × multiplier`。预设缺少 Fast 费率时显示费用未覆盖。
+- [OpenAI Ultrafast](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast) 按对应上下文档位的 Standard 费率计算。GPT-6.2 Sol、GPT-6.2 Astra、GPT-6.1 Sol 和 GPT-6 Astra 均固定为 6 倍。GPT-6.3 Astra 支持 Fast，不支持 UF。没有 UF 费率时保留请求数，费用显示未覆盖。
+- 长上下文门槛按型号设置，达到门槛后整条请求采用长档费率。GPT-6.2（Sol / Astra）与 GPT-6.3 Astra 从 272,001 个输入 token 开始，缓存写入采用 30 分钟价格。Claude 采用 5 分钟写入价，Haiku 5.5 从 100,001 个输入 token 开始使用长档。Gemini 3.1 Pro Preview 和 2.5 Pro 的长档从 200,001 个输入 token 开始。[Grok 4.7 Fast](https://docs.grok.com/developers/pricing#grok-47-fast-pricing-grok-build-only) 是 Grok Build 专属型号，与其他 Grok 预设一样从 200,000 个输入 token 开始使用长档。
+- `kimi-k3-256k` 按 `kimi-k3` 的 API 价减半估算。[Kimi Code](https://www.kimi.com/code/docs/en/) 给出的是订阅额度消耗比例，[Kimi API 价目表](https://platform.kimi.ai/docs/pricing/chat) 未单列该型号。K3 缓存写入按默认 5 分钟档估算，未区分 1 小时档。
+- Copilot 的 `claude-fable-5.2` 与 `claude-fable-5-2` 共用费率。Antigravity 的 `gemini-3.8-flash-high`、`gemini-3.8-flash-tiered` 按 `gemini-3.8-flash` 的常规标准文本费率估算。DeepSeek 采用峰时价，`tx-deepseek-v4-pro` 和 `tx-deepseek-v4-1-flash` 分别匹配 `deepseek-v4-pro` 和 `deepseek-flash`。
 - Fast long-context 支持同样来自每个 catalog entry，但 profile 的 `fastLongContext` policy 决定是否执行该限制：默认 `allow`（默认不限制，Fast 请求按长上下文费率估算），`official` 时对 preset 与 custom override 一律按各自 `longSupported` 判定；per-model“允许 Fast 与长上下文组合”开关只在 `official` policy 下生效，`allow` 时禁用。
 - unmatched、unsupported 或 coverage 不完整返回明确状态和 `amount: null`，不能显示成 `$0`。
 - request events 使用当前 browser-local `priceProfile` 和同一套 `calculateCostEstimate` 逻辑；表格、图表和 coverage 不得形成第二套计价口径。

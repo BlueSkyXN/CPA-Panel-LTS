@@ -3346,8 +3346,11 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 != expected_notes
             ):
                 raise AssertionError(f"{model_name} Model notes does not point to the Kimi reference page")
+            if model_name == "kimi-k3-256k" and "Estimated from kimi-k3" not in kimi_row.inner_text():
+                raise AssertionError("Kimi K3 256K lost the quota-based estimate note")
 
         for model_name, expected_aliases in [
+            ("gemini-3.8-flash", ["gemini-3.8-flash-high", "gemini-3.8-flash-tiered"]),
             ("kimi-k3", ["k3"]),
             ("kimi-k3-256k", ["k3-256k"]),
             ("kimi-k2.7-code", ["kimi-for-coding"]),
@@ -3494,6 +3497,11 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 "claude-fable-5",
                 [],
                 {"Input": "$10", "Cached input": "$1", "Cache write": "$12.5", "Output": "$50"},
+            ),
+            (
+                "claude-fable-5-2",
+                ["claude-fable-5.2"],
+                {"Input": "$8", "Cached input": "$0.2", "Cache write": "$10", "Output": "$40"},
             ),
         ]:
             claude_model = catalog.locator(
@@ -3751,7 +3759,6 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
                 "Doubao Seed 2.1 Pro Official source does not point to Volcano Ark pricing"
             )
 
-        # 促销价（$4 / $0.40 / $5 / $20）已于 2026-11-21 后结束，目录采用官方常规价。
         sol_model = catalog.locator('[data-testid="preset-pricing-model"][data-model="gpt-5.6-sol"]')
         for band, expected_rates in [
             ("short", {"Input": "$5", "Cached input": "$0.5", "Cache write": "$6.25", "Output": "$30"}),
@@ -3784,7 +3791,15 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
             if "API explicit rates" not in fast_text or expected_fast not in fast_text:
                 raise AssertionError(f"GPT-6.1 Sol {band} lost exact Fast prices: {fast_text!r}")
 
-        # GPT-6.3 Astra 与 GPT-6.2 Astra 同价；官方 Ultrafast 价表未列出该模型。
+        for model_name in ["gpt-6.2-sol", "gpt-6.2-astra"]:
+            uf_links = catalog.locator(
+                f'[data-testid="preset-pricing-model"][data-model="{model_name}"] '
+                f'a[href="{ULTRAFAST_PRICING_URL}"]'
+            )
+            if uf_links.all_inner_texts() != ["Official API ×6", "Official API ×6"]:
+                raise AssertionError(f"{model_name} must show the regular UF multiplier in both bands")
+
+        # GPT-6.3 Astra 支持 Fast，不支持 Ultrafast。
         astra63_model = catalog.locator(
             '[data-testid="preset-pricing-model"][data-model="gpt-6.3-astra"]'
         )
@@ -4172,6 +4187,8 @@ def run_usage_pricing_smoke(page: Any) -> None:
 
     imported_profile = json.loads(json.dumps(exported_profile))
     imported_profile.setdefault("aliases", {})["vendor/unmatched-model"] = "gpt-5.4"
+    # 即使别名与未出现在当前用量里的正式型号重名，也能继续编辑其他型号。
+    imported_profile["aliases"]["glm-5.4"] = "glm-5.3"
     page.locator('input[type="file"][accept*="json"]').set_input_files(
         {
             "name": "pricing-profile-v3.json",
@@ -4185,6 +4202,14 @@ def run_usage_pricing_smoke(page: Any) -> None:
     page.get_by_text("Pricing profile imported", exact=True).last.wait_for()
     if "Alias" not in unmatched_row.inner_text():
         raise AssertionError("Imported pricing alias was not applied")
+    gpt56_row.click()
+    editor.get_by_role("heading", name="gpt-5.6-sol", exact=True).wait_for()
+    if editor.get_by_role("button", name="Save", exact=True).is_disabled():
+        raise AssertionError("A shadowed alias blocked edits to another model")
+    if page.evaluate(
+        "() => 'glm-5.4' in JSON.parse(localStorage.getItem('cli-proxy-model-prices-v3')).aliases"
+    ):
+        raise AssertionError("A canonical preset kept a conflicting alias after import")
 
     page.get_by_role("button", name="Restore all defaults", exact=True).click()
     reset_dialog = page.get_by_role("dialog", name="Restore all preset prices")

@@ -129,7 +129,9 @@ def browser_check(api, app_url, count):
                                       (resp.request.post_data_json or {}).get("filter", {}).get("tier_flow") == "ultrafast") as uf:
                 page.get_by_role("option", name="UF", exact=True).click()
             assert uf.value.request.post_data_json["service_tier_version"] == 2
-            assert uf.value.json()["total"] == (count + 16) // 17
+            # 页面刷新后 Chromium 可能释放旧响应体，先保留要对比的请求数。
+            uf_total = uf.value.json()["total"]
+            assert uf_total == (count + 16) // 17
             badge = page.locator('[data-service-tier-flow="resolved"]').filter(has_text="UF").first
             badge.wait_for()
             assert "Upstream response: STD (raw: default)" in badge.get_attribute("title")
@@ -140,7 +142,7 @@ def browser_check(api, app_url, count):
             with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and
                                       (resp.request.post_data_json or {}).get("filter", {}).get("tier_flow") == "ultrafast") as restored:
                 page.reload()
-            assert restored.value.json()["total"] == uf.value.json()["total"]
+            assert restored.value.json()["total"] == uf_total
             badge.wait_for()
             if count == 10000:
                 check_restored_uf_without_capability(page, requests)

@@ -14,14 +14,12 @@ const usage = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 );
 
-test('one report prices both UF rows at the same current rate across a price change', (t) => {
-  const cutoff = Date.parse('2027-03-01T08:00:00Z');
+test('historical UF rows use the same list rate in every report', () => {
   const model = 'gpt-6.2-sol[1m]';
   const detail = { timestamp: '2026-12-02T01:00:00Z', request_service_tier: '\u0085Ultrafast',
     response_service_tier: 'default', tokens: { input_tokens: 1000, total_tokens: 1000 } };
-  const snapshot = { apis: { caller: { models: { [model]: { details: [detail, detail] } } } } };
-  let reads = 0;
-  t.mock.method(Date, 'now', () => reads++ === 0 ? cutoff - 1 : cutoff);
+  const details = [detail, { ...detail, timestamp: '2027-04-01T01:00:00Z' }];
+  const snapshot = { apis: { caller: { models: { [model]: { details } } } } };
   const reports = [
     () => usage.analyzeUsagePricing(snapshot).coverage.estimatedAmount,
     () => usage.getApiStats(snapshot)[0].totalCost,
@@ -29,11 +27,7 @@ test('one report prices both UF rows at the same current rate across a price cha
     () => usage.buildDailyCostSeries(snapshot).pricingCoverage.estimatedAmount,
     () => usage.summarizeUsageDetailCosts(usage.collectUsageDetails(snapshot), usage.createDefaultPriceProfileV3()).estimatedAmount,
   ];
-  for (const report of reports) {
-    reads = 0;
-    assert.equal(report(), 0.012);
-    assert.equal(report(), 0.024);
-  }
+  for (const report of reports) assert.equal(report(), 0.024);
 });
 
 test('usage parsing ignores legacy server metadata and prices complete token records', () => {

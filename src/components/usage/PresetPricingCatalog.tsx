@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IconExternalLink } from '@/components/ui/icons';
 import {
@@ -8,7 +7,7 @@ import {
   type PriceCatalogEntry,
   type TokenRates,
 } from '@/utils/usage';
-import { ULTRAFAST_PRICING_URL, ultrafastMultiplier } from '@/utils/usage/pricing/catalog';
+import { ULTRAFAST_PRICING_URL } from '@/utils/usage/pricing/catalog';
 import { getCatalogExplicitFastRates, getCatalogSourceLinks } from './presetPricingCatalogUtils';
 import styles from './PresetPricingCatalog.module.scss';
 
@@ -25,7 +24,6 @@ interface FastPolicyPresentation {
 }
 
 interface PresetPricingCatalogProps {
-  asOf?: number;
   /** Effective Fast long-context policy from the active price profile assumptions. */
   allowFastLongContext?: boolean;
 }
@@ -50,9 +48,8 @@ const getCatalogBands = (entry: PriceCatalogEntry): CatalogBand[] => [
     : []),
 ];
 
-export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: PresetPricingCatalogProps) {
+export function PresetPricingCatalog({ allowFastLongContext = false }: PresetPricingCatalogProps) {
   const { t } = useTranslation();
-  const [openedAt] = useState(Date.now);
 
   const getFastPolicyPresentation = (
     entry: PriceCatalogEntry,
@@ -187,6 +184,13 @@ export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: Pre
                         <small>
                           {t('usage_stats.pricing_catalog_verified_as_of', { asOf: entry.asOf })}
                         </small>
+                        {entry.quotaEstimateFrom && (
+                          <small>
+                            {t('usage_stats.pricing_catalog_quota_estimate', {
+                              model: entry.quotaEstimateFrom,
+                            })}
+                          </small>
+                        )}
                         <span className={styles.modelLinks}>
                           {getCatalogSourceLinks(entry).map((link) => (
                             <a
@@ -259,7 +263,7 @@ export function PresetPricingCatalog({ allowFastLongContext = false, asOf }: Pre
                         {entry.ultrafast ? (
                           <a href={ULTRAFAST_PRICING_URL} target="_blank" rel="noreferrer">
                             {t('usage_stats.pricing_api_priority_multiplier_official', {
-                              multiplier: ultrafastMultiplier(entry.ultrafast, asOf ?? openedAt),
+                              multiplier: entry.ultrafast.multiplier,
                             })}
                           </a>
                         ) : '—'}
