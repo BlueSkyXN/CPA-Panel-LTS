@@ -1,4 +1,5 @@
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
   SVGProps,
   useCallback,
@@ -51,6 +52,7 @@ import {
 } from '@/stores';
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useMultiInstanceEnabled } from '@/hooks/useMultiInstanceEnabled';
 import { pluginsApi } from '@/services/api';
 import {
@@ -58,7 +60,7 @@ import {
   PLUGIN_RESOURCES_REFRESH_EVENT,
   type PluginResourceEntry,
 } from '@/features/plugins/pluginResources';
-import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER } from '@/utils/constants';
+import { LANGUAGE_LABEL_KEYS, LANGUAGE_ORDER, STORAGE_KEY_SIDEBAR } from '@/utils/constants';
 import { isSupportedLanguage } from '@/utils/language';
 import { isSidebarToggleShortcut } from '@/utils/sidebarShortcut';
 import type { Theme, WorkspaceLayout } from '@/types';
@@ -192,6 +194,64 @@ const LAYOUT_CARDS: Array<{
   { key: 'tower', labelKey: 'workspace.tower', descriptionKey: 'workspace.tower_desc' },
 ];
 
+function useToolbarMenu(open: boolean, setOpen: (value: boolean) => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const startAtEnd = useRef(false);
+  const dismiss = useCallback(() => {
+    setOpen(false);
+    ref.current?.querySelector<HTMLButtonElement>(':scope > button')?.focus();
+  }, [setOpen]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const items = ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]');
+    if (items?.length) items[startAtEnd.current ? items.length - 1 : 0].focus();
+    startAtEnd.current = false;
+
+    const closeOutside = (event: Event) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, [open, setOpen]);
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const { key } = event;
+    if (!open) {
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        event.preventDefault();
+        startAtEnd.current = key === 'ArrowUp';
+        setOpen(true);
+      }
+      return;
+    }
+    if (key === 'Escape' || key === 'Tab') {
+      if (key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      dismiss();
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)) return;
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')
+    );
+    if (!items.length) return;
+    event.preventDefault();
+    const index = items.findIndex((item) => item === document.activeElement);
+    const step = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1;
+    const next =
+      key === 'Home' ? 0 : key === 'End' ? items.length - 1 : (index + step + items.length) % items.length;
+    items[next].focus();
+  };
+  return { ref, onKeyDown, dismiss };
+}
+
 export function MainLayout() {
   const { t } = useTranslation();
   const { showNotification } = useNotificationStore();
@@ -214,10 +274,13 @@ export function MainLayout() {
   const language = useLanguageStore((state) => state.language);
   const setLanguage = useLanguageStore((state) => state.setLanguage);
 
+  const isMobile = useMediaQuery('(max-width: 768px)');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
   const [toolbarExpanded, setToolbarExpanded] = useState(false);
   const toolbarToggleRef = useRef<HTMLButtonElement | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [storedCollapsed, setSidebarCollapsed] = useLocalStorage(STORAGE_KEY_SIDEBAR, false);
+  const sidebarCollapsed = !isMobile && storedCollapsed === true;
   const [sidebarMode, setSidebarMode] = useLocalStorage<SidebarMode>(
     SIDEBAR_MODE_STORAGE_KEY,
     'compact'
@@ -228,16 +291,26 @@ export function MainLayout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [multiInstance] = useMultiInstanceEnabled();
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const languageMenuRef = useRef<HTMLDivElement | null>(null);
-  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const {
+    ref: languageMenuRef,
+    onKeyDown: handleLanguageMenuKey,
+    dismiss: dismissLanguageMenu,
+  } = useToolbarMenu(languageMenuOpen, setLanguageMenuOpen);
+  const {
+    ref: themeMenuRef,
+    onKeyDown: handleThemeMenuKey,
+    dismiss: dismissThemeMenu,
+  } = useToolbarMenu(themeMenuOpen, setThemeMenuOpen);
   const headerRef = useRef<HTMLElement | null>(null);
+
+  if (!isMobile && sidebarOpen) setSidebarOpen(false);
 
   const fullBrandName = 'CPA Management Center';
   const abbrBrandName = t('title.abbr');
   const isLogsPage = location.pathname.startsWith('/logs');
   const effectiveSidebarMode: SidebarMode = sidebarMode === 'compact' ? 'compact' : 'classic';
   const isCompactSidebar = effectiveSidebarMode === 'compact';
-  const showSidebarLabels = !sidebarCollapsed || sidebarOpen;
+  const showSidebarLabels = !sidebarCollapsed;
   const sidebarModeToggleLabel = isCompactSidebar
     ? t('sidebar.switch_to_classic', { defaultValue: 'Switch to classic sidebar' })
     : t('sidebar.switch_to_compact', { defaultValue: 'Switch to compact sidebar' });
@@ -262,42 +335,71 @@ export function MainLayout() {
     }
   }, [canLoadPlugins]);
 
+  const closeSidebar = useCallback(() => {
+    if (!sidebarOpen) return;
+    setSidebarOpen(false);
+    headerRef.current?.querySelector<HTMLButtonElement>('.mobile-menu-btn')?.focus();
+  }, [sidebarOpen]);
+
+  useLayoutEffect(() => {
+    if (!sidebarOpen) return;
+    const nav = sidebarRef.current;
+    const target =
+      nav?.querySelector<HTMLElement>('.nav-item.active') ?? nav?.querySelector<HTMLElement>('.nav-item');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
+  }, [sidebarOpen]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        sidebarOpen &&
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        event.preventDefault();
+        closeSidebar();
+        return;
+      }
       if (isSidebarToggleShortcut(event) && !document.querySelector('[role="dialog"]')) {
         event.preventDefault();
-        setSidebarCollapsed((prev) => !prev);
+        if (isMobile) {
+          if (sidebarOpen) closeSidebar();
+          else setSidebarOpen(true);
+        } else setSidebarCollapsed((prev) => prev !== true);
         return;
       }
       if (event.repeat || event.defaultPrevented || event.isComposing) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
       if (event.key.toLowerCase() !== 'k') return;
+      if (event.target instanceof Element && event.target.closest('.cm-editor')) return;
       event.preventDefault();
+      if (
+        document.querySelector('[role="dialog"]:not(.command-palette), [role="alertdialog"], dialog[open]')
+      ) return;
+      closeSidebar();
       setPaletteOpen((prev) => !prev);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [closeSidebar, isMobile, setSidebarCollapsed, sidebarOpen]);
 
   // 将顶部悬浮控制区高度写入 CSS 变量，供移动端粘性元素和浮层避让。
   useLayoutEffect(() => {
+    const controls = headerRef.current?.querySelector<HTMLElement>('.header-actions');
+    if (!controls) return;
     const updateHeaderHeight = () => {
-      const height = headerRef.current?.offsetHeight;
-      if (height) {
-        document.documentElement.style.setProperty('--header-height', `${height}px`);
-      }
+      const height = controls.offsetTop + controls.offsetHeight + 8;
+      document.documentElement.style.setProperty('--header-height', `${height}px`);
     };
 
     updateHeaderHeight();
 
     const resizeObserver =
-      typeof ResizeObserver !== 'undefined' && headerRef.current
-        ? new ResizeObserver(updateHeaderHeight)
-        : null;
-    if (resizeObserver && headerRef.current) {
-      resizeObserver.observe(headerRef.current);
-    }
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeaderHeight) : null;
+    resizeObserver?.observe(controls);
 
     window.addEventListener('resize', updateHeaderHeight);
 
@@ -306,6 +408,7 @@ export function MainLayout() {
         resizeObserver.disconnect();
       }
       window.removeEventListener('resize', updateHeaderHeight);
+      document.documentElement.style.removeProperty('--header-height');
     };
   }, []);
 
@@ -341,58 +444,6 @@ export function MainLayout() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!languageMenuOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!languageMenuRef.current?.contains(event.target as Node)) {
-        setLanguageMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setLanguageMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [languageMenuOpen]);
-
-  useEffect(() => {
-    if (!themeMenuOpen) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!themeMenuRef.current?.contains(event.target as Node)) {
-        setThemeMenuOpen(false);
-      }
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setThemeMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [themeMenuOpen]);
-
   const toggleLanguageMenu = useCallback(() => {
     setLanguageMenuOpen((prev) => !prev);
     setThemeMenuOpen(false);
@@ -406,17 +457,17 @@ export function MainLayout() {
   const handleThemeSelect = useCallback(
     (nextTheme: Theme) => {
       setTheme(nextTheme);
-      setThemeMenuOpen(false);
+      dismissThemeMenu();
     },
-    [setTheme]
+    [setTheme, dismissThemeMenu]
   );
 
   const handleLayoutSelect = useCallback(
     (nextLayout: WorkspaceLayout) => {
       setLayout(nextLayout);
-      setThemeMenuOpen(false);
+      dismissThemeMenu();
     },
-    [setLayout]
+    [setLayout, dismissThemeMenu]
   );
 
   const handleLanguageSelect = useCallback(
@@ -425,9 +476,9 @@ export function MainLayout() {
         return;
       }
       setLanguage(nextLanguage);
-      setLanguageMenuOpen(false);
+      dismissLanguageMenu();
     },
-    [setLanguage]
+    [setLanguage, dismissLanguageMenu]
   );
 
   useEffect(() => {
@@ -689,7 +740,6 @@ export function MainLayout() {
       : []),
   ];
   const navOrder = flattenSidebarNavPaths(navGroups);
-  const sidebarNavigationKey = navOrder.join('|');
 
   const palettePages: Array<{
     path: string;
@@ -866,7 +916,7 @@ export function MainLayout() {
         <button
           type="button"
           className="sidebar-toggle-floating"
-          onClick={() => setSidebarCollapsed((prev) => !prev)}
+          onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
           aria-keyshortcuts="Control+b Meta+b"
           title={`${
             sidebarCollapsed
@@ -890,6 +940,8 @@ export function MainLayout() {
             onClick={() => setSidebarOpen((prev) => !prev)}
             title={mobileSidebarToggleLabel}
             aria-label={mobileSidebarToggleLabel}
+            aria-expanded={sidebarOpen}
+            aria-controls="main-sidebar"
           >
             {sidebarOpen ? headerIcons.close : headerIcons.menu}
           </Button>
@@ -897,6 +949,7 @@ export function MainLayout() {
 
         <div
           className="header-actions floating-actions"
+          inert={sidebarOpen}
           onKeyDown={(event) => {
             if (
               event.key === 'Escape' &&
@@ -962,6 +1015,7 @@ export function MainLayout() {
               size="sm"
               onClick={handleRefreshAll}
               title={t('header.refresh_all')}
+              aria-label={t('header.refresh_all')}
             >
               {headerIcons.refresh}
             </Button>
@@ -979,6 +1033,7 @@ export function MainLayout() {
             <div
               className={`language-menu ${languageMenuOpen ? 'open' : ''}`}
               ref={languageMenuRef}
+              onKeyDown={handleLanguageMenuKey}
             >
               <Button
                 variant="ghost"
@@ -1004,6 +1059,7 @@ export function MainLayout() {
                       className={`language-menu-option ${language === lang ? 'active' : ''}`}
                       onClick={() => handleLanguageSelect(lang)}
                       role="menuitemradio"
+                      tabIndex={-1}
                       aria-checked={language === lang}
                     >
                       <span>{t(LANGUAGE_LABEL_KEYS[lang])}</span>
@@ -1013,7 +1069,11 @@ export function MainLayout() {
                 </div>
               )}
             </div>
-            <div className={`theme-menu ${themeMenuOpen ? 'open' : ''}`} ref={themeMenuRef}>
+            <div
+              className={`theme-menu ${themeMenuOpen ? 'open' : ''}`}
+              ref={themeMenuRef}
+              onKeyDown={handleThemeMenuKey}
+            >
               <Button
                 variant="ghost"
                 size="sm"
@@ -1041,6 +1101,7 @@ export function MainLayout() {
                           className={`layout-card ${layout === item.key ? 'active' : ''}`}
                           onClick={() => handleLayoutSelect(item.key)}
                           role="menuitemradio"
+                          tabIndex={-1}
                           aria-checked={layout === item.key}
                         >
                           <span
@@ -1069,6 +1130,7 @@ export function MainLayout() {
                           className={`theme-card ${theme === tc.key ? 'active' : ''}`}
                           onClick={() => handleThemeSelect(tc.key)}
                           role="menuitemradio"
+                          tabIndex={-1}
                           aria-checked={theme === tc.key}
                         >
                           <div
@@ -1116,7 +1178,13 @@ export function MainLayout() {
                 </div>
               )}
             </div>
-            <Button variant="ghost" size="sm" onClick={() => logout()} title={t('header.logout')}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => logout()}
+              title={t('header.logout')}
+              aria-label={t('header.logout')}
+            >
               {headerIcons.logout}
             </Button>
           </div>
@@ -1158,13 +1226,19 @@ export function MainLayout() {
         <button
           type="button"
           className={`sidebar-backdrop ${sidebarOpen ? 'visible' : ''}`}
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
           aria-label={t('common.close')}
           aria-hidden={!sidebarOpen}
           tabIndex={sidebarOpen ? 0 : -1}
         />
 
         <aside
+          ref={sidebarRef}
+          id="main-sidebar"
+          inert={isMobile && !sidebarOpen}
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest('.tower-runtime-item')) closeSidebar();
+          }}
           className={`sidebar ${sidebarOpen ? 'open' : ''} ${sidebarCollapsed ? 'collapsed' : ''}`}
         >
           <div className="sidebar-brand" title={fullBrandName}>
@@ -1178,13 +1252,12 @@ export function MainLayout() {
           </div>
 
           <SidebarNavigation
-            key={sidebarNavigationKey}
             groups={navGroups}
             collapsed={sidebarCollapsed}
             showLabels={showSidebarLabels}
             showMeta={!isCompactSidebar}
             ariaLabel={t('sidebar.primary_navigation')}
-            onNavigate={() => setSidebarOpen(false)}
+            onNavigate={closeSidebar}
             onRequestExpand={() => setSidebarCollapsed(false)}
           />
 
@@ -1196,7 +1269,11 @@ export function MainLayout() {
           )}
         </aside>
 
-        <div className={`content${isLogsPage ? ' content-logs' : ''}`} ref={contentRef}>
+        <div
+          inert={sidebarOpen}
+          className={`content${isLogsPage ? ' content-logs' : ''}`}
+          ref={contentRef}
+        >
           <main className={`main-content${isLogsPage ? ' main-content-logs' : ''}`}>
             <PageTransition
               render={(location) => <MainRoutes location={location} />}

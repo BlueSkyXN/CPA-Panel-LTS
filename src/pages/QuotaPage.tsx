@@ -4,7 +4,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useCountUp, useRevealGroup } from '@/hooks/motion';
 import { useAuthStore, useQuotaStore } from '@/stores';
@@ -46,6 +49,7 @@ const QUOTA_TAB_IDS: string[] = ['all', ...QUOTA_PROVIDERS.map(({ id }) => id)];
 
 export function QuotaPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
 
@@ -83,7 +87,7 @@ export function QuotaPage() {
       const data = await authFilesApi.list();
       setFiles(data?.files || []);
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : t('notification.refresh_failed');
+      const errorMessage = err instanceof Error && err.message ? err.message : t('notification.refresh_failed');
       setError(errorMessage);
     } finally {
       setLoading(false);
@@ -155,6 +159,8 @@ export function QuotaPage() {
   }, [files, quotaByProvider]);
 
   const displayLoadedCount = useCountUp(loadedCount);
+  const empty = !loading && !error && !disableControls && providerCounts[activeProvider] === 0;
+  const noEligibleAccounts = providerCounts.all === 0;
   const showProvider = (provider: QuotaProviderType) =>
     providerCounts[provider] > 0 && (activeProvider === 'all' || activeProvider === provider);
 
@@ -202,7 +208,30 @@ export function QuotaPage() {
       {error && (
         <div className={styles.errorBox} role="alert">
           {error}
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={disableControls || loading}
+            onClick={loadFiles}
+          >
+            {t('common.refresh')}
+          </Button>
         </div>
+      )}
+
+      {loading && noEligibleAccounts && <LoadingSpinner />}
+      {empty && (
+        <EmptyState
+          title={t(noEligibleAccounts ? 'quota_management.empty_title' : 'quota_management.empty_provider')}
+          description={noEligibleAccounts ? t('quota_management.empty_description') : undefined}
+          action={
+            noEligibleAccounts ? (
+              <Button onClick={() => navigate('/auth-files')}>{t('nav.auth_files')}</Button>
+            ) : (
+              <Button onClick={() => handleProviderChange('all')}>{t('auth_files.filter_all')}</Button>
+            )
+          }
+        />
       )}
 
       <div hidden={!showProvider('claude')}>

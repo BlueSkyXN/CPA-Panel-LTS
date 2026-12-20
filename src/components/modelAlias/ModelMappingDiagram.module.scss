@@ -8,6 +8,9 @@
 }
 
 .tapHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   position: sticky;
   left: 0;
   z-index: 3;
@@ -225,6 +228,14 @@
 }
 
 .itemName {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: inherit;
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -240,6 +251,37 @@
   border-radius: 10px;
 }
 
+.menuTrigger {
+  flex: 0 0 32px;
+  height: 32px;
+  margin: -5px -7px -5px 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--text-primary);
+    background: var(--border-color);
+  }
+
+  @media (any-pointer: coarse) {
+    flex-basis: 40px;
+    height: 40px;
+  }
+}
+
+.menuTrigger:focus-visible,
+.itemName:focus-visible,
+.menuItem:focus-visible,
+.collapseBtn:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: -2px;
+}
+
 .contextMenu {
   position: fixed;
   background: var(--bg-primary);
@@ -247,11 +289,21 @@
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 9999;
-  min-width: 120px;
-  overflow: hidden;
+  width: max-content;
+  min-width: min(140px, 80vw);
+  overflow: auto;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
   padding: 4px 0;
 
   .menuItem {
+    width: 100%;
+    min-height: 40px;
+    overflow-wrap: anywhere;
+    text-align: left;
+    border: 0;
+    background: none;
+    font: inherit;
     padding: 8px 12px;
     font-size: 13px;
     color: var(--text-primary);
@@ -266,6 +318,7 @@
     }
 
     &.danger {
+      border-top: 1px solid var(--border-color);
       color: var(--error-color);
 
       &:hover {
@@ -274,14 +327,7 @@
     }
   }
 
-  .menuDivider {
-    height: 1px;
-    margin: 4px 0;
-    background: var(--border-color);
-    padding: 0;
-    cursor: default;
-    pointer-events: none;
-  }
+
 }
 
 .settingsEmpty {

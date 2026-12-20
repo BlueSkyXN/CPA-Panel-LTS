@@ -146,7 +146,11 @@
       "tls_failed": "通过代理建立 TLS 连接失败。",
       "probe_failed": "代理测试失败。",
       "unsupported": "当前 Core 版本不支持代理测试，请升级 Core 后再试。"
-    }
+    },
+    "discard_changes": "放弃更改",
+    "discard_changes_message": "放弃尚未保存的更改吗？",
+    "retry": "重试",
+    "actions": "操作"
   },
   "title": {
     "main": "CPA Management Center",
@@ -188,7 +192,9 @@
     "error_legacy_backend": "当前后端仅提供旧版 v0 管理接口。请将 CPA-Core-LTS 升级至 v8 版本线，并按 v8 教程重新配置后再使用此面板。",
     "error_server": "后端处理管理接口时发生错误，请查看服务日志",
     "error_cors": "跨域请求被阻止，请检查服务器配置",
-    "error_ssl": "SSL/TLS 证书验证失败"
+    "error_ssl": "SSL/TLS 证书验证失败",
+    "hide_key": "隐藏密钥",
+    "show_key": "显示密钥"
   },
   "header": {
     "check_connection": "检查连接",
@@ -315,7 +321,13 @@
     "cta_system_desc": "版本详情与管理中心信息。",
     "window_m": "{{minutes}} 分钟",
     "window_h": "{{hours}} 小时",
-    "window_hm": "{{hours}} 小时 {{minutes}} 分"
+    "window_hm": "{{hours}} 小时 {{minutes}} 分",
+    "hero_verdict_loading": "正在读取流量",
+    "hero_verdict_partial": "仅部分流量可用",
+    "hero_verdict_stale": "上次流量数据",
+    "hero_verdict_unavailable": "流量数据不可用",
+    "traffic_failed": "无法刷新 {{sources}} 的请求数据",
+    "traffic_updated": "更新于 {{time}}"
   },
   "basic_settings": {
     "title": "基础设置",
@@ -633,7 +645,8 @@
     "model_search_placeholder": "按模型筛选...",
     "model_search_clear": "清除",
     "model_select_all": "全选",
-    "model_filter_empty": "暂无可筛选模型"
+    "model_filter_empty": "暂无可筛选模型",
+    "ampcode_clear_upstream_api_key_title": "清除 Ampcode 上游 API 密钥"
   },
   "auth_files": {
     "filename_copied": "文件名已复制",
@@ -867,7 +880,14 @@
     "meta_total": "{{count}} 个凭证",
     "meta_active": "{{count}} 个启用",
     "meta_problem": "{{count}} 个异常",
-    "filter_google-ultra": "Google(SIWG)"
+    "filter_google-ultra": "Google(SIWG)",
+    "prefix_hint": "可选。用此前缀区分同名模型。",
+    "delete_title": "删除认证文件",
+    "delete_all_title": "删除全部认证文件",
+    "upload_duplicate_names": "所选文件的名称相同或可能冲突（{{names}}）。请先重命名或分开上传，以免相互覆盖。",
+    "upload_inventory_failed": "无法核对已有凭据，未上传文件。请刷新列表后重试。",
+    "upload_possible_overwrite": "以下文件名可能与已有凭据冲突（{{names}}）。如果服务器将它们视为同一文件，上传会覆盖原凭据。确定继续吗？",
+    "upload_overwrite_confirm": "继续上传会覆盖已有凭据（{{names}}）。确定继续吗？"
   },
   "antigravity_quota": {
     "title": "Antigravity 额度",
@@ -1093,7 +1113,8 @@
     "scope_provider": "当前范围：{{provider}}",
     "upgrade_required": "当前 CPA 版本不支持 OAuth 模型禁用，请升级 CPA 版本",
     "upgrade_required_title": "需要升级 CPA 版本",
-    "upgrade_required_desc": "当前服务器版本不支持获取 OAuth 模型禁用功能，请升级到最新版本的 CPA 后重试。"
+    "upgrade_required_desc": "当前服务器版本不支持获取 OAuth 模型禁用功能，请升级到最新版本的 CPA 后重试。",
+    "delete_title": "删除排除规则"
   },
   "oauth_model_alias": {
     "title": "OAuth 模型别名",
@@ -1150,14 +1171,15 @@
     "diagram_settings_title": "别名设置 — {{alias}}",
     "diagram_settings_source_title": "源模型设置",
     "diagram_settings_empty": "该别名暂无映射。",
-    "diagram_tap_hint": "触摸设备上：先点选源模型，再点选别名即可建立映射。",
+    "diagram_tap_hint": "选择源模型和别名即可建立映射，也可以拖动连线。",
     "view_mode": "视图模式",
     "view_mode_diagram": "概览",
     "view_mode_list": "管理",
     "provider_required": "请先填写提供商名称",
     "upgrade_required": "当前 CPA 版本不支持模型别名功能，请升级 CPA 版本",
     "upgrade_required_title": "需要升级 CPA 版本",
-    "upgrade_required_desc": "当前服务器版本不支持 OAuth 模型别名功能，请升级到最新版本的 CPA 后重试。"
+    "upgrade_required_desc": "当前服务器版本不支持 OAuth 模型别名功能，请升级到最新版本的 CPA 后重试。",
+    "delete_title": "删除模型映射"
   },
   "auth_login": {
     "kimi_ai_oauth_hint": "通过设备授权登录 kimi.ai 国际站，自动保存独立的 kimi-ai 认证文件。国内站与国际站账号不互通。",
@@ -1803,7 +1825,13 @@
     "request_events_detail_tokens": "用量",
     "request_events_detail_diagnostics": "诊断",
     "request_events_detail_auth_index": "认证索引",
-    "request_events_detail_trace_id": "关联 ID"
+    "request_events_detail_trace_id": "关联 ID",
+    "more_filters": "更多筛选",
+    "event_metrics": "性能与指标说明",
+    "event_actions": "导出和列设置",
+    "event_tools": "价格与备份",
+    "event_range": "明细时间范围",
+    "event_range_override": "明细已单独选择时间范围"
   },
   "service_health": {
     "title": "服务健康监测",
@@ -1887,7 +1915,11 @@
     "lines": "行",
     "removed": "已过滤",
     "upgrade_required_title": "需要升级 CPA",
-    "upgrade_required_desc": "当前服务器版本不支持日志查看功能，请升级到最新版本的 CPA 以使用此功能。"
+    "upgrade_required_desc": "当前服务器版本不支持日志查看功能，请升级到最新版本的 CPA 以使用此功能。",
+    "clear_search": "清空搜索",
+    "copy_line": "复制这行日志",
+    "clear_confirm_title": "清空日志",
+    "trace_usage_load_error": "加载请求用量失败，请重试。"
   },
   "config_management": {
     "raw_download": "下载原始 YAML",
@@ -2046,6 +2078,7 @@
     "visual_mode_unavailable_short": "YAML错误",
     "validation_blocked_short": "待修复",
     "visual_mode_unavailable_detail": "当前配置存在无效 YAML，暂时无法使用可视化编辑：{{message}}",
+    "visual_flow_conflict": "编辑期间，服务器上的流控规则也有改动。草稿已保留，请先核对自己的修改，再重新加载最新配置。",
     "visual_mode_save_blocked": "请先修复 YAML 语法错误，再从可视化模式保存",
     "visual_mode_latest_yaml_invalid": "服务端最新配置包含无效 YAML，请先切回源码模式检查后再保存可视化修改：{{message}}",
     "visual_payload_conflict": "你编辑的 payload 配置块在服务端也发生了变化。本次未保存，草稿已保留，请先处理冲突再保存。",
@@ -2061,7 +2094,10 @@
       "current": "当前配置",
       "modified": "修改后",
       "confirm": "确认保存",
-      "no_changes": "未检测到变更"
+      "no_changes": "未检测到变更",
+      "baseline_changed": "服务器配置已变化。差异已更新，请重新审阅后再保存。",
+      "revision_conflict": "服务器配置版本已变化或缺失。本次未保存，草稿已保留。可重新审阅差异，或重新加载并放弃草稿。",
+      "review_again": "重新审阅差异"
     },
     "tabs": {
       "visual": "可视化编辑",
@@ -2569,7 +2605,8 @@
         "googleUltraClientVersion": "客户端版本",
         "googleUltraClientVersionHint": "随 x-goog-api-client 和 User-Agent 请求头发送的客户端归属版本。",
         "googleUltraHint": "三项都填写并保存后才会启用；缺少任意一项时，此提供商的登录与请求都不可用。"
-      }
+      },
+      "validation_blocked_short": "请先修正错误"
     },
     "meta_fields": "{{count}} 项配置",
     "meta_dirty": "{{count}} 项待保存",
@@ -2585,7 +2622,10 @@
     "refresh_files": "刷新认证文件",
     "refresh_files_and_quota": "刷新认证文件&额度",
     "refresh_all_credentials": "刷新全部凭证",
-    "card_idle_hint": "请使用顶部“刷新全部凭证”按钮获取最新额度。"
+    "card_idle_hint": "请使用顶部“刷新全部凭证”按钮获取最新额度。",
+    "empty_title": "暂无可查询配额的凭证",
+    "empty_description": "请在认证文件页面添加或检查支持配额查询的账号。",
+    "empty_provider": "该供应商暂无可查询配额的凭证"
   },
   "plugin_management": {
     "host_protocol": "宿主协议",
@@ -2908,7 +2948,10 @@
     "claude_api_key": "Claude API密钥",
     "commercial_mode_restart_required": "商业模式开关已变更，请重启服务后生效",
     "copy_failed": "复制失败",
-    "link_copied": "已复制"
+    "link_copied": "已复制",
+    "ampcode_upstream_api_key_cleared": "已清除 Ampcode 上游 API 密钥",
+    "ampcode_updated": "已更新 Ampcode 配置",
+    "load_failed": "加载失败"
   },
   "language": {
     "switch": "语言",
@@ -2959,8 +3002,8 @@
     "provider_dock_hint": "直达指定 OAuth 与 API Key 工作区。",
     "runtime_status": "Core 运行状态",
     "runtime_connection": "连接",
-    "pulse_traffic": "近期请求",
-    "pulse_traffic_hint": "近约 3 小时各凭据成功 · 失败请求合计，点击打开提供方工作台。",
+    "pulse_traffic": "文件凭据",
+    "pulse_traffic_hint": "认证文件的近期成功和失败请求，不含内联 API Key。打开认证文件。",
     "pulse_fail": "失败",
     "pulse_quota": "最低配额",
     "pulse_quota_hint": "本地缓存中的最低配额余量；打开配额页可加载或刷新。",
@@ -2974,7 +3017,9 @@
     "toggle_collapse": "收起侧边栏",
     "subtitle": "CPA 管理控制台",
     "switch_to_classic": "切换为经典侧栏",
-    "switch_to_compact": "切换为紧凑侧栏"
+    "switch_to_compact": "切换为紧凑侧栏",
+    "expand": "展开侧栏",
+    "collapse": "收起侧栏"
   },
   "footer": {
     "api_version": "CPA 版本",
@@ -3162,7 +3207,9 @@
       "validation": {
         "nameRequired": "名称必填",
         "apiKeyRequired": "至少填写一个 API 密钥",
-        "baseUrlRequired": "服务地址必填"
+        "baseUrlRequired": "服务地址必填",
+        "weightInteger": "调度权重必须是整数",
+        "weightMax": "调度权重不能超过 {{max}}"
       },
       "showAllEntries": "显示全部（{{count}}）",
       "showFewerEntries": "收起",
@@ -3378,7 +3425,10 @@
       "removeModel": "移除模型",
       "modelName": "模型名称",
       "modelAlias": "别名（可选）"
-    }
+    },
+    "fullUsage": "成功和失败次数来自完整用量统计",
+    "recentUsage": "完整统计已关闭，显示近期请求",
+    "sortUnavailable": "近期请求不可用，无法按近期成功数排序。"
   },
   "command_palette": {
     "open": "快速搜索",
@@ -3502,7 +3552,8 @@
     "migrate_message": "将 {{count}} 条规则并入渠道黑名单并移除旧键？迁移会启用渠道黑名单，也会限制有独立旧排除表的账号。",
     "migrate_success": "旧版排除规则已迁移",
     "account_section_label": "模型策略（本账号）",
-    "account_section_hint": "账号名单只会在渠道策略基础上进一步收窄，不能越过渠道限制。"
+    "account_section_hint": "账号名单只会在渠道策略基础上进一步收窄，不能越过渠道限制。",
+    "add": "添加模型策略"
   },
   "plugin_quota": {
     "ollama": {

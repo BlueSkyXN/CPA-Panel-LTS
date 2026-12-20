@@ -8,6 +8,10 @@
 
   --bg-secondary: #ffffff;
   --bg-primary: #ffffff;
+  --table-sticky-bg: #fff;
+  --border-control: #868686;
+  --primary-text: #555;
+  --danger-button-bg: #ad3741;
   --bg-tertiary: #f6f6f6;
   --bg-hover: var(--bg-tertiary);
   --bg-quinary: #ffffff;
@@ -18,8 +22,8 @@
 
   --text-primary: #262626;
   --text-secondary: #666666;
-  --text-tertiary: #8f8f8f;
-  --text-quaternary: #b8b8b8;
+  --text-tertiary: #666;
+  --text-quaternary: #696969;
   --text-muted: var(--text-tertiary);
 
   --border-color: #e5e5e5;
@@ -37,13 +41,13 @@
 
   --success-color: #10b981;
   --quota-medium-color: #e0aa14;
-  --warning-color: #c65746; // 错误/警告色
-  --error-color: #c65746;
+  --warning-color: #92510b;
+  --error-color: #ad3741;
   --danger-color: var(--error-color);
   --info-color: var(--primary-color);
 
-  --warning-bg: rgba(198, 87, 70, 0.12);
-  --warning-border: rgba(198, 87, 70, 0.35);
+  --warning-bg: rgba(217, 119, 6, 0.1);
+  --warning-border: rgba(180, 83, 9, 0.45);
   --warning-text: var(--warning-color);
 
   --success-badge-bg: #d1fae5;
@@ -80,7 +84,7 @@
 
   // Glass effect (blurred surfaces)
   --glass-blur: 12px;
-  --glass-backdrop-filter: blur(var(--glass-blur));
+  --glass-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
   --glass-filter: blur(var(--glass-blur));
   --glass-bg: color-mix(in srgb, var(--bg-primary) 82%, transparent);
   --glass-bg-secondary: color-mix(in srgb, var(--bg-secondary) 82%, transparent);
@@ -100,6 +104,11 @@
 // 极光·星云（暗底）
 [data-theme='aurora-nebula'] {
   color-scheme: dark;
+  --table-sticky-bg: #29174b;
+  --border-control: #a698c6;
+  --primary-text: #dab8ff;
+  --count-badge-text: #f2e6ff;
+  --warning-text: #fcd34d;
 
   --bg-primary: rgba(42, 17, 82, 0.72);
   --bg-secondary: rgba(20, 11, 46, 0.6);
@@ -113,8 +122,8 @@
 
   --text-primary: #f5f0ff;
   --text-secondary: #c9b8f0;
-  --text-tertiary: #9b8ac4;
-  --text-quaternary: #9182bf;
+  --text-tertiary: #d1c4e9;
+  --text-quaternary: #c9bce1;
 
   --border-color: rgba(255, 255, 255, 0.12);
   --border-primary: rgba(255, 255, 255, 0.2);
@@ -124,8 +133,8 @@
   --primary-hover: #9333ea;
   --primary-active: #7e22ce;
   --primary-contrast: #fff5fb;
-  --primary-button-bg: #9333ea;
-  --primary-button-bg-hover: #7e22ce;
+  --primary-button-bg: #7e22ce;
+  --primary-button-bg-hover: #6b21a8;
 
   --success-color: #4ade80;
   --quota-medium-color: #fbbf24;
@@ -164,6 +173,11 @@
 
 // 极光·晨曦（浅底）
 [data-theme='aurora-dawn'] {
+  --table-sticky-bg: #faf9ff;
+  --border-control: #78708f;
+  --primary-text: #513cab;
+  --warning-text: #844406;
+  --count-badge-text: #47338f;
   color-scheme: light;
 
   --bg-primary: rgba(255, 255, 255, 0.72);
@@ -178,8 +192,8 @@
 
   --text-primary: #2a2440;
   --text-secondary: #5b5675;
-  --text-tertiary: #78738f;
-  --text-quaternary: #8f8aab;
+  --text-tertiary: #5b5372;
+  --text-quaternary: #635976;
 
   --border-color: rgba(124, 108, 240, 0.16);
   --border-primary: rgba(124, 108, 240, 0.26);
@@ -195,15 +209,15 @@
   --success-color: #10b981;
   --quota-medium-color: #d97706;
   --warning-color: #d97706;
-  --error-color: #e0526a;
+  --error-color: #ac2d48;
 
   --warning-bg: rgba(217, 119, 6, 0.14);
   --warning-border: rgba(217, 119, 6, 0.3);
   --success-badge-bg: rgba(16, 185, 129, 0.14);
-  --success-badge-text: #067a5b;
+  --success-badge-text: #065f46;
   --success-badge-border: rgba(16, 185, 129, 0.32);
   --failure-badge-bg: rgba(224, 82, 106, 0.14);
-  --failure-badge-text: #b03a52;
+  --failure-badge-text: #8b223c;
   --failure-badge-border: rgba(224, 82, 106, 0.32);
   --count-badge-bg: rgba(124, 108, 240, 0.16);
 
@@ -245,8 +259,8 @@
 [data-theme^='aurora-'] .sidebar {
   background: var(--glass-bg);
   border-color: var(--glass-border);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.3);
+  backdrop-filter: var(--glass-backdrop-filter);
+  -webkit-backdrop-filter: var(--glass-backdrop-filter);
 }
 
 @media (max-width: 768px),
@@ -255,8 +269,8 @@
   :root {
     --glass-backdrop-filter: none;
     --glass-filter: none;
-    --glass-bg: var(--bg-primary);
-    --glass-bg-secondary: var(--bg-secondary);
+    --glass-bg: var(--table-sticky-bg);
+    --glass-bg-secondary: var(--table-sticky-bg);
     --glass-border: var(--border-color);
   }
 }

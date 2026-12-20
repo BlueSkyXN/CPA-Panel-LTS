@@ -9,7 +9,7 @@
 
 .topBar {
   position: sticky;
-  top: 0;
+  top: var(--header-height, 80px);
   z-index: 5;
   display: grid;
   grid-template-columns: 1fr auto 1fr;

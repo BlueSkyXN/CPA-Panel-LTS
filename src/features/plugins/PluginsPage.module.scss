@@ -283,14 +283,6 @@
   text-overflow: ellipsis;
 }
 
-.metaDot {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text-tertiary) 50%, transparent);
-  flex-shrink: 0;
-}
-
 // ─── Badges ─────────────────────────────────────────────
 
 .badgeRow {
@@ -382,7 +374,7 @@
   &:hover {
     border-color: var(--primary-color);
     background: var(--bg-hover);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 }
 
@@ -574,6 +566,21 @@
 @include mobile {
   .page {
     gap: $spacing-md;
+  }
+
+  .pluginName {
+    flex-direction: column;
+    align-items: flex-start;
+
+    h2 {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .metaItem {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .sheetFooter {

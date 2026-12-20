@@ -24,6 +24,7 @@ export interface ProviderNode {
 }
 
 export interface ContextMenuState {
+  trigger: HTMLElement | null;
   x: number;
   y: number;
   type: 'alias' | 'background' | 'provider' | 'source';

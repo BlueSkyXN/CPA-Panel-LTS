@@ -402,6 +402,17 @@ test('browser storage denial degrades gracefully without throwing SecurityError'
   assert.deepEqual(violations, []);
 });
 
+test('notices deduplicate within one session and keep explicit durations', async () => {
+  const { useNotificationStore } = await vite.ssrLoadModule('/src/stores/useNotificationStore.ts');
+  const { showNotification, clearAll } = useNotificationStore.getState();
+  clearAll();
+  showNotification('Problem', 'error');
+  showNotification('Problem', 'error');
+  showNotification('Problem', 'info', 0);
+  assert.deepEqual(useNotificationStore.getState().notifications.map((n) => n.duration), [8000, 0]);
+  clearAll();
+});
+
 test('logout clears pending notifications and confirmation modal state', async () => {
   const { useAuthStore } = await vite.ssrLoadModule('/src/stores/useAuthStore.ts');
   const { useNotificationStore } = await vite.ssrLoadModule('/src/stores/useNotificationStore.ts');

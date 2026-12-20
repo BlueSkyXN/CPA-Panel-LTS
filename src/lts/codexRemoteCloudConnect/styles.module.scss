@@ -20,7 +20,7 @@
   border-color: color-mix(in srgb, var(--primary-color) 28%, var(--border-color));
 
   &:hover:not(:disabled) {
-    color: var(--primary-color);
+    color: var(--primary-text);
     background: color-mix(in srgb, var(--primary-color) 18%, var(--bg-primary));
     border-color: color-mix(in srgb, var(--primary-color) 42%, var(--border-color));
   }

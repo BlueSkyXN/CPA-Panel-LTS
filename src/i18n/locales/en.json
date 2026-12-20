@@ -146,7 +146,11 @@
       "tls_failed": "The TLS connection through the proxy failed.",
       "probe_failed": "The proxy test failed.",
       "unsupported": "This Core version does not support proxy testing. Update Core and try again."
-    }
+    },
+    "discard_changes": "Discard changes",
+    "discard_changes_message": "Discard your unsaved changes?",
+    "retry": "Retry",
+    "actions": "Actions"
   },
   "title": {
     "main": "CPA Management Center",
@@ -188,7 +192,9 @@
     "error_legacy_backend": "This backend only provides the legacy v0 Management API. Upgrade CPA-Core-LTS to its v8 line and reconfigure it per the v8 guide to use this panel.",
     "error_server": "Backend failed while handling the management request, check the server logs",
     "error_cors": "Cross-origin request blocked, please check server configuration",
-    "error_ssl": "SSL/TLS certificate verification failed"
+    "error_ssl": "SSL/TLS certificate verification failed",
+    "hide_key": "Hide key",
+    "show_key": "Show key"
   },
   "header": {
     "check_connection": "Check Connection",
@@ -315,7 +321,13 @@
     "cta_system_desc": "Version details and management center info.",
     "window_m": "{{minutes}}m",
     "window_h": "{{hours}}h",
-    "window_hm": "{{hours}}h {{minutes}}m"
+    "window_hm": "{{hours}}h {{minutes}}m",
+    "hero_verdict_loading": "Loading traffic",
+    "hero_verdict_partial": "Partial traffic data",
+    "hero_verdict_stale": "Showing previous traffic",
+    "hero_verdict_unavailable": "Traffic unavailable",
+    "traffic_failed": "Could not refresh requests for {{sources}}",
+    "traffic_updated": "Updated {{time}}"
   },
   "basic_settings": {
     "title": "Basic Settings",
@@ -633,7 +645,8 @@
     "model_search_placeholder": "Filter by models...",
     "model_search_clear": "Clear",
     "model_select_all": "Select All",
-    "model_filter_empty": "No models to filter"
+    "model_filter_empty": "No models to filter",
+    "ampcode_clear_upstream_api_key_title": "Clear Ampcode upstream API key"
   },
   "auth_files": {
     "filename_copied": "File name copied",
@@ -869,7 +882,14 @@
     "meta_total": "{{count}} credentials",
     "meta_active": "{{count}} active",
     "meta_problem": "{{count}} problem",
-    "filter_google-ultra": "Google(SIWG)"
+    "filter_google-ultra": "Google(SIWG)",
+    "prefix_hint": "Optional prefix to distinguish models with the same name.",
+    "delete_title": "Delete auth file",
+    "delete_all_title": "Delete all auth files",
+    "upload_duplicate_names": "The selection contains duplicate filenames or names that may conflict ({{names}}). Rename the files or upload them separately.",
+    "upload_inventory_failed": "Could not check existing credentials. No files were uploaded. Refresh the list and try again.",
+    "upload_possible_overwrite": "These filenames may match existing credentials ({{names}}). Uploading will replace them if the server treats the names as identical. Continue?",
+    "upload_overwrite_confirm": "Uploading will replace existing credentials ({{names}}). Continue?"
   },
   "antigravity_quota": {
     "title": "Antigravity Quota",
@@ -1095,7 +1115,8 @@
     "scope_provider": "Scope: {{provider}}",
     "upgrade_required": "Current CPA version does not support OAuth model disablement. Please upgrade.",
     "upgrade_required_title": "Please upgrade CPA",
-    "upgrade_required_desc": "The current server version does not support fetching OAuth model disablement. Please upgrade to the latest CPA version and try again."
+    "upgrade_required_desc": "The current server version does not support fetching OAuth model disablement. Please upgrade to the latest CPA version and try again.",
+    "delete_title": "Delete exclusion"
   },
   "oauth_model_alias": {
     "title": "OAuth Model Aliases",
@@ -1152,14 +1173,15 @@
     "diagram_settings_title": "Alias settings — {{alias}}",
     "diagram_settings_source_title": "Source model settings",
     "diagram_settings_empty": "No mappings for this alias yet.",
-    "diagram_tap_hint": "On touch devices: tap a source model, then tap an alias to link.",
+    "diagram_tap_hint": "Select a source model and an alias to link them, or drag to connect them.",
     "view_mode": "View mode",
     "view_mode_diagram": "Diagram",
     "view_mode_list": "List",
     "provider_required": "Please enter a provider first",
     "upgrade_required": "This feature requires a newer CPA version. Please upgrade.",
     "upgrade_required_title": "Please upgrade CPA",
-    "upgrade_required_desc": "The current server does not support the OAuth model aliases API. Please upgrade to the latest CPA version."
+    "upgrade_required_desc": "The current server does not support the OAuth model aliases API. Please upgrade to the latest CPA version.",
+    "delete_title": "Delete model mappings"
   },
   "auth_login": {
     "kimi_ai_oauth_hint": "Authorize your kimi.ai international account via device login. A separate kimi-ai authentication file is saved automatically. China and international accounts are not interchangeable.",
@@ -1805,7 +1827,13 @@
     "request_events_detail_tokens": "Tokens",
     "request_events_detail_diagnostics": "Diagnostics",
     "request_events_detail_auth_index": "Auth index",
-    "request_events_detail_trace_id": "Trace ID"
+    "request_events_detail_trace_id": "Trace ID",
+    "more_filters": "More filters",
+    "event_metrics": "Performance and metric definitions",
+    "event_actions": "Export and columns",
+    "event_tools": "Pricing and backups",
+    "event_range": "Event time range",
+    "event_range_override": "Events use a separate time range"
   },
   "service_health": {
     "title": "Service Health",
@@ -1889,7 +1917,11 @@
     "lines": "lines",
     "removed": "Filtered",
     "upgrade_required_title": "Please Upgrade CPA",
-    "upgrade_required_desc": "The current server version does not support the logs viewing feature. Please upgrade to the latest version of CPA to use this feature."
+    "upgrade_required_desc": "The current server version does not support the logs viewing feature. Please upgrade to the latest version of CPA to use this feature.",
+    "clear_search": "Clear search",
+    "copy_line": "Copy log line",
+    "clear_confirm_title": "Clear logs",
+    "trace_usage_load_error": "Could not load usage for this request. Try again."
   },
   "config_management": {
     "raw_download": "Download stored YAML",
@@ -2048,6 +2080,7 @@
     "visual_mode_unavailable_short": "YAML issue",
     "validation_blocked_short": "Fix errors",
     "visual_mode_unavailable_detail": "Visual editor is unavailable because the configuration contains invalid YAML: {{message}}",
+    "visual_flow_conflict": "Flow rules changed on the server while you were editing them. Your draft is preserved. Check your changes before reloading.",
     "visual_mode_save_blocked": "Cannot save from visual mode until the YAML syntax is fixed",
     "visual_mode_latest_yaml_invalid": "The latest server configuration contains invalid YAML. Review it in source mode before saving visual changes: {{message}}",
     "visual_payload_conflict": "The payload section you edited has also changed on the server. Nothing was saved; your draft is preserved. Resolve the conflict before saving.",
@@ -2063,7 +2096,10 @@
       "current": "Current",
       "modified": "Modified",
       "confirm": "Confirm Save",
-      "no_changes": "No changes detected"
+      "no_changes": "No changes detected",
+      "baseline_changed": "The server configuration changed. Review the updated diff before saving.",
+      "revision_conflict": "The server revision changed or is missing. Your draft was kept and nothing was saved. Review the diff again or reload to discard the draft.",
+      "review_again": "Review diff again"
     },
     "tabs": {
       "visual": "Visual Editor",
@@ -2571,7 +2607,8 @@
         "googleUltraClientVersion": "Client version",
         "googleUltraClientVersionHint": "Client attribution version sent in the x-goog-api-client and User-Agent request headers.",
         "googleUltraHint": "All three values are required. Sign-in and requests for this provider stay disabled until they are saved."
-      }
+      },
+      "validation_blocked_short": "Fix errors"
     },
     "meta_fields": "{{count}} settings",
     "meta_dirty": "{{count}} unsaved",
@@ -2587,7 +2624,10 @@
     "refresh_files": "Refresh auth files",
     "refresh_files_and_quota": "Refresh files & quota",
     "refresh_all_credentials": "Refresh all credentials",
-    "card_idle_hint": "Use the top \"Refresh all credentials\" button to fetch the latest quota data."
+    "card_idle_hint": "Use the top \"Refresh all credentials\" button to fetch the latest quota data.",
+    "empty_title": "No credentials available for quota checks",
+    "empty_description": "Add or check an account that supports quota checks on the Auth Files page.",
+    "empty_provider": "No credentials available for this provider"
   },
   "plugin_management": {
     "host_protocol": "Host protocol",
@@ -2910,7 +2950,10 @@
     "claude_api_key": "Claude API key",
     "commercial_mode_restart_required": "Commercial mode setting changed. Please restart the service for it to take effect",
     "copy_failed": "Copy failed",
-    "link_copied": "Link copied to clipboard"
+    "link_copied": "Link copied to clipboard",
+    "ampcode_upstream_api_key_cleared": "Ampcode upstream API key cleared",
+    "ampcode_updated": "Ampcode configuration updated",
+    "load_failed": "Load failed"
   },
   "language": {
     "switch": "Language",
@@ -2961,8 +3004,8 @@
     "provider_dock_hint": "Open scoped OAuth and API-key workspaces.",
     "runtime_status": "Core runtime status",
     "runtime_connection": "Connection",
-    "pulse_traffic": "Recent",
-    "pulse_traffic_hint": "Success · failed requests across credentials over the last ~3h. Open the provider workbench for details.",
+    "pulse_traffic": "Auth files",
+    "pulse_traffic_hint": "Recent successes and failures from auth files. Inline API keys are excluded. Open Auth Files.",
     "pulse_fail": "fail",
     "pulse_quota": "Min quota",
     "pulse_quota_hint": "Lowest remaining quota from the local cache; open the quota page to load or refresh.",
@@ -2976,7 +3019,9 @@
     "toggle_collapse": "Collapse sidebar",
     "subtitle": "CPA Console",
     "switch_to_classic": "Switch to classic sidebar",
-    "switch_to_compact": "Switch to compact sidebar"
+    "switch_to_compact": "Switch to compact sidebar",
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
   },
   "footer": {
     "api_version": "CPA Version",
@@ -3164,7 +3209,9 @@
       "validation": {
         "nameRequired": "Name is required",
         "apiKeyRequired": "At least one API key is required",
-        "baseUrlRequired": "Base URL is required"
+        "baseUrlRequired": "Base URL is required",
+        "weightInteger": "Scheduling weight must be an integer",
+        "weightMax": "Scheduling weight cannot exceed {{max}}"
       },
       "showAllEntries": "Show all ({{count}})",
       "showFewerEntries": "Show fewer",
@@ -3380,7 +3427,10 @@
       "removeModel": "Remove model",
       "modelName": "Model name",
       "modelAlias": "Alias (optional)"
-    }
+    },
+    "fullUsage": "Success and failure counts use full usage data",
+    "recentUsage": "Full statistics are off. Showing recent requests.",
+    "sortUnavailable": "Recent requests are unavailable. Sorting by recent successes is unavailable."
   },
   "command_palette": {
     "open": "Quick search",
@@ -3504,7 +3554,8 @@
     "migrate_message": "Move {{count}} rules into the enabled channel denylist and remove the legacy key? These rules will also apply to accounts with their own legacy exclusions.",
     "migrate_success": "Legacy exclusions migrated",
     "account_section_label": "Model policy (this account)",
-    "account_section_hint": "Account lists further narrow the channel policy; they never override it."
+    "account_section_hint": "Account lists further narrow the channel policy; they never override it.",
+    "add": "Add model policy"
   },
   "plugin_quota": {
     "ollama": {
