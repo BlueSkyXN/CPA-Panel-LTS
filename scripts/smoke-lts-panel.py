@@ -2750,6 +2750,7 @@ def run_auth_file_using_api_smoke(page: Any, app_url: str) -> None:
         "button", name="Close", exact=True
     ).click()
     codex_dialog.wait_for(state="hidden")
+    page.wait_for_function("() => !document.body.classList.contains('modal-open') && document.body.style.position !== 'fixed'")
 
     xai_card = page.get_by_text("xai-smoke.json", exact=True).locator(
         "xpath=ancestor::div[contains(@class, 'fileCard')][1]"

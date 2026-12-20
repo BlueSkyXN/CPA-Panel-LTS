@@ -411,6 +411,23 @@ def main():
         assert page.get_by_role('button', name=re.compile('Sort direction: Highest first')).count() == 1
         choose('Status', 'All statuses')
         expect_titles(['Account 2', 'codex.json', 'Account 10', 'Buddy', 'qoder.json', 'xai.json', 'copilot.json'])
+        # Scroll restoration can queue an event that arrives after the next menu opens.
+        # The menu must stay usable at its measured position, then close on a real move.
+        trigger = cards.first.get_by_role('button', name='More', exact=True)
+        trigger.evaluate("""async button => {
+          const content = button.closest('.content');
+          const start = content.scrollTop;
+          const scrolled = new Promise(resolve => content.addEventListener('scroll', resolve, { once: true }));
+          content.scrollTop = start ? 0 : 48;
+          if (content.scrollTop === start) throw new Error('Expected a scrollable credential list');
+          button.click();
+          await scrolled;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
+        assert trigger.get_attribute('aria-expanded') == 'true', 'A queued scroll dismissed the newly opened menu'
+        trigger.evaluate("button => { button.closest('.content').scrollTop += 32; }")
+        page.get_by_role('menu', name='More').wait_for(state='hidden')
+        assert trigger.get_attribute('aria-expanded') == 'false'
         tags = page.locator('[class*="filterTags"] button').all_text_contents()
         choose('Sort', 'File name')
         expect_titles(['Account 10', 'Account 2', 'Buddy', 'codex.json', 'copilot.json', 'qoder.json', 'xai.json'])
