@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ChartOptions } from 'chart.js';
 import { buildChartData, type ChartData, type UsageTimeWindow } from '@/utils/usage';
 import { buildChartOptions } from '@/utils/usage/chartConfig';
@@ -28,18 +29,20 @@ export function useChartData({
   isMobile,
   timeWindow,
 }: UseChartDataOptions): UseChartDataReturn {
+  const { t } = useTranslation();
+  const allModelsLabel = t('usage_stats.chart_line_all');
   const [requestsPeriod, setRequestsPeriod] = useState<'hour' | 'day'>('day');
   const [tokensPeriod, setTokensPeriod] = useState<'hour' | 'day'>('day');
 
   const requestsChartData = useMemo(() => {
     if (!usage) return { labels: [], datasets: [] };
-    return buildChartData(usage, requestsPeriod, 'requests', chartLines, { timeWindow });
-  }, [usage, requestsPeriod, chartLines, timeWindow]);
+    return buildChartData(usage, requestsPeriod, 'requests', chartLines, { timeWindow, allModelsLabel });
+  }, [usage, requestsPeriod, chartLines, timeWindow, allModelsLabel]);
 
   const tokensChartData = useMemo(() => {
     if (!usage) return { labels: [], datasets: [] };
-    return buildChartData(usage, tokensPeriod, 'tokens', chartLines, { timeWindow });
-  }, [usage, tokensPeriod, chartLines, timeWindow]);
+    return buildChartData(usage, tokensPeriod, 'tokens', chartLines, { timeWindow, allModelsLabel });
+  }, [usage, tokensPeriod, chartLines, timeWindow, allModelsLabel]);
 
   const requestsChartOptions = useMemo(
     () =>

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authFilesApi } from '@/services/api';
 import { useAuthStore, useConfigStore, useModelsStore } from '@/stores';
+import { useInterval } from '@/hooks/useInterval';
 import { useApiKeysForModels } from '@/hooks/useApiKeysForModels';
 import { useProviderRecentRequests } from '@/components/providers/hooks/useProviderRecentRequests';
 import {
+  isRecentRequestBucketList,
   mergeRecentRequestBucketGroups,
   normalizeRecentRequestUsageEntry,
   sumRecentRequests,
@@ -132,6 +134,17 @@ export const getProviderKeyCounts = (config: Config) => ({
   openai: config.openaiCompatibility?.length ?? 0,
 });
 
+export function resolveTrafficState(
+  keysLoaded: boolean,
+  keysFailed: boolean,
+  filesLoaded: boolean,
+  filesFailed: boolean
+) {
+  if (keysLoaded && filesLoaded) return keysFailed || filesFailed ? 'stale' : 'ready';
+  if ((!keysLoaded && !keysFailed) || (!filesLoaded && !filesFailed)) return 'loading';
+  return keysLoaded || filesLoaded ? 'partial' : 'unavailable';
+}
+
 /**
  * 汇总仪表盘所需的全部数据。
  *
@@ -153,25 +166,62 @@ export function useDashboardOverview() {
   const connected = connectionStatus === 'connected';
   const resolveApiKeysForModels = useApiKeysForModels();
 
-  const { usageByProvider, refreshRecentRequests } = useProviderRecentRequests({
+  const {
+    usageByProvider,
+    refreshRecentRequests,
+    hasLoaded: keysLoaded,
+    failed: keysFailed,
+    updatedAt: keysUpdatedAt,
+  } = useProviderRecentRequests({
     enabled: connected,
   });
 
-  const [authFiles, setAuthFiles] = useState<AuthFileItem[] | null>(null);
-  const [authFilesLoading, setAuthFilesLoading] = useState(false);
+  const managementKey = useAuthStore((state) => state.managementKey);
+  const scope = useMemo(
+    () => ({ apiBase, managementKey, connected }),
+    [apiBase, managementKey, connected]
+  );
+  const requestId = useRef(0);
+  const [authSnapshot, setAuthSnapshot] = useState({
+    scope,
+    files: null as AuthFileItem[] | null,
+    failed: false,
+    updatedAt: 0,
+  });
+  const current = authSnapshot.scope === scope ? authSnapshot : null;
+  const authFiles = current?.files ?? null;
+  const filesFailed = current?.failed ?? false;
+  const trafficState = resolveTrafficState(keysLoaded, keysFailed, authFiles !== null, filesFailed);
 
   const loadAuthFiles = useCallback(async () => {
-    if (!connected) return;
-    setAuthFilesLoading(true);
+    if (!scope.connected) return;
+    const id = ++requestId.current;
     try {
-      const response = await authFilesApi.list();
-      setAuthFiles(response.files);
-    } catch {
-      setAuthFiles(null);
-    } finally {
-      setAuthFilesLoading(false);
+      const { files } = await authFilesApi.list();
+      if (id !== requestId.current) return;
+      // 只有磁盘记录的凭据可能缺少流量字段，已有请求桶则需逐项校验。
+      if (
+        files.some(
+          (file) =>
+            file.recent_requests !== undefined && !isRecentRequestBucketList(file.recent_requests)
+        )
+      ) {
+        throw new TypeError('Invalid credential traffic response');
+      }
+      setAuthSnapshot({ scope, files, failed: false, updatedAt: Date.now() });
+    } catch (error) {
+      if (id === requestId.current) {
+        setAuthSnapshot((prev) =>
+          prev.scope === scope
+            ? { ...prev, failed: true }
+            : { scope, files: null, failed: true, updatedAt: 0 }
+        );
+      }
+      throw error;
     }
-  }, [connected]);
+  }, [scope]);
+
+  useInterval(() => void loadAuthFiles().catch(() => undefined), connected ? 240_000 : null);
 
   const loadModels = useCallback(async () => {
     if (!connected || !apiBase) return;
@@ -186,18 +236,20 @@ export function useDashboardOverview() {
   useEffect(() => {
     if (!connected) return;
     void fetchConfig().catch(() => undefined);
-    void loadAuthFiles();
+    void loadAuthFiles().catch(() => undefined);
     void loadModels();
   }, [connected, fetchConfig, loadAuthFiles, loadModels]);
 
   const refresh = useCallback(async () => {
     if (!connected) return;
-    await Promise.allSettled([
+    const results = await Promise.allSettled([
       fetchConfig(undefined, true),
       loadAuthFiles(),
       loadModels(),
       refreshRecentRequests(),
     ]);
+    // Header refresh displays a localized error without echoing management payloads.
+    if (results.some((result) => result.status === 'rejected')) throw new Error();
   }, [connected, fetchConfig, loadAuthFiles, loadModels, refreshRecentRequests]);
 
   const providerKeyCounts = useMemo(() => (config ? getProviderKeyCounts(config) : null), [config]);
@@ -319,7 +371,10 @@ export function useDashboardOverview() {
     credentials,
     /** 首屏骨架的判定：配置与凭证都还没回来 */
     initialLoading: connected && !config && authFiles === null,
-    authFilesLoading,
+    trafficUpdatedAt: Math.min(keysUpdatedAt, current?.updatedAt ?? 0),
+    trafficState,
+    keysFailed,
+    filesFailed,
     refresh,
   };
 }

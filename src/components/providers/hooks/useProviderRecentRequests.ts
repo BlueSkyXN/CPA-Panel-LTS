@@ -21,12 +21,14 @@ const EMPTY_USAGE_BY_PROVIDER: ProviderRecentRequests = new Map();
 type ProviderRecentRequestsCache = {
   cachedUsageByProvider: ProviderRecentRequests;
   cachedAt: number;
+  failed: boolean;
   inFlightRequest: Promise<ProviderRecentRequests> | null;
 };
 
 const createProviderRecentRequestsCache = (): ProviderRecentRequestsCache => ({
   cachedUsageByProvider: EMPTY_USAGE_BY_PROVIDER,
   cachedAt: 0,
+  failed: false,
   inFlightRequest: null,
 });
 
@@ -55,18 +57,10 @@ const normalizeProviderKey = (value: unknown): string =>
     .toLowerCase();
 
 const normalizeApiKeyUsageResponse = (payload: ApiKeyUsageResponse): ProviderRecentRequests => {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return EMPTY_USAGE_BY_PROVIDER;
-  }
-
   const usageByProvider: ProviderRecentRequests = new Map();
 
   Object.entries(payload).forEach(([provider, entries]) => {
     const providerKey = normalizeProviderKey(provider);
-    if (!providerKey || !entries || typeof entries !== 'object' || Array.isArray(entries)) {
-      return;
-    }
-
     const usageByCompositeKey = new Map<string, RecentRequestUsageEntry>();
     Object.entries(entries).forEach(([compositeKey, entry]) => {
       usageByCompositeKey.set(compositeKey, normalizeRecentRequestUsageEntry(entry));
@@ -88,7 +82,12 @@ const fetchProviderRecentRequests = async (
         const normalized = normalizeApiKeyUsageResponse(payload);
         cache.cachedUsageByProvider = normalized;
         cache.cachedAt = Date.now();
+        cache.failed = false;
         return normalized;
+      })
+      .catch((error: unknown) => {
+        cache.failed = true;
+        throw error;
       })
       .finally(() => {
         if (cache.inFlightRequest === request) {
@@ -132,7 +131,9 @@ export function useProviderRecentRequests(options: UseProviderRecentRequestsOpti
       }
 
       const hasFreshCache =
-        cache.cachedAt > 0 && Date.now() - cache.cachedAt < PROVIDER_RECENT_REQUESTS_STALE_TIME_MS;
+        !cache.failed &&
+        cache.cachedAt > 0 &&
+        Date.now() - cache.cachedAt < PROVIDER_RECENT_REQUESTS_STALE_TIME_MS;
 
       if (!loadOptions.force && hasFreshCache) {
         setUsageForCurrentScope(cache.cachedUsageByProvider);
@@ -144,11 +145,12 @@ export function useProviderRecentRequests(options: UseProviderRecentRequestsOpti
         const nextUsage = await fetchProviderRecentRequests(cache);
         setUsageForCurrentScope(nextUsage);
         return nextUsage;
-      } catch {
+      } catch (error) {
         if (cache.cachedAt > 0) {
           setUsageForCurrentScope(cache.cachedUsageByProvider);
         }
-        return cache.cachedUsageByProvider;
+        // Consumers can keep the scoped snapshot while reporting a failed refresh.
+        throw error;
       } finally {
         setLoadingForCurrentScope(false);
       }
@@ -184,6 +186,9 @@ export function useProviderRecentRequests(options: UseProviderRecentRequestsOpti
   return {
     usageByProvider: enabled ? usageByProvider : EMPTY_USAGE_BY_PROVIDER,
     isLoading: enabled ? isLoading : false,
+    hasLoaded: enabled && cache.cachedAt > 0,
+    updatedAt: enabled ? cache.cachedAt : 0,
+    failed: enabled && cache.failed,
     loadRecentRequests,
     refreshRecentRequests,
   };

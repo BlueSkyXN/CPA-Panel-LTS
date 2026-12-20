@@ -709,24 +709,22 @@ def build_usage_request_event_clock_payload() -> dict[str, Any]:
 def build_api_key_usage_payload() -> dict[str, Any]:
     buckets = build_recent_buckets()
     return {
-        "https://api.openai.com|codex-key-1": {
-            "codex-key-1": {
+        "codex": {
+            "https://api.openai.com|codex-key-1": {
                 "success": 3,
                 "failed": 1,
                 "recent_requests": buckets,
             }
         },
-        "https://openrouter.ai/api/v1|openai-key-1": {
-            "openrouter-a": {
-                "success": 2,
-                "failed": 0,
+        "openrouter": {
+            "https://openrouter.ai/api/v1|openai-key-1": {
+                "success": 3,
+                "failed": 1,
                 "recent_requests": buckets,
-            }
-        },
-        "https://openrouter.ai/api/v1|openai-key-2": {
-            "openrouter-b": {
-                "success": 1,
-                "failed": 0,
+            },
+            "https://openrouter.ai/api/v1|openai-key-2": {
+                "success": 3,
+                "failed": 1,
                 "recent_requests": buckets,
             }
         },
@@ -4436,6 +4434,88 @@ def assert_request_events_sticky_header(page: Any, region: Any) -> None:
         region.evaluate("(node, height) => { node.style.maxHeight = height; node.scrollTop = 0; }", original_height)
 
 
+def run_traffic_recovery_smoke(context: Any, app_url: str) -> None:
+    probe = PanelBrowser(context.new_page())
+    inherit_smoke_tab_session(context, probe)
+    probe.set_default_timeout(15_000)
+    failures = {"credentials": "offline", "api-keys": "offline"}
+
+    def serve(route: Any) -> None:
+        failure = failures.get(route.request.url.rsplit("/", 1)[-1])
+        headers = {"Access-Control-Allow-Origin": "*"}
+        if route.request.method != "GET" or not failure:
+            route.continue_()
+        elif failure == "html":
+            route.fulfill(status=200, headers=headers, content_type="text/html", body="<html>Login required</html>")
+        elif failure == "bad-buckets":
+            route.fulfill(status=200, headers=headers, json={"files": [
+                {"name": "fixture.json", "recent_requests": [{"success": "invalid", "failed": 0}]}
+            ]})
+        else:
+            route.fulfill(status=503, headers=headers, json={"error": "unavailable"})
+
+    try:
+        probe.route("**/v8/management/credentials", serve)
+        probe.route("**/v8/management/observability/usage/api-keys", serve)
+        probe.goto(f"{app_url}?route=traffic-recovery#/", wait_until="domcontentloaded")
+        probe.locator('[data-traffic-state="unavailable"]').wait_for()
+        if probe.get_by_text("Quiet for now", exact=False).count():
+            raise AssertionError("Failed traffic load was reported as zero requests")
+        failures = {"api-keys": "html"}
+        probe.get_by_role("button", name="Retry", exact=True).click()
+        probe.locator('[data-traffic-state="partial"]').wait_for()
+        if probe.get_by_text("Quiet for now", exact=False).count():
+            raise AssertionError("HTML returned with HTTP 200 was reported as zero requests")
+        failures.clear()
+        probe.get_by_role("button", name="Retry", exact=True).click()
+        probe.locator('[data-traffic-state="ready"]').wait_for()
+        figure = probe.locator('[data-traffic-state]').locator('xpath=preceding-sibling::strong[1]')
+        # The mock has three API keys with four requests each and no file traffic.
+        figure.filter(has_text=re.compile(r'^12$')).wait_for()
+        failures["api-keys"] = "html"
+        probe.get_by_role("button", name="Refresh", exact=True).first.click()
+        probe.locator('[data-traffic-state="stale"]').wait_for()
+        if figure.inner_text() != "12":
+            raise AssertionError("Invalid traffic response replaced the last successful snapshot")
+        failures.clear()
+        probe.get_by_role("button", name="Retry", exact=True).click()
+        probe.locator('[data-traffic-state="ready"]').wait_for()
+        failures["credentials"] = "bad-buckets"
+        probe.get_by_role("button", name="Refresh", exact=True).first.click()
+        probe.locator('[data-traffic-state="stale"]').wait_for()
+        failures.clear()
+        # A failed full-usage fetch cannot silently relabel recent activity as all-time totals.
+        def unavailable(route: Any) -> None:
+            if route.request.method == "GET":
+                route.fulfill(status=503, headers={"Access-Control-Allow-Origin": "*"}, json={"error": "unavailable"})
+            else:
+                route.continue_()
+        probe.route("**/v0/management/usage/query/capabilities", unavailable)
+        probe.goto(f"{app_url}?route=workbench-unavailable#/ai-providers", wait_until="domcontentloaded")
+        probe.get_by_text("Usage data unavailable", exact=False).first.wait_for()
+        if probe.locator("[data-usage-source]").count():
+            raise AssertionError("An unavailable full-usage source was replaced with recent statistics")
+        probe.unroute("**/v0/management/usage/query/capabilities")
+        probe.get_by_role("button", name="Retry", exact=True).first.click()
+        probe.locator('[data-usage-source="full"]').first.wait_for()
+
+        def disabled(route: Any) -> None:
+            if route.request.method != "GET":
+                route.continue_()
+                return
+            response = route.fetch()
+            config = response.json()
+            config["observability"]["usage"]["usage-statistics-enabled"] = False
+            route.fulfill(response=response, json=config)
+        probe.route("**/v8/management/config", disabled)
+        probe.goto(f"{app_url}?route=workbench-disabled#/ai-providers", wait_until="domcontentloaded")
+        probe.locator('[data-usage-source="recent"]').first.wait_for()
+        if probe.locator('[data-usage-source="full"]').count():
+            raise AssertionError("Disabled usage still showed full statistics")
+    finally:
+        probe.close()
+
+
 def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
     workspace = PanelBrowser(context.new_page())
     inherit_smoke_tab_session(context, workspace)
@@ -4462,6 +4542,23 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
         if region.locator("tbody tr").count() != 100:
             raise AssertionError("The request workspace must render only the first 100 rows")
         assert_request_events_sticky_header(workspace, region)
+        filters = workspace.get_by_test_id("events-more-filters")
+        if filters.get_attribute("aria-expanded") != "false" or workspace.get_by_label("Tier", exact=True).is_visible():
+            raise AssertionError("Advanced filters did not start collapsed")
+        filters.click()
+        workspace.get_by_label("Tier", exact=True).wait_for()
+        filters.click()
+        region.evaluate("node => { node.scrollLeft = 280; }")
+        sticky = region.evaluate("""node => {
+            const header = node.querySelector('thead th');
+            const cell = node.querySelector('tbody td');
+            const left = node.getBoundingClientRect().left;
+            return node.scrollLeft > 0 && [header, cell].every(el =>
+                Math.abs(el.getBoundingClientRect().left - left) < 3);
+        }""")
+        if not sticky:
+            raise AssertionError("Timestamp moved out of view during horizontal scroll")
+        region.evaluate("node => { node.scrollLeft = 0; }")
         for _ in range(6):
             workspace.get_by_role("button", name="Next page", exact=True).click()
         workspace.get_by_text("601–625 of 625 requests. Export includes all filtered requests.", exact=True).wait_for()
@@ -4475,6 +4572,11 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
         if len(exported) != 625:
             raise AssertionError("Request export was incorrectly limited to the current page")
         workspace.set_viewport_size({"width": 390, "height": 844})
+        workspace.get_by_role("button", name="Export and columns").click()
+        workspace.get_by_role("button", name="Export filtered JSON", exact=True).wait_for()
+        workspace.get_by_role("button", name="Export and columns").click()
+        workspace.get_by_role("button", name="Pricing and backups").click()
+        workspace.get_by_role("button", name="Import", exact=True).wait_for()
         metrics = workspace.evaluate("() => ({width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})")
         if metrics["scroll"] > metrics["width"] + 1:
             raise AssertionError(f"Request workspace leaked horizontal scroll to the page: {metrics!r}")
@@ -5761,7 +5863,7 @@ def run_usage_request_event_clock_smoke(context: Any, app_url: str) -> None:
                 f"Expected {expected} clock-scoped request rows, found {rows.count()}"
             )
 
-        time_range_select = card.get_by_label("Time Range", exact=True)
+        time_range_select = card.get_by_label("Event time range", exact=True)
         wait_for_clock_row_count(9)
         card.get_by_text("follow-page-boundary-model", exact=True).wait_for()
         if card.get_by_text("outside-page-range-model", exact=True).count() != 0:
@@ -6879,6 +6981,7 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
                         raise AssertionError("Request-event clock smoke polluted the main page clock")
                     run_usage_request_event_column_storage_smoke(context, app_url)
                     run_usage_events_workspace_smoke(context, app_url)
+                    run_traffic_recovery_smoke(context, app_url)
                     run_usage_contract_import_smoke(page, state)
                 elif route == "/usage/pricing":
                     run_usage_pricing_smoke(page)

@@ -1154,6 +1154,36 @@
   border-top: 1px solid var(--border-color);
 }
 
+.eventDisclosures {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.eventFilterTag {
+  padding: 3px 8px;
+  border-radius: $radius-md;
+  background: var(--count-badge-bg);
+  color: var(--count-badge-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.eventMetrics {
+  min-width: 0;
+  margin: 6px 0 10px;
+
+  summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 13px;
+    padding-block: 5px;
+  }
+}
+
 .requestEventsToolbar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -1214,7 +1244,7 @@
 .requestEventsNumericFilterTriggerActive:global(.btn.btn-sm) {
   border-color: color-mix(in srgb, var(--primary-color) 58%, var(--border-color));
   background: color-mix(in srgb, var(--primary-color) 8%, var(--bg-primary));
-  color: var(--primary-color);
+  color: var(--primary-text);
   font-weight: 650;
 }
 
@@ -1474,8 +1504,23 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--bg-primary);
+    background: var(--table-sticky-bg);
     box-shadow: 0 1px 0 var(--border-color);
+  }
+
+  @container (min-width: 540px) {
+    th.requestEventsTimestamp,
+    td.requestEventsTimestamp {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: var(--table-sticky-bg);
+      box-shadow: 1px 0 0 var(--border-color);
+    }
+
+    th.requestEventsTimestamp {
+      z-index: 3;
+    }
   }
 
   width: max-content;
@@ -2200,8 +2245,15 @@
 
 .healthBlockWrapper {
   position: relative;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-text);
+    outline-offset: 1px;
+    z-index: 1;
+  }
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
   width: 10px;
   height: 10px;
 }
@@ -2525,6 +2577,45 @@
     width: 100%;
   }
 }
+.requestEventsWorkspace {
+  .requestEventsToolbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @include mobile {
+    gap: 10px;
+
+    :global(.card) {
+      padding: 12px;
+    }
+
+    :global(.card-header) {
+      margin-bottom: 8px;
+    }
+
+    :global(.card-header .title:empty) {
+      display: none;
+    }
+
+    .headerActions {
+      gap: 4px;
+    }
+
+    .requestEventsToolbar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .eventMetrics summary {
+      padding-block: 8px;
+    }
+
+    .requestEventsExportStatus {
+      gap: 2px 8px;
+      font-size: 12px;
+    }
+  }
+}
+
 .requestEventsWorkspace .requestEventsTableWrapper {
   min-width: 0;
   max-width: 100%;

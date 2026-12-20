@@ -79,6 +79,7 @@ def check_restored_uf_without_capability(page, requests):
         for fmt in ["CSV", "JSON"]:
             assert page.get_by_role("button", name=f"Export filtered {fmt}").is_disabled()
         assert not any(path.endswith(("/usage/query/details", "/usage/query/export")) for path in requests[start:])
+        page.get_by_test_id("events-more-filters").click()
         page.get_by_label("Tier", exact=True).click()
         with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and resp.status == 200) as cleared:
             page.get_by_role("option", name="All", exact=True).click()
@@ -124,6 +125,7 @@ def browser_check(api, app_url, count):
             assert len(payload["items"]) == 100 and payload["total"] == count
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').first.inner_text() != first
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').count() == 100
+            page.get_by_test_id("events-more-filters").click()
             page.get_by_label("Tier", exact=True).click()
             with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and
                                       (resp.request.post_data_json or {}).get("filter", {}).get("tier_flow") == "ultrafast") as uf:

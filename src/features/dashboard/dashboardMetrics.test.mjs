@@ -26,6 +26,18 @@ test.after(async () => {
   }
 });
 
+test('distinguishes current zero traffic, partial sources, old results and failed loads', () => {
+  const state = overview.resolveTrafficState;
+  assert.equal(state(false, false, false, false), 'loading');
+  assert.equal(state(false, true, false, false), 'loading');
+  assert.equal(state(true, false, true, false), 'ready');
+  assert.equal(state(true, false, false, true), 'partial');
+  assert.equal(state(false, true, true, false), 'partial');
+  assert.equal(state(false, true, false, true), 'unavailable');
+  assert.equal(state(true, true, true, false), 'stale');
+  assert.equal(state(true, true, true, true), 'stale');
+});
+
 test('formats compact dashboard values without unstable boundaries', () => {
   assert.equal(format.formatCompactNumber(999), '999');
   assert.equal(format.formatCompactNumber(1284), '1.3K');

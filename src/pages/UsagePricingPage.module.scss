@@ -9,6 +9,44 @@
   color: var(--text-primary);
 }
 
+.catalogDisclosure {
+  min-width: 0;
+
+  > summary {
+    cursor: pointer;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-primary);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &[open] > summary {
+    margin-bottom: 8px;
+  }
+
+  [role='region'] {
+    scrollbar-width: auto;
+    scrollbar-color: var(--text-tertiary) var(--bg-secondary);
+  }
+
+  table th:last-child {
+    width: 184px;
+  }
+
+  table td:last-child a {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  table :is(th, strong, small, a),
+  table td::before {
+    font-size: 12px;
+  }
+}
+
 .header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -692,7 +730,7 @@
 }
 
 .deltaDown {
-  color: var(--success-color);
+  color: var(--success-badge-text);
 }
 
 .editorError {
@@ -713,6 +751,7 @@
 }
 
 .editorActions {
+  flex-wrap: wrap;
   position: sticky;
   z-index: 2;
   bottom: -12px;

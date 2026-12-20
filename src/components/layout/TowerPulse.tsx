@@ -24,6 +24,8 @@ const TRAFFIC_REFRESH_MS = 5 * 60_000;
 export function TowerPulse() {
   const { t } = useTranslation();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
+  const apiBase = useAuthStore((state) => state.apiBase);
+  const managementKey = useAuthStore((state) => state.managementKey);
   const serverVersion = useAuthStore((state) => state.serverVersion);
   const claudeQuota = useQuotaStore((state) => state.claudeQuota);
   const codexQuota = useQuotaStore((state) => state.codexQuota);
@@ -33,8 +35,8 @@ export function TowerPulse() {
   const [traffic, setTraffic] = useState<TowerTraffic | null>(null);
 
   useEffect(() => {
+    setTraffic(null);
     if (connectionStatus !== 'connected') {
-      setTraffic(null);
       return;
     }
     let alive = true;
@@ -47,7 +49,7 @@ export function TowerPulse() {
         if (!alive) return;
         setTraffic(sumTrafficFromAuthFiles(payload?.files ?? []));
       } catch {
-        // 保留上一次合计；首次失败时脉冲显示占位符而不是报错。
+        if (alive) setTraffic(null);
       } finally {
         inFlight = false;
       }
@@ -58,7 +60,7 @@ export function TowerPulse() {
       alive = false;
       window.clearInterval(timer);
     };
-  }, [connectionStatus]);
+  }, [connectionStatus, apiBase, managementKey]);
 
   const canary = useMemo(
     () =>
@@ -99,7 +101,7 @@ export function TowerPulse() {
           </strong>
         </Link>
         <Link
-          to="/ai-providers"
+          to="/auth-files"
           className="tower-runtime-item"
           title={t('workspace.pulse_traffic_hint')}
         >

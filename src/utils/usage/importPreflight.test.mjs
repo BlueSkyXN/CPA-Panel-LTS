@@ -796,6 +796,63 @@ test('accepts optional response cyber program without requiring it on legacy row
   }))).valid, false);
 });
 
+test('all archive versions validate cache observations regardless of field order', () => {
+  const valid = { version: 1, read: { state: 'present', value: 0 }, write: { state: 'absent' } };
+  for (const [index, make] of [v1Payload, v2Payload, v3Payload].entries()) {
+    const version = index + 1;
+    const invalid = `usage_v${version}_token_contract_invalid`;
+    for (const [fields, issue] of [
+      [{}, null],
+      [{ cache_observation: valid }, null],
+      [{ cache_observation: { ...valid, read: { state: 'invalid' } } }, null],
+      [{ cache_observation: { version: 99 } }, invalid],
+      [{ cache_observation: { ...valid, read: { state: 'absent', value: 0 } } }, invalid],
+      [{ Cache_Observation: valid }, 'usage_shape_invalid'],
+    ]) {
+      const { usage } = make(detail(version === 1 ? v1Tokens() : v2Tokens(), fields));
+      for (const archive of [{ version, usage }, { usage, version }]) {
+        const result = analyzeUsageImport(archive);
+        assert.equal(result.valid, issue === null, JSON.stringify({ version, fields, issues: result.issues }));
+        if (issue) assert.deepEqual(result.issues, [issue]);
+      }
+    }
+  }
+});
+
+test('rejects nested cache field aliases before importing any detail, while allowing extensions', () => {
+  const read = { state: 'present', value: 3, source: 'read-count' };
+  const write = { state: 'absent' };
+  const observation = { version: 1, read, write };
+  const aliases = [
+    { ...observation, VERSION: 1 },
+    { READ: write, ...observation },
+    { version: 1, read, Write: write },
+    { ...observation, read: { ...read, VALUE: 0 } },
+    { ...observation, write: { VALUE: 0, ...read } },
+    { ...observation, write: { ...write, State: 'invalid' } },
+    { ...observation, read: { ...read, Source: 'replacement' } },
+    { ...observation, write: { ...write, ſtate: 'invalid' } },
+  ];
+  const extended = { ...observation, extra: true, read: { ...read, future: { VALUE: 9 } } };
+  for (const [index, make] of [v1Payload, v2Payload, v3Payload].entries()) {
+    const version = index + 1;
+    const tokens = version === 1 ? v1Tokens() : v2Tokens();
+    const first = detail(tokens, { auth_index: 'first' });
+    for (const cache_observation of [...aliases, extended]) {
+      const { usage } = make(first, detail(tokens, { cache_observation }));
+      for (const archive of [{ version, usage }, { usage, version }]) {
+        const result = analyzeUsageImport(archive);
+        const accepted = cache_observation === extended;
+        assert.equal(result.valid, accepted, JSON.stringify(archive));
+        assert.deepEqual(result.issues, accepted ? [] : ['usage_shape_invalid']);
+        assert.equal(result.detailCount, accepted ? 2 : 0);
+      }
+    }
+  }
+  const live = v3Payload(detail(v2Tokens(), { cache_observation: aliases[3] }));
+  assert.equal(analyzeUsageImport(v3Payload(detail(v2Tokens())), live.usage).overlapCount, 1);
+});
+
 test('accepts Core request size fields and rejects only types Core cannot decode', () => {
   const sized = detail(v2Tokens(), {
     trace_id: 'abc123',

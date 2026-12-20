@@ -63,7 +63,7 @@
 
   &:hover:not(:disabled) {
     border-color: var(--primary-color);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 
   &:disabled {
@@ -107,7 +107,7 @@
 
   &:hover:not(:disabled) {
     border-color: var(--primary-color);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 
   &:disabled {

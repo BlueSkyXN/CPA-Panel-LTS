@@ -1706,7 +1706,7 @@ export function buildChartData(
   period: 'hour' | 'day' = 'day',
   metric: 'requests' | 'tokens' = 'requests',
   selectedModels: string[] = [],
-  options: { hourWindowHours?: number; timeWindow?: UsageTimeWindow | null } = {}
+  options: { hourWindowHours?: number; timeWindow?: UsageTimeWindow | null; allModelsLabel?: string } = {}
 ): ChartData {
   const baseSeries =
     period === 'hour'
@@ -1739,7 +1739,7 @@ export function buildChartData(
     const shouldFill = modelsToShow.length === 1 || (isAll && modelsToShow.length > 1);
 
     return {
-      label: isAll ? 'All Models' : model,
+      label: isAll ? (options.allModelsLabel ?? 'All Models') : model,
       data,
       borderColor: style.borderColor,
       backgroundColor: shouldFill

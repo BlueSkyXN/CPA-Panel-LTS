@@ -40,8 +40,20 @@ export function DashboardPage() {
   const serverVersion = useAuthStore((state) => state.serverVersion);
   const serverBuildDate = useAuthStore((state) => state.serverBuildDate);
 
-  const { connectionStatus, connected, config, counts, traffic, providers, credentials, refresh } =
-    useDashboardOverview();
+  const {
+    connectionStatus,
+    connected,
+    config,
+    counts,
+    traffic,
+    providers,
+    credentials,
+    refresh,
+    trafficState,
+    trafficUpdatedAt,
+    keysFailed,
+    filesFailed,
+  } = useDashboardOverview();
 
   useHeaderRefresh(refresh, connected);
 
@@ -53,7 +65,17 @@ export function DashboardPage() {
   const detailRef = useRevealGroup<HTMLElement>();
   const ctaRef = useRevealGroup<HTMLElement>();
 
-  const animatedTotal = useCountUp(traffic.total, connected);
+  const ready = connected && trafficState === 'ready';
+  const showTraffic = ready || (connected && trafficState === 'stale');
+  const animatedTotal = useCountUp(traffic.total, showTraffic);
+  const failedSources = [keysFailed && 'API Key', filesFailed && t('nav.auth_files')]
+    .filter(Boolean)
+    .join(' · ');
+  const trafficNote = !connected
+    ? t('common.disconnected')
+    : failedSources
+      ? t('dashboard.traffic_failed', { sources: failedSources })
+      : t('common.loading');
 
   const windowLabel = useMemo(() => {
     if (traffic.windowMinutes <= 0) return DASH;
@@ -89,6 +111,9 @@ export function DashboardPage() {
         ? { key: 'hero_verdict_connecting', accent: 'var(--amber-color)' }
         : { key: 'hero_verdict_offline', accent: 'var(--text-quaternary)' };
     }
+    if (trafficState !== 'ready') {
+      return { key: `hero_verdict_${trafficState}`, accent: 'var(--amber-color)' };
+    }
     if (traffic.total === 0 || traffic.successRate === null) {
       return { key: 'hero_verdict_idle', accent: 'var(--text-quaternary)' };
     }
@@ -99,10 +124,17 @@ export function DashboardPage() {
       idle: 'hero_verdict_idle',
     };
     return { key: keyByTone[successRateTone], accent: TILE_ACCENTS[successRateTone] };
-  }, [connected, connectionStatus, traffic.total, traffic.successRate, successRateTone]);
+  }, [
+    connected,
+    connectionStatus,
+    trafficState,
+    traffic.total,
+    traffic.successRate,
+    successRateTone,
+  ]);
 
   /* 句号状态灯只在「有活着的流量」时呼吸；离线/静默时保持安静 */
-  const heroAlive = connected && traffic.total > 0;
+  const heroAlive = ready && traffic.total > 0;
 
   const connectionLabel = t(
     connectionStatus === 'connected'
@@ -112,27 +144,37 @@ export function DashboardPage() {
         : 'common.disconnected'
   );
   const versionLabel = serverVersion ? `v${serverVersion.trim().replace(/^[vV]+/, '')}` : null;
+  const updatedLabel = trafficUpdatedAt
+    ? t('dashboard.traffic_updated', {
+        time: new Date(trafficUpdatedAt).toLocaleTimeString(i18n.language),
+      })
+    : null;
   const heroMetaLine = [versionLabel, connectionLabel].filter(Boolean).join(' · ');
 
   const statTiles = [
     {
       key: 'success',
       label: t('dashboard.success_rate'),
-      value: traffic.successRate === null ? DASH : formatPercent(traffic.successRate),
-      hint: t('dashboard.stat_success_hint', { total: traffic.total.toLocaleString() }),
-      meter: traffic.successRate,
+      value:
+        !showTraffic || traffic.successRate === null ? DASH : formatPercent(traffic.successRate),
+      hint: ready
+        ? t('dashboard.stat_success_hint', { total: traffic.total.toLocaleString() })
+        : trafficNote,
+      meter: showTraffic ? traffic.successRate : null,
       tone: successRateTone,
     },
     {
       key: 'credentials',
       label: t('dashboard.stat_credentials'),
       value: credentials ? credentials.total.toLocaleString() : DASH,
-      hint: credentials
-        ? t('dashboard.stat_credentials_hint', {
-            active: credentials.active,
-            disabled: credentials.disabled + credentials.unavailable,
-          })
-        : t('dashboard.stat_credentials_empty'),
+      hint: filesFailed
+        ? trafficNote
+        : credentials
+          ? t('dashboard.stat_credentials_hint', {
+              active: credentials.active,
+              disabled: credentials.disabled + credentials.unavailable,
+            })
+          : t('dashboard.stat_credentials_empty'),
       meter:
         credentials && credentials.total > 0
           ? (credentials.active / credentials.total) * 100
@@ -159,7 +201,10 @@ export function DashboardPage() {
 
   const runtimeRows: Array<{ label: string; value: string; mono?: boolean }> = [
     { label: t('dashboard.runtime_routing'), value: routingStrategy },
-    { label: t('dashboard.runtime_retry'), value: String(config?.requestRetry ?? 0) },
+    {
+      label: t('dashboard.runtime_retry'),
+      value: config ? String(config.requestRetry ?? 0) : DASH,
+    },
     {
       label: t('dashboard.runtime_management_keys'),
       value: counts.managementKeys === null ? DASH : String(counts.managementKeys),
@@ -244,7 +289,19 @@ export function DashboardPage() {
             {heroMetaLine}
           </p>
           <div className={styles.heroActions} data-reveal>
-            <Link to="/ai-providers" className={styles.primaryAction}>
+            {failedSources && (
+              <button
+                type="button"
+                className={styles.primaryAction}
+                onClick={() => void refresh().catch(() => undefined)}
+              >
+                {t('common.retry')}
+              </button>
+            )}
+            <Link to="/usage" className={failedSources ? styles.ghostAction : styles.primaryAction}>
+              {t('nav.usage_stats')}
+            </Link>
+            <Link to="/ai-providers" className={styles.ghostAction}>
               {t('dashboard.cta_manage_providers')}
             </Link>
             <Link to="/logs" className={styles.ghostAction}>
@@ -259,20 +316,25 @@ export function DashboardPage() {
         <div className={styles.heroPanel} data-reveal="scale">
           <div className={styles.heroPanelTop}>
             <span className={styles.heroPanelLabel}>{t('dashboard.hero_requests_label')}</span>
-            {connected && (
-              <span className={styles.liveBadge}>
-                <i className={styles.liveDot} aria-hidden="true" />
-                {t('dashboard.hero_live')}
-              </span>
+            {showTraffic && updatedLabel && (
+              <button
+                type="button"
+                className={styles.updatedBadge}
+                aria-label={t('common.refresh')}
+                title={t('common.refresh')}
+                onClick={() => void refresh().catch(() => undefined)}
+              >
+                {updatedLabel} ↻
+              </button>
             )}
           </div>
           <strong className={styles.heroFigure}>
-            {connected ? formatHeadline(animatedTotal) : DASH}
+            {showTraffic ? formatHeadline(animatedTotal) : DASH}
           </strong>
-          <span className={styles.heroPanelMeta}>
-            {t('dashboard.hero_window_meta', { window: windowLabel })}
+          <span className={styles.heroPanelMeta} role="status" data-traffic-state={trafficState}>
+            {ready ? t('dashboard.hero_window_meta', { window: windowLabel }) : trafficNote}
           </span>
-          {traffic.total > 0 && (
+          {showTraffic && traffic.total > 0 && (
             <div className={styles.ratioBar} aria-hidden="true">
               {traffic.totalSuccess > 0 && (
                 <span
@@ -292,19 +354,19 @@ export function DashboardPage() {
             <span className={styles.heroSplitItem}>
               <i className={`${styles.splitSwatch} ${styles.splitSuccess}`} aria-hidden="true" />
               {t('stats.success')}
-              <b>{traffic.totalSuccess.toLocaleString()}</b>
+              <b>{showTraffic ? traffic.totalSuccess.toLocaleString() : DASH}</b>
             </span>
             <span className={styles.heroSplitItem}>
               <i className={`${styles.splitSwatch} ${styles.splitFailure}`} aria-hidden="true" />
               {t('stats.failure')}
-              <b>{traffic.totalFailure.toLocaleString()}</b>
+              <b>{showTraffic ? traffic.totalFailure.toLocaleString() : DASH}</b>
             </span>
           </div>
         </div>
 
         <div className={styles.heroWire}>
           <LiveWire
-            points={heroSparkPoints}
+            points={showTraffic ? heroSparkPoints : []}
             ariaLabel={t('dashboard.hero_spark_label', { window: windowLabel })}
           />
         </div>
@@ -344,12 +406,10 @@ export function DashboardPage() {
           <span className={styles.eyebrow}>{t('dashboard.traffic_eyebrow')}</span>
           <h2 className={styles.sectionTitle}>{t('dashboard.traffic_title')}</h2>
           <p className={styles.sectionDescription}>
-            {t('dashboard.traffic_description', { window: windowLabel })}
+            {ready ? t('dashboard.traffic_description', { window: windowLabel }) : trafficNote}
           </p>
         </header>
-        <div className={styles.panel}>
-          <ThroughputChart traffic={traffic} />
-        </div>
+        <div className={styles.panel}>{showTraffic && <ThroughputChart traffic={traffic} />}</div>
       </section>
 
       {/* ---------- Provider fleet ---------- */}
@@ -357,11 +417,13 @@ export function DashboardPage() {
         <header className={styles.sectionHead}>
           <span className={styles.eyebrow}>{t('dashboard.fleet_eyebrow')}</span>
           <h2 className={styles.sectionTitle}>{t('dashboard.fleet_title')}</h2>
-          <p className={styles.sectionDescription}>{t('dashboard.fleet_description')}</p>
+          <p className={styles.sectionDescription}>
+            {ready ? t('dashboard.fleet_description') : trafficNote}
+          </p>
         </header>
         <div className={styles.panel}>
           {providers.length === 0 ? (
-            <p className={styles.emptyNote}>{t('dashboard.fleet_empty')}</p>
+            <p className={styles.emptyNote}>{ready ? t('dashboard.fleet_empty') : trafficNote}</p>
           ) : (
             <ul className={styles.fleetList}>
               {providers.map((provider, index) => (

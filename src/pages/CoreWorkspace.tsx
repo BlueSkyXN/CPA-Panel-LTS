@@ -21,7 +21,8 @@ import {
   useConfigStore,
   useModelsStore,
 } from '@/stores';
-import type { AuthFileItem, Config, PluginListEntry } from '@/types';
+import { getProviderKeyCounts } from '@/features/dashboard/hooks/useDashboardOverview';
+import type { AuthFileItem, PluginListEntry } from '@/types';
 import { formatCompactNumber, formatDateValue, formatPercent } from '@/utils/format';
 import { getApiStats, getModelStats } from '@/utils/usage';
 import styles from './CoreWorkspace.module.scss';
@@ -60,31 +61,6 @@ type ProviderScope = {
   credentialCount: number | null;
   keyCount?: number | null;
   actions: ProviderScopeAction[];
-};
-
-const countAmpcodeConfig = (config: Config): number => {
-  const ampcode = config.ampcode;
-  if (!ampcode) return 0;
-  return ampcode.upstreamUrl?.trim() ||
-    ampcode.upstreamApiKey?.trim() ||
-    (ampcode.upstreamApiKeys?.length ?? 0) > 0 ||
-    (ampcode.modelMappings?.length ?? 0) > 0 ||
-    ampcode.forceModelMappings === true
-    ? 1
-    : 0;
-};
-
-const countProviderKeys = (config: Config | null): number | null => {
-  if (!config) return null;
-  return (
-    (config.geminiApiKeys?.length ?? 0) +
-    (config.codexApiKeys?.length ?? 0) +
-    countAmpcodeConfig(config) +
-    (config.xaiApiKeys?.length ?? 0) +
-    (config.claudeApiKeys?.length ?? 0) +
-    (config.vertexApiKeys?.length ?? 0) +
-    (config.openaiCompatibility?.length ?? 0)
-  );
 };
 
 const countCredentialHealth = (files: AuthFileItem[] | null) => {
@@ -212,7 +188,10 @@ export function CoreWorkspace() {
   }, [connected, fetchConfig, loadAuthFiles, loadModels, loadPlugins, loadUsageStats]);
 
   const credentialHealth = useMemo(() => countCredentialHealth(authFiles), [authFiles]);
-  const providerKeyCount = useMemo(() => countProviderKeys(config), [config]);
+  const providerKeyCount = useMemo(
+    () => config ? Object.values(getProviderKeyCounts(config)).reduce((sum, count) => sum + count, 0) : null,
+    [config]
+  );
   const apiStats = useMemo(() => getApiStats(usage), [usage]);
   const modelStats = useMemo(() => getModelStats(usage), [usage]);
   const requestCount = useMemo(
@@ -405,7 +384,7 @@ export function CoreWorkspace() {
       title: t('nav.usage_stats'),
       description: t('core_workspace.usage_desc'),
       icon: <IconChartLine size={22} />,
-      value: usageLoading && !usage ? DASH : formatCount(requestCount),
+      value: usageError || usageLoading && !usage ? DASH : formatCount(requestCount),
       meta: usageError
         ? t('core_workspace.usage_unavailable')
         : t('core_workspace.usage_meta', {
@@ -491,9 +470,9 @@ export function CoreWorkspace() {
     },
     {
       label: t('core_workspace.summary_requests'),
-      value: usageLoading && !usage ? DASH : formatCount(requestCount),
+      value: usageError || usageLoading && !usage ? DASH : formatCount(requestCount),
       meta:
-        usageLastRefreshedAt === null
+        usageError || usageLastRefreshedAt === null
           ? t('core_workspace.summary_unavailable')
           : t('core_workspace.summary_requests_meta', {
               models: modelStats.length,
@@ -501,7 +480,7 @@ export function CoreWorkspace() {
     },
     {
       label: t('core_workspace.summary_success_rate'),
-      value: successRate === null ? DASH : formatPercent(successRate),
+      value: usageError || successRate === null ? DASH : formatPercent(successRate),
       meta: t('core_workspace.summary_success_rate_meta'),
     },
   ];

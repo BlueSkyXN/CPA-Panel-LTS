@@ -164,16 +164,7 @@ export function ServiceHealthCard({ usage, loading }: ServiceHealthCardProps) {
     }
   }, []);
 
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
-      if (e.pointerType === 'touch') {
-        e.preventDefault();
-        const anchorEl = e.currentTarget;
-        setActiveTooltip((prev) => (prev?.idx === idx ? null : buildTooltipState(idx, anchorEl)));
-      }
-    },
-    [buildTooltipState]
-  );
+  const [focusedIndex, setFocusedIndex] = useState(0);
 
   const renderTooltip = (detail: StatusBlockDetail, tooltipState: ActiveTooltipState) => {
     const total = detail.success + detail.failure;
@@ -249,7 +240,34 @@ export function ServiceHealthCard({ usage, loading }: ServiceHealthCardProps) {
                 className={`${styles.healthBlockWrapper} ${isActive ? styles.healthBlockActive : ''}`}
                 onPointerEnter={(e) => handlePointerEnter(e, idx)}
                 onPointerLeave={handlePointerLeave}
-                onPointerDown={(e) => handlePointerDown(e, idx)}
+                role="button"
+                tabIndex={idx === Math.min(focusedIndex, healthData.blockDetails.length - 1) ? 0 : -1}
+                aria-label={`${formatDateTime(detail.startTime)} – ${formatDateTime(detail.endTime)}, ${t('stats.success')} ${detail.success}, ${t('stats.failure')} ${detail.failure}`}
+                aria-expanded={isActive}
+                onClick={(event) => openTooltip(idx, event.currentTarget)}
+                onFocus={(event) => {
+                  setFocusedIndex(idx);
+                  openTooltip(idx, event.currentTarget);
+                }}
+                onBlur={() => setActiveTooltip(null)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setActiveTooltip(null);
+                    return;
+                  }
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openTooltip(idx, event.currentTarget);
+                    return;
+                  }
+                  // The grid fills seven rows before moving to the next column.
+                  const steps: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+                  const step = steps[event.key];
+                  if (!step) return;
+                  event.preventDefault();
+                  const target = gridRef.current?.children.item(idx + step);
+                  if (target instanceof HTMLElement) target.focus();
+                }}
               >
                 <div
                   className={`${styles.healthBlock} ${isIdle ? styles.healthBlockIdle : ''}`}

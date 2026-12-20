@@ -333,10 +333,16 @@ test('an untouched default cloak section does not materialize a Claude cloak ove
   // Clearing an existing cacheUserId emits explicit false so the backend receives the override.
   assert.deepEqual(buildCloakConfig(defaults, { cacheUserId: true }), {
     mode: undefined,
-    strictMode: false,
+    strictMode: undefined,
     sensitiveWords: [],
     cacheUserId: false,
   });
+  const modeOnly = buildCloakConfig({
+    ...defaults, mode: 'auto', sensitiveWordsReplace: [], sensitivePatternsReplace: [],
+  }, { mode: 'auto' });
+  assert.equal(modeOnly.strictMode, undefined);
+  assert.ok(!Object.hasOwn(modeOnly, 'sensitiveWordsReplace'));
+  assert.ok(!Object.hasOwn(modeOnly, 'sensitivePatternsReplace'));
 });
 
 test('round-trips credential weights without dropping provider fields', async () => {

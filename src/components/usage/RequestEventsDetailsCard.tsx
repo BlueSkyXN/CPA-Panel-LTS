@@ -518,6 +518,7 @@ const numericFilterPopoverStylesEqual = (
   current?.maxHeight === next.maxHeight;
 
 export interface RequestEventsDetailsCardProps {
+  workspace?: boolean;
   initialAnalyticsFilters?: AnalyticsFilters | null;
   /** 下钻携带的初始结果筛选：只显示失败记录。 */
   initialResultFailed?: boolean;
@@ -717,6 +718,7 @@ const getRequestEventCostTone = (
 };
 
 export function RequestEventsDetailsCard({
+  workspace = false,
   usage,
   loading: parentLoading,
   querySession = null,
@@ -739,6 +741,10 @@ export function RequestEventsDetailsCard({
 }: RequestEventsDetailsCardProps) {
   const { t, i18n } = useTranslation();
   const useNumericFilterSheet = useMediaQuery('(max-width: 768px)');
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const showMobileActions = workspace && useNumericFilterSheet;
+  const moreFiltersId = useId();
   const latencyHint = t('usage_stats.latency_unit_hint', {
     field: LATENCY_SOURCE_FIELD,
     unit: t('usage_stats.duration_unit_ms'),
@@ -2717,6 +2723,17 @@ export function RequestEventsDetailsCard({
     </>
   );
 
+  const activeAdvancedFilters = [
+    effectiveRequestKeyFilter !== ALL_FILTER && t('usage_stats.request_events_filter_request_key'),
+    effectiveAuthIndexFilter !== ALL_FILTER && t('usage_stats.request_events_filter_auth_index'),
+    effectiveServiceTierFilter !== ALL_FILTER && t('usage_stats.request_events_filter_tier'),
+    effectiveReasoningEffortFilter !== ALL_FILTER && t('usage_stats.request_events_filter_effort'),
+    cacheFilter !== ALL_FILTER && t('usage_stats.request_events_filter_cache'),
+    supportsCacheStates && isCacheValueState(cacheReadState) && `${t('cache_analysis.read_filter')} · ${t(`cache_analysis.read_${cacheReadState}`)}`,
+    supportsCacheStates && isCacheValueState(cacheWriteState) && `${t('cache_analysis.write_filter')} · ${t(`cache_analysis.write_${cacheWriteState}`)}`,
+    numericAppliedSummary,
+  ].filter((label): label is string => Boolean(label));
+
   const performanceSummaryCards = [
     {
       key: 'output-tps',
@@ -2767,7 +2784,7 @@ export function RequestEventsDetailsCard({
 
   return (
     <Card
-      title={t('usage_stats.request_events_title')}
+      title={showMobileActions ? null : t('usage_stats.request_events_title')}
       extra={
         <div className={styles.requestEventsActions}>
           <Button
@@ -2778,136 +2795,146 @@ export function RequestEventsDetailsCard({
           >
             {t('usage_stats.clear_filters')}
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleExportRows('csv')}
-            disabled={filteredRows.length === 0 || exportingRows || loading}
-          >
-            {t('usage_stats.export_filtered_csv')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleExportRows('json')}
-            disabled={filteredRows.length === 0 || exportingRows || loading}
-          >
-            {t('usage_stats.export_filtered_json')}
-          </Button>
-          <Button type="button" variant={cachePreset ? 'primary' : 'secondary'} size="sm"
-            data-testid="request-events-cache-preset" aria-pressed={cachePreset}
-            title={cachePreset ? t('cache_analysis.restore_columns') : undefined}
-            onClick={() => {
-              setCachePreset(!cachePreset);
-              setCachePresetOverrides({});
-            }}>
-            {t('cache_analysis.preset')}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            aria-pressed={compactView && !cachePreset}
-            title={
-              compactView
-                ? t('usage_stats.request_events_full_view_hint')
-                : t('usage_stats.request_events_compact_view_hint')
-            }
-            onClick={() => applyCompactView(!compactView)}
-          >
-            {t(
-              compactView
-                ? 'usage_stats.request_events_full_view'
-                : 'usage_stats.request_events_compact_view'
-            )}
-          </Button>
-          <div
-            ref={columnSettingsRef}
-            className={styles.requestEventsColumnSettings}
-            onBlur={(event) => {
-              const nextTarget = event.relatedTarget;
-              if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget)) {
-                setColumnSettingsOpen(false);
-              }
-            }}
-          >
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className={styles.requestEventsColumnSettingsTrigger}
-              data-column-settings-trigger
-              aria-haspopup="dialog"
-              aria-expanded={columnSettingsOpen}
-              aria-controls={columnSettingsId}
-              aria-label={t('usage_stats.request_events_column_settings')}
-              onClick={() => setColumnSettingsOpen((open) => !open)}
-            >
-              <IconSettings size={15} aria-hidden="true" />
-              <span className={styles.requestEventsColumnSettingsTriggerLabel}>
-                {t('usage_stats.request_events_column_settings')}
-              </span>
+          {showMobileActions && (
+            <Button size="sm" variant="secondary" aria-expanded={actionsOpen}
+              onClick={() => setActionsOpen((open) => !open)}>
+              {t('usage_stats.event_actions')} {actionsOpen ? '−' : '+'}
             </Button>
-            {columnSettingsOpen && (
-              <div
-                ref={columnSettingsPanelRef}
-                id={columnSettingsId}
-                role="dialog"
-                aria-modal="false"
-                aria-labelledby={`${columnSettingsId}-title`}
-                className={styles.requestEventsColumnSettingsPopover}
+          )}
+          {(!showMobileActions || actionsOpen) && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleExportRows('csv')}
+                disabled={filteredRows.length === 0 || exportingRows || loading}
               >
-                <div
-                  id={`${columnSettingsId}-title`}
-                  className={styles.requestEventsColumnSettingsTitle}
+                {t('usage_stats.export_filtered_csv')}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleExportRows('json')}
+                disabled={filteredRows.length === 0 || exportingRows || loading}
+              >
+                {t('usage_stats.export_filtered_json')}
+              </Button>
+              <Button type="button" variant={cachePreset ? 'primary' : 'secondary'} size="sm"
+                data-testid="request-events-cache-preset" aria-pressed={cachePreset}
+                title={cachePreset ? t('cache_analysis.restore_columns') : undefined}
+                onClick={() => {
+                  setCachePreset(!cachePreset);
+                  setCachePresetOverrides({});
+                }}>
+                {t('cache_analysis.preset')}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-pressed={compactView && !cachePreset}
+                title={
+                  compactView
+                    ? t('usage_stats.request_events_full_view_hint')
+                    : t('usage_stats.request_events_compact_view_hint')
+                }
+                onClick={() => applyCompactView(!compactView)}
+              >
+                {t(
+                  compactView
+                    ? 'usage_stats.request_events_full_view'
+                    : 'usage_stats.request_events_compact_view'
+                )}
+              </Button>
+              <div
+                ref={columnSettingsRef}
+                className={styles.requestEventsColumnSettings}
+                onBlur={(event) => {
+                  const nextTarget = event.relatedTarget;
+                  if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget)) {
+                    setColumnSettingsOpen(false);
+                  }
+                }}
+              >
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className={styles.requestEventsColumnSettingsTrigger}
+                  data-column-settings-trigger
+                  aria-haspopup="dialog"
+                  aria-expanded={columnSettingsOpen}
+                  aria-controls={columnSettingsId}
+                  aria-label={t('usage_stats.request_events_column_settings')}
+                  onClick={() => setColumnSettingsOpen((open) => !open)}
                 >
-                  {t('usage_stats.request_events_column_settings')}
-                </div>
-                <div className={styles.requestEventsColumnSettingsGrid}>
-                  {columnOptions
-                    .filter(
-                      (column) =>
-                        (column.id !== 'latency' || hasLatencyData) &&
-                        (column.id !== 'ttfb' || hasTTFBData) &&
-                        (column.id !== 'outputTps' || hasOutputTpsData) &&
-                        (column.id !== 'averageTps' || hasAverageTpsData)
-                    )
-                    .map((column) => {
-                      const checkboxId = `${columnSettingsId}-${column.id}`;
-                      const checked = columnVisibility[column.id];
-                      return (
-                        <label
-                          key={column.id}
-                          htmlFor={checkboxId}
-                          className={styles.requestEventsColumnToggle}
-                        >
-                          <input
-                            id={checkboxId}
-                            type="checkbox"
-                            checked={checked}
-                            disabled={
-                              checked && column.id !== 'latency' && stableVisibleColumnCount === 1
-                            }
-                            onChange={() => handleToggleColumn(column.id)}
-                          />
-                          <span>{column.label}</span>
-                        </label>
-                      );
-                    })}
-                </div>
-                <div className={styles.requestEventsColumnSettingsFooter}>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleRestoreDefaultColumns}
+                  <IconSettings size={15} aria-hidden="true" />
+                  <span className={styles.requestEventsColumnSettingsTriggerLabel}>
+                    {t('usage_stats.request_events_column_settings')}
+                  </span>
+                </Button>
+                {columnSettingsOpen && (
+                  <div
+                    ref={columnSettingsPanelRef}
+                    id={columnSettingsId}
+                    role="dialog"
+                    aria-modal="false"
+                    aria-labelledby={`${columnSettingsId}-title`}
+                    className={styles.requestEventsColumnSettingsPopover}
                   >
-                    {t('usage_stats.request_events_restore_default_columns')}
-                  </Button>
-                </div>
+                    <div
+                      id={`${columnSettingsId}-title`}
+                      className={styles.requestEventsColumnSettingsTitle}
+                    >
+                      {t('usage_stats.request_events_column_settings')}
+                    </div>
+                    <div className={styles.requestEventsColumnSettingsGrid}>
+                      {columnOptions
+                        .filter(
+                          (column) =>
+                            (column.id !== 'latency' || hasLatencyData) &&
+                            (column.id !== 'ttfb' || hasTTFBData) &&
+                            (column.id !== 'outputTps' || hasOutputTpsData) &&
+                            (column.id !== 'averageTps' || hasAverageTpsData)
+                        )
+                        .map((column) => {
+                          const checkboxId = `${columnSettingsId}-${column.id}`;
+                          const checked = columnVisibility[column.id];
+                          return (
+                            <label
+                              key={column.id}
+                              htmlFor={checkboxId}
+                              className={styles.requestEventsColumnToggle}
+                            >
+                              <input
+                                id={checkboxId}
+                                type="checkbox"
+                                checked={checked}
+                                disabled={
+                                  checked && column.id !== 'latency' && stableVisibleColumnCount === 1
+                                }
+                                onChange={() => handleToggleColumn(column.id)}
+                              />
+                              <span>{column.label}</span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                    <div className={styles.requestEventsColumnSettingsFooter}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleRestoreDefaultColumns}
+                      >
+                        {t('usage_stats.request_events_restore_default_columns')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
       }
     >
@@ -2927,19 +2954,6 @@ export function RequestEventsDetailsCard({
         </div>
         <div className={styles.requestEventsFilterItem}>
           <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_filter_request_key')}
-          </span>
-          <Select
-            value={effectiveRequestKeyFilter}
-            options={requestKeyOptions}
-            onChange={commitRequestKeyFilter}
-            className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.request_events_filter_request_key')}
-            fullWidth={false}
-          />
-        </div>
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>
             {t('usage_stats.request_events_filter_source')}
           </span>
           <Select
@@ -2948,45 +2962,6 @@ export function RequestEventsDetailsCard({
             onChange={setSourceFilterPersisted}
             className={styles.requestEventsSelect}
             ariaLabel={t('usage_stats.request_events_filter_source')}
-            fullWidth={false}
-          />
-        </div>
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_filter_auth_index')}
-          </span>
-          <Select
-            value={effectiveAuthIndexFilter}
-            options={authIndexOptions}
-            onChange={setAuthIndexFilterPersisted}
-            className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.request_events_filter_auth_index')}
-            fullWidth={false}
-          />
-        </div>
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_filter_tier')}
-          </span>
-          <Select
-            value={effectiveServiceTierFilter}
-            options={serviceTierOptions}
-            onChange={setServiceTierFilterPersisted}
-            className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.request_events_filter_tier')}
-            fullWidth={false}
-          />
-        </div>
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_filter_effort')}
-          </span>
-          <Select
-            value={effectiveReasoningEffortFilter}
-            options={reasoningEffortOptions}
-            onChange={setReasoningEffortFilterPersisted}
-            className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.request_events_filter_effort')}
             fullWidth={false}
           />
         </div>
@@ -3004,7 +2979,7 @@ export function RequestEventsDetailsCard({
           />
         </div>
         <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>{t('usage_stats.range_filter')}</span>
+          <span className={styles.requestEventsFilterLabel}>{t(workspace ? 'usage_stats.event_range' : 'usage_stats.range_filter')}</span>
           <Select
             value={effectiveTimeRangeFilter}
             options={timeRangeOptions}
@@ -3016,116 +2991,193 @@ export function RequestEventsDetailsCard({
               }
             }}
             className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.range_filter')}
+            ariaLabel={t(workspace ? 'usage_stats.event_range' : 'usage_stats.range_filter')}
             fullWidth={false}
           />
         </div>
-        {(!supportsCacheStates || cacheFilter !== ALL_FILTER) && (
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_filter_cache')}
-          </span>
-          <Select
-            value={cacheFilter}
-            options={cacheOptions}
-            onChange={setCacheFilterPersisted}
-            className={styles.requestEventsSelect}
-            ariaLabel={t('usage_stats.request_events_filter_cache')}
-            fullWidth={false}
-          />
+      </div>
+      {workspace && (
+        <div className={styles.eventDisclosures}>
+          <Button
+            type="button"
+            size="sm"
+            variant={activeAdvancedFilters.length ? 'secondary' : 'ghost'}
+            aria-expanded={moreFiltersOpen}
+            aria-controls={moreFiltersId}
+            data-testid="events-more-filters"
+            onClick={() => setMoreFiltersOpen((open) => !open)}
+          >
+            {t('usage_stats.more_filters')} {moreFiltersOpen ? '−' : '+'}
+          </Button>
+          {activeAdvancedFilters.map((label) => (
+            <span key={label} className={styles.eventFilterTag}>{label}</span>
+          ))}
+          {effectiveTimeRangeFilter !== 'page' && (
+            <span className={styles.eventFilterTag}>{t('usage_stats.event_range_override')}</span>
+          )}
         </div>
-        )}
-        {supportsCacheStates && (['read', 'write'] as const).map((field) => (
-          <div key={field} className={styles.requestEventsFilterItem}>
-            <span className={styles.requestEventsFilterLabel}>{t(`cache_analysis.${field}_filter`)}</span>
+      )}
+      <div id={moreFiltersId} hidden={workspace && !moreFiltersOpen}>
+        <div className={styles.requestEventsToolbar}>
+          <div className={styles.requestEventsFilterItem}>
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_filter_request_key')}
+            </span>
             <Select
-              value={(field === 'read' ? cacheReadState : cacheWriteState) || ALL_FILTER}
-              options={[
-                { value: ALL_FILTER, label: t('usage_stats.filter_all') },
-                ...CACHE_STATES.map((value) => ({ value, label: t(`cache_analysis.${field}_${value}`) })),
-              ]}
-              onChange={(value) => applyCacheState(field, value)}
+              value={effectiveRequestKeyFilter}
+              options={requestKeyOptions}
+              onChange={commitRequestKeyFilter}
               className={styles.requestEventsSelect}
-              ariaLabel={t(`cache_analysis.${field}_filter`)}
+              ariaLabel={t('usage_stats.request_events_filter_request_key')}
               fullWidth={false}
             />
           </div>
-        ))}
-        {!supportsCacheStates && (
-          <span className={styles.hint}>{t('cache_analysis.filter_unavailable')}</span>
-        )}
-        <div
-          ref={numericFilterRef}
-          className={`${styles.requestEventsFilterItem} ${styles.requestEventsNumericFilterItem}`}
-        >
-          <span className={styles.requestEventsFilterLabel}>
-            {t('usage_stats.request_events_numeric_filter')}
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            fullWidth
-            data-numeric-filter-trigger
-            className={`${styles.requestEventsNumericFilterTrigger} ${
-              hasAppliedNumericFilter ? styles.requestEventsNumericFilterTriggerActive : ''
-            }`}
-            aria-haspopup="dialog"
-            aria-expanded={numericFilterOpen}
-            aria-controls={useNumericFilterSheet ? undefined : numericFilterId}
-            aria-label={
-              numericAppliedSummary
-                ? t('usage_stats.request_events_numeric_active_label', {
-                    filter: numericAppliedSummary,
-                  })
-                : t('usage_stats.request_events_numeric_filter')
-            }
-            title={numericAppliedSummary || t('usage_stats.request_events_numeric_filter')}
-            onClick={() => {
-              if (numericFilterOpen) {
-                closeNumericFilter();
-              } else {
-                openNumericFilter();
-              }
-            }}
-          >
-            <span className={styles.requestEventsNumericFilterTriggerContent}>
-              <IconSlidersHorizontal size={15} aria-hidden="true" />
-              <span className={styles.requestEventsNumericFilterTriggerText}>
-                {numericAppliedSummary || t('usage_stats.request_events_numeric_filter')}
-              </span>
-              {hasAppliedNumericFilter && (
-                <span className={styles.requestEventsNumericFilterActiveDot} aria-hidden="true" />
-              )}
+          <div className={styles.requestEventsFilterItem}>
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_filter_auth_index')}
             </span>
-          </Button>
-          {numericFilterOpen && numericFilterPresentation === 'popover' && (
-            <div
-              ref={numericFilterPanelRef}
-              id={numericFilterId}
-              role="dialog"
-              aria-modal="false"
-              aria-labelledby={`${numericFilterId}-title`}
-              aria-describedby={`${numericFilterId}-description`}
-              className={styles.requestEventsNumericFilterPopover}
-              style={numericFilterPopoverStyle ?? undefined}
-            >
-              <div
-                id={`${numericFilterId}-title`}
-                className={styles.requestEventsNumericFilterTitle}
-              >
-                {t('usage_stats.request_events_numeric_filter')}
-              </div>
-              <p
-                id={`${numericFilterId}-description`}
-                className={styles.requestEventsNumericFilterDescription}
-              >
-                {t('usage_stats.request_events_numeric_help')}
-              </p>
-              {numericFilterEditor}
-              <div className={styles.requestEventsNumericFilterFooter}>{numericFilterActions}</div>
-            </div>
+            <Select
+              value={effectiveAuthIndexFilter}
+              options={authIndexOptions}
+              onChange={setAuthIndexFilterPersisted}
+              className={styles.requestEventsSelect}
+              ariaLabel={t('usage_stats.request_events_filter_auth_index')}
+              fullWidth={false}
+            />
+          </div>
+          <div className={styles.requestEventsFilterItem}>
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_filter_tier')}
+            </span>
+            <Select
+              value={effectiveServiceTierFilter}
+              options={serviceTierOptions}
+              onChange={setServiceTierFilterPersisted}
+              className={styles.requestEventsSelect}
+              ariaLabel={t('usage_stats.request_events_filter_tier')}
+              fullWidth={false}
+            />
+          </div>
+          <div className={styles.requestEventsFilterItem}>
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_filter_effort')}
+            </span>
+            <Select
+              value={effectiveReasoningEffortFilter}
+              options={reasoningEffortOptions}
+              onChange={setReasoningEffortFilterPersisted}
+              className={styles.requestEventsSelect}
+              ariaLabel={t('usage_stats.request_events_filter_effort')}
+              fullWidth={false}
+            />
+          </div>
+          {(!supportsCacheStates || cacheFilter !== ALL_FILTER) && (
+          <div className={styles.requestEventsFilterItem}>
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_filter_cache')}
+            </span>
+            <Select
+              value={cacheFilter}
+              options={cacheOptions}
+              onChange={setCacheFilterPersisted}
+              className={styles.requestEventsSelect}
+              ariaLabel={t('usage_stats.request_events_filter_cache')}
+              fullWidth={false}
+            />
+          </div>
           )}
+          {supportsCacheStates && (['read', 'write'] as const).map((field) => (
+            <div key={field} className={styles.requestEventsFilterItem}>
+              <span className={styles.requestEventsFilterLabel}>{t(`cache_analysis.${field}_filter`)}</span>
+              <Select
+                value={(field === 'read' ? cacheReadState : cacheWriteState) || ALL_FILTER}
+                options={[
+                  { value: ALL_FILTER, label: t('usage_stats.filter_all') },
+                  ...CACHE_STATES.map((value) => ({ value, label: t(`cache_analysis.${field}_${value}`) })),
+                ]}
+                onChange={(value) => applyCacheState(field, value)}
+                className={styles.requestEventsSelect}
+                ariaLabel={t(`cache_analysis.${field}_filter`)}
+                fullWidth={false}
+              />
+            </div>
+          ))}
+          {!supportsCacheStates && (
+            <span className={styles.hint}>{t('cache_analysis.filter_unavailable')}</span>
+          )}
+          <div
+            ref={numericFilterRef}
+            className={`${styles.requestEventsFilterItem} ${styles.requestEventsNumericFilterItem}`}
+          >
+            <span className={styles.requestEventsFilterLabel}>
+              {t('usage_stats.request_events_numeric_filter')}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              fullWidth
+              data-numeric-filter-trigger
+              className={`${styles.requestEventsNumericFilterTrigger} ${
+                hasAppliedNumericFilter ? styles.requestEventsNumericFilterTriggerActive : ''
+              }`}
+              aria-haspopup="dialog"
+              aria-expanded={numericFilterOpen}
+              aria-controls={useNumericFilterSheet ? undefined : numericFilterId}
+              aria-label={
+                numericAppliedSummary
+                  ? t('usage_stats.request_events_numeric_active_label', {
+                      filter: numericAppliedSummary,
+                    })
+                  : t('usage_stats.request_events_numeric_filter')
+              }
+              title={numericAppliedSummary || t('usage_stats.request_events_numeric_filter')}
+              onClick={() => {
+                if (numericFilterOpen) {
+                  closeNumericFilter();
+                } else {
+                  openNumericFilter();
+                }
+              }}
+            >
+              <span className={styles.requestEventsNumericFilterTriggerContent}>
+                <IconSlidersHorizontal size={15} aria-hidden="true" />
+                <span className={styles.requestEventsNumericFilterTriggerText}>
+                  {numericAppliedSummary || t('usage_stats.request_events_numeric_filter')}
+                </span>
+                {hasAppliedNumericFilter && (
+                  <span className={styles.requestEventsNumericFilterActiveDot} aria-hidden="true" />
+                )}
+              </span>
+            </Button>
+            {numericFilterOpen && numericFilterPresentation === 'popover' && (
+              <div
+                ref={numericFilterPanelRef}
+                id={numericFilterId}
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby={`${numericFilterId}-title`}
+                aria-describedby={`${numericFilterId}-description`}
+                className={styles.requestEventsNumericFilterPopover}
+                style={numericFilterPopoverStyle ?? undefined}
+              >
+                <div
+                  id={`${numericFilterId}-title`}
+                  className={styles.requestEventsNumericFilterTitle}
+                >
+                  {t('usage_stats.request_events_numeric_filter')}
+                </div>
+                <p
+                  id={`${numericFilterId}-description`}
+                  className={styles.requestEventsNumericFilterDescription}
+                >
+                  {t('usage_stats.request_events_numeric_help')}
+                </p>
+                {numericFilterEditor}
+                <div className={styles.requestEventsNumericFilterFooter}>{numericFilterActions}</div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -3151,7 +3203,7 @@ export function RequestEventsDetailsCard({
       )}
 
       <div className={styles.requestEventsExportStatus}>
-        <span>{t('usage_stats.export_filtered_scope', { count: filteredCount })}</span>
+        <span>{t(showMobileActions && !actionsOpen ? 'usage_stats.request_events_count' : 'usage_stats.export_filtered_scope', { count: filteredCount })}</span>
         {referenceNowMs > 0 && <span>{t('usage_stats.query_as_of', { time: new Date(referenceNowMs).toLocaleString(i18n.language) })}</span>}
       </div>
       {remote.exportState.status !== 'idle' && (
@@ -3183,7 +3235,19 @@ export function RequestEventsDetailsCard({
         <ExecutionInsights session={querySession} range={queryWindow ?? null} filter={remote.appliedFilter}
           rows={filteredRows} profile={priceProfile} value={executionFilter} onChange={setExecutionFilter} />
       )}
-      {!unavailableTier && performanceSummaryGrid}
+      {!unavailableTier && (
+        <details className={styles.eventMetrics} open={workspace ? undefined : true}>
+          <summary>{t('usage_stats.event_metrics')}</summary>
+          {performanceSummaryGrid}
+          <div className={styles.requestEventsMeta}>
+            {hasLatencyData && <span className={styles.requestEventsLimitHint}>{latencyHint}</span>}
+            {hasTTFBData && <span className={styles.requestEventsLimitHint}>{ttfbHint}</span>}
+            {hasOutputTpsData && (
+              <span className={styles.requestEventsLimitHint}>{outputTpsHint}</span>
+            )}
+          </div>
+        </details>
+      )}
 
       {unavailableTier ? (
         <div className={styles.hint} role="status">{t('usage_stats.request_events_tier_ultrafast_upgrade')}</div>
@@ -3201,16 +3265,6 @@ export function RequestEventsDetailsCard({
         />
       ) : (
         <>
-          <div className={styles.requestEventsMeta}>
-            <span>{t('usage_stats.request_events_count', { count: filteredCount })}</span>
-            {hasLatencyData && <span className={styles.requestEventsLimitHint}>{latencyHint}</span>}
-            {hasTTFBData && <span className={styles.requestEventsLimitHint}>{ttfbHint}</span>}
-            {hasOutputTpsData && (
-              <span className={styles.requestEventsLimitHint}>{outputTpsHint}</span>
-            )}
-
-          </div>
-
           <div
             ref={tableScrollRef}
             className={styles.requestEventsTableWrapper}
@@ -3223,7 +3277,7 @@ export function RequestEventsDetailsCard({
               <thead>
                 <tr>
                   {columnVisibility.timestamp && (
-                    <th>{t('usage_stats.request_events_timestamp')}</th>
+                    <th className={styles.requestEventsTimestamp}>{t('usage_stats.request_events_timestamp')}</th>
                   )}
                   {columnVisibility.model && <th>{t('usage_stats.model_name')}</th>}
                   {columnVisibility.upstreamModel && (
@@ -3843,7 +3897,10 @@ export function RequestEventsDetailsCard({
                               size="sm"
                               loading={requestLogDownloads.has(row.traceId)}
                               disabled={requestLogDownloads.has(row.traceId)}
-                              onClick={() => row.traceId && void downloadRequestLog(row.traceId)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                if (row.traceId) void downloadRequestLog(row.traceId);
+                              }}
                             >
                               {t('usage_stats.request_events_request_log_download')}
                             </Button>

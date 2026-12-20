@@ -121,24 +121,32 @@ export function ProvidersWorkbenchPage() {
   const sheetRef = useRef<ProviderSheetHandle>(null);
 
   const connected = connectionStatus === 'connected';
-  const { usageByProvider, refreshRecentRequests } = useProviderRecentRequests({
+  const {
+    usageByProvider,
+    refreshRecentRequests,
+    hasLoaded: recentLoaded,
+    failed: recentFailed,
+  } = useProviderRecentRequests({
     enabled: connected,
   });
   // LTS: complete usage statistics drive provider status bars unless usage is disabled.
   const usageStatisticsEnabled = useConfigStore(
     (state) => state.config?.usageStatisticsEnabled !== false
   );
-  const { fullUsage, refreshFullUsage } = useProviderFullUsage(
-    connected && isCurrentLayer && usageStatisticsEnabled
-  );
+  const {
+    fullUsage,
+    refreshFullUsage,
+    failed: fullFailed,
+  } = useProviderFullUsage(connected && isCurrentLayer && usageStatisticsEnabled);
 
   const handleRefresh = useCallback(async () => {
-    await Promise.allSettled([
+    const results = await Promise.allSettled([
       workbench.refetch(),
-      refreshRecentRequests().catch(() => undefined),
-      refreshFullUsage().catch(() => undefined),
+      refreshRecentRequests(),
+      usageStatisticsEnabled && refreshFullUsage(),
     ]);
-  }, [refreshFullUsage, refreshRecentRequests, workbench]);
+    if (results.some((result) => result.status === 'rejected')) throw new Error();
+  }, [refreshFullUsage, refreshRecentRequests, usageStatisticsEnabled, workbench]);
 
   useHeaderRefresh(handleRefresh, isCurrentLayer);
 
@@ -231,6 +239,7 @@ export function ProvidersWorkbenchPage() {
       arr = arr.filter((r) => r.models.some((name) => selectedModels.has(name)));
     }
 
+    if (providerSortBy === 'recent-success' && (!recentLoaded || recentFailed)) return arr;
     const sorted = [...arr].sort((a, b) => {
       let diff = 0;
       if (providerSortBy === 'name') {
@@ -249,7 +258,15 @@ export function ProvidersWorkbenchPage() {
     });
 
     return sorted;
-  }, [filteredResources, providerSortBy, providerSortDir, selectedModels, usageByProvider]);
+  }, [
+    filteredResources,
+    providerSortBy,
+    providerSortDir,
+    selectedModels,
+    usageByProvider,
+    recentLoaded,
+    recentFailed,
+  ]);
 
   const toolbarControls = useMemo<ProviderPanelControls | undefined>(() => {
     if (!activeGroup) return undefined;
@@ -291,6 +308,9 @@ export function ProvidersWorkbenchPage() {
   const updatedAtLabel = workbench.snapshot
     ? formatDateTime(workbench.snapshot.fetchedAt, i18n.language)
     : t('providersPage.modelCatalog.notLoaded');
+  const showRecent = !usageStatisticsEnabled && recentLoaded && !recentFailed;
+  const usageFailed = usageStatisticsEnabled ? fullFailed : recentFailed;
+  const sortUnavailable = providerSortBy === 'recent-success' && recentFailed;
   const errorBanner = workbench.errorMessage ? (
     <div className="error-box">{workbench.errorMessage}</div>
   ) : null;
@@ -400,7 +420,7 @@ export function ProvidersWorkbenchPage() {
           providerFamilies={0}
           updatedAtLabel={updatedAtLabel}
           isFetching={workbench.isFetching}
-          onRefresh={() => void handleRefresh()}
+          onRefresh={() => void handleRefresh().catch(() => undefined)}
           onNew={() => {}}
           isNewDisabled
         />
@@ -419,11 +439,30 @@ export function ProvidersWorkbenchPage() {
         isFetching={workbench.isFetching}
         isNewDisabled={disableMutations}
         newLabel={t('providersPage.actions.new')}
-        onRefresh={() => void handleRefresh()}
+        onRefresh={() => void handleRefresh().catch(() => undefined)}
         onNew={openCreate}
       />
 
       {errorBanner}
+      <div className={styles.usageNote} role="status">
+        {usageFailed
+          ? t('core_workspace.usage_unavailable')
+          : fullUsage
+            ? t('providersPage.fullUsage')
+            : showRecent
+              ? t('providersPage.recentUsage')
+              : t('common.loading')}
+        {sortUnavailable && <span>{t('providersPage.sortUnavailable')}</span>}
+        {(usageFailed || sortUnavailable) && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => void handleRefresh().catch(() => undefined)}
+          >
+            {t('common.retry')}
+          </button>
+        )}
+      </div>
 
       <div className={styles.layout}>
         <ProviderCategoryList
@@ -451,8 +490,13 @@ export function ProvidersWorkbenchPage() {
           filteredResources={visibleResources}
           selectedId={sheetState.open ? (sheetState.resource?.id ?? null) : null}
           disableMutations={disableMutations}
-          usageByProvider={usageByProvider}
+          usageByProvider={showRecent ? usageByProvider : undefined}
           fullUsage={fullUsage}
+          recentSuccess={
+            fullUsage && recentLoaded && !recentFailed && providerSortBy === 'recent-success'
+              ? (resource) => getResourceRecentSuccess(resource, usageByProvider)
+              : undefined
+          }
           toolbarControls={toolbarControls}
           onView={openView}
           onEdit={openEdit}
@@ -473,7 +517,8 @@ export function ProvidersWorkbenchPage() {
         onCreated={handleCreated}
         onUpdated={handleUpdated}
         mutationDisabled={disableMutations}
-        usageByProvider={usageByProvider}
+        usageByProvider={showRecent ? usageByProvider : undefined}
+        fullUsage={fullUsage}
       />
     </div>
   );

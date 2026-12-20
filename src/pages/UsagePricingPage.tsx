@@ -1,4 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
@@ -83,8 +85,8 @@ interface DraftProfileResult {
 }
 
 interface PricingDraftState {
-  modelName: string;
-  sourceProfileKey: string;
+  summary: PricingModelSummary;
+  original: PricingEditorDraft;
   draft: PricingEditorDraft;
 }
 
@@ -269,11 +271,6 @@ const getPricingStatus = (summary: PricingModelSummary, profile: PriceProfileV3)
   return summary.resolvedPrice.modelMatch === 'none' ? 'unmatched' : 'preset';
 };
 
-const formatRate = (value: number | undefined): string =>
-  value === undefined
-    ? 'Auto'
-    : `$${value.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
-
 const todayStamp = (): string => new Date().toISOString().slice(0, 10);
 
 export function UsagePricingPage() {
@@ -292,7 +289,10 @@ export function UsagePricingPage() {
     priceProfileWarnings,
     setPriceProfile,
   } = useUsageData();
-  const profileKey = useMemo(() => JSON.stringify(priceProfile), [priceProfile]);
+  const formatRate = (value: number | undefined): string =>
+    value === undefined
+      ? t('usage_stats.pricing_auto')
+      : `$${value.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
   const summaryQuery = useUsageQuerySummary(querySession, { modules: ['models'] });
   const pricingQuery = useUsageQuerySummary(querySession, { modules: ['models'], rules: buildQueryPriceRules(querySession?.models ?? [], priceProfile) }, true);
   const queryView = useMemo(() => makeUsageQueryView(summaryQuery.data, pricingQuery.data), [summaryQuery.data, pricingQuery.data]);
@@ -304,6 +304,26 @@ export function UsagePricingPage() {
   const [draftState, setDraftState] = useState<PricingDraftState | null>(null);
   const [mobileEditorOpen, setMobileEditorOpen] = useState(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const importRequest = useRef(0);
+  const isCurrentLayer = usePageTransitionLayer()?.isCurrentLayer ?? true;
+  const dirty = draftState !== null;
+  const discardDialog = {
+    title: t('common.unsaved_changes_title'),
+    message: t('common.discard_changes_message'),
+    confirmText: t('common.discard_changes'),
+    cancelText: t('common.stay'),
+    variant: 'danger' as const,
+  };
+  useUnsavedChangesGuard({ enabled: isCurrentLayer, shouldBlock: dirty, dialog: discardDialog });
+  useEffect(() => () => { importRequest.current += 1; }, [isCurrentLayer]);
+
+  const confirmDiscard = (proceed: () => void) => {
+    if (!dirty) {
+      proceed();
+      return;
+    }
+    showConfirmation({ ...discardDialog, onConfirm: proceed });
+  };
 
   const pricingAnalysis = useMemo(
     () => analyzeUsagePricing(usage, priceProfile),
@@ -337,26 +357,20 @@ export function UsagePricingPage() {
     });
   }, [filter, modelSummaries, priceProfile, query]);
 
-  const activeModelName =
+  // 筛选与用量刷新只更新列表。正在编辑的模型即使暂时不在结果中，也保留可保存的草稿。
+  const activeModelName = draftState?.summary.modelName ?? (
     selectedModel && filteredSummaries.some((item) => item.modelName === selectedModel)
       ? selectedModel
-      : (filteredSummaries[0]?.modelName ?? null);
-
-  const selectedSummary = useMemo(
-    () => modelSummaries.find((item) => item.modelName === activeModelName) ?? null,
-    [activeModelName, modelSummaries]
+      : (filteredSummaries[0]?.modelName ?? null)
   );
-
-  const draft = useMemo(() => {
-    if (!selectedSummary) return null;
-    if (
-      draftState?.modelName === selectedSummary.modelName &&
-      draftState.sourceProfileKey === profileKey
-    ) {
-      return draftState.draft;
-    }
-    return draftFromSummary(selectedSummary, priceProfile);
-  }, [draftState, priceProfile, profileKey, selectedSummary]);
+  const selectedSummary = useMemo(
+    () => modelSummaries.find((item) => item.modelName === activeModelName) ?? draftState?.summary ?? null,
+    [activeModelName, modelSummaries, draftState]
+  );
+  const draft = useMemo(
+    () => draftState?.draft ?? (selectedSummary ? draftFromSummary(selectedSummary, priceProfile) : null),
+    [draftState, priceProfile, selectedSummary]
+  );
 
   const draftResult = useMemo(
     () =>
@@ -396,9 +410,16 @@ export function UsagePricingPage() {
   );
 
   const selectModel = (modelName: string) => {
-    setSelectedModel(modelName);
-    setDraftState(null);
-    if (isEditorModal) setMobileEditorOpen(true);
+    if (modelName === activeModelName) {
+      setSelectedModel(modelName);
+      if (isEditorModal) setMobileEditorOpen(true);
+      return;
+    }
+    confirmDiscard(() => {
+      setSelectedModel(modelName);
+      setDraftState(null);
+      if (isEditorModal) setMobileEditorOpen(true);
+    });
   };
 
   const updateDraft = <K extends keyof PricingEditorDraft>(
@@ -406,10 +427,15 @@ export function UsagePricingPage() {
     value: PricingEditorDraft[K]
   ) => {
     if (!selectedSummary || !draft) return;
-    setDraftState({
-      modelName: selectedSummary.modelName,
-      sourceProfileKey: profileKey,
-      draft: { ...draft, [key]: value },
+    importRequest.current += 1;
+    if (isEditorModal) setMobileEditorOpen(true);
+    setSelectedModel(selectedSummary.modelName);
+    setDraftState((current) => {
+      const original = current?.original ?? draft;
+      const next = { ...(current?.draft ?? draft), [key]: value };
+      return JSON.stringify(original) === JSON.stringify(next)
+        ? null
+        : { summary: selectedSummary, original, draft: next };
     });
   };
 
@@ -423,6 +449,7 @@ export function UsagePricingPage() {
     }
     if (setPriceProfile(draftResult.profile)) {
       showNotification(t('usage_stats.pricing_profile_saved'), 'success');
+      setDraftState(null);
       setMobileEditorOpen(false);
     }
   };
@@ -447,6 +474,7 @@ export function UsagePricingPage() {
         ),
         'success'
       );
+      setDraftState(null);
       setMobileEditorOpen(false);
     }
   };
@@ -464,11 +492,15 @@ export function UsagePricingPage() {
   const importProfile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (!file || dirty) return;
+    const request = ++importRequest.current;
     let imported;
     try {
-      imported = importPriceProfileV3(await file.text());
+      const text = await file.text();
+      if (request !== importRequest.current) return;
+      imported = importPriceProfileV3(text);
     } catch {
+      if (request !== importRequest.current) return;
       showNotification(t('usage_stats.pricing_import_invalid'), 'error');
       return;
     }
@@ -485,7 +517,7 @@ export function UsagePricingPage() {
       confirmText: t('usage_stats.pricing_import_action'),
       variant: 'primary',
       onConfirm: () => {
-        if (setPriceProfile(imported.profile)) {
+        if (request === importRequest.current && setPriceProfile(imported.profile)) {
           showNotification(t('usage_stats.pricing_import_success'), 'success');
         }
       },
@@ -861,7 +893,12 @@ export function UsagePricingPage() {
         )}
 
         <div className={styles.editorActions}>
-          <Button variant="secondary" onClick={clearSelected} disabled={!configured}>
+          {dirty && (
+            <Button variant="ghost" onClick={() => confirmDiscard(() => setDraftState(null))}>
+              {t('common.discard_changes')}
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => confirmDiscard(clearSelected)} disabled={!configured}>
             {clearLabel}
           </Button>
           <Button onClick={saveSelected} disabled={!draftResult.profile}>
@@ -928,7 +965,7 @@ export function UsagePricingPage() {
               count: presetOverrideRecovery.restoredModels.length,
             })}
           </span>
-          <Button variant="secondary" size="sm" onClick={restoreMatchingPresets}>
+          <Button variant="secondary" size="sm" onClick={restoreMatchingPresets} disabled={dirty}>
             {t('usage_stats.pricing_matching_presets_action')}
           </Button>
         </div>
@@ -968,7 +1005,10 @@ export function UsagePricingPage() {
         />
       </section>
 
-      <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} />
+      <details className={styles.catalogDisclosure} open={!loading && modelSummaries.length === 0}>
+        <summary>{t('usage_stats.pricing_catalog_title')}</summary>
+        <PresetPricingCatalog allowFastLongContext={fastLongContextAllow} />
+      </details>
 
       {baseError && <div className={styles.notice} role="alert">{baseError}</div>}
       {summaryQuery.error && <div className={styles.notice} role="alert">{summaryQuery.error}</div>}
@@ -1026,7 +1066,7 @@ export function UsagePricingPage() {
           ariaLabel={t('usage_stats.pricing_filter')}
         />
         <div className={styles.toolbarActions}>
-          <Button variant="secondary" size="sm" onClick={() => importInputRef.current?.click()}>
+          <Button variant="secondary" size="sm" onClick={() => importInputRef.current?.click()} disabled={dirty}>
             <IconFileText size={15} />
             {t('usage_stats.pricing_import_action')}
           </Button>
@@ -1034,7 +1074,7 @@ export function UsagePricingPage() {
             <IconDownload size={15} />
             {t('usage_stats.pricing_export_action')}
           </Button>
-          <Button variant="danger" size="sm" onClick={resetAll}>
+          <Button variant="danger" size="sm" onClick={resetAll} disabled={dirty}>
             <IconRefreshCw size={15} />
             {t('usage_stats.pricing_reset_action')}
           </Button>
@@ -1048,11 +1088,11 @@ export function UsagePricingPage() {
         </div>
       </section>
 
-      {loading && !usage ? (
+      {!dirty && loading && !usage ? (
         <div className={styles.loadingState} role="status">
           {t('common.loading')}
         </div>
-      ) : modelSummaries.length === 0 ? (
+      ) : !dirty && modelSummaries.length === 0 ? (
         <EmptyState
           title={t('usage_stats.pricing_empty_title')}
           description={t('usage_stats.pricing_empty_description')}
@@ -1210,8 +1250,16 @@ export function UsagePricingPage() {
       )}
 
       <Modal
-        open={isEditorModal && mobileEditorOpen}
+        open={isEditorModal && (mobileEditorOpen || dirty)}
         title={selectedSummary?.modelName ?? t('usage_stats.pricing_editor_title')}
+        confirmClose={() => {
+          if (!dirty) return true;
+          confirmDiscard(() => {
+            setDraftState(null);
+            setMobileEditorOpen(false);
+          });
+          return false;
+        }}
         onClose={() => setMobileEditorOpen(false)}
         width={isMobile ? '100%' : '760px'}
         className={styles.mobileEditorModal}

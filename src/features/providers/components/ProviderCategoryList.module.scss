@@ -65,7 +65,7 @@
   &.active {
     border-color: var(--primary-30);
     background: var(--primary-10);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 }
 
@@ -112,7 +112,7 @@
   font-weight: 400;
 
   .active & {
-    color: var(--primary-color);
+    color: var(--primary-text);
     opacity: 0.85;
   }
 }

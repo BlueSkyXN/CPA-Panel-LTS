@@ -183,10 +183,10 @@ export const buildCloakConfig = (
   if (replacements === null) throw new Error('Invalid sensitive replacement draft');
   const cloak = {
     mode: input.mode.trim() || undefined,
-    strictMode: input.strictMode,
+    strictMode: input.strictMode || existing?.strictMode !== undefined ? input.strictMode : undefined,
     sensitiveWords: parseTextList(input.sensitiveWordsText),
-    ...(input.sensitiveWordsReplace !== undefined || existing?.sensitiveWordsReplace !== undefined ? { sensitiveWordsReplace: input.sensitiveWordsReplace !== undefined ? replacements : existing?.sensitiveWordsReplace } : {}),
-    ...(input.sensitivePatternsReplace !== undefined || existing?.sensitivePatternsReplace !== undefined ? { sensitivePatternsReplace: input.sensitivePatternsReplace ?? existing?.sensitivePatternsReplace } : {}),
+    ...(Object.keys(replacements).length > 0 || existing?.sensitiveWordsReplace !== undefined ? { sensitiveWordsReplace: input.sensitiveWordsReplace !== undefined ? replacements : existing?.sensitiveWordsReplace } : {}),
+    ...(input.sensitivePatternsReplace?.length || existing?.sensitivePatternsReplace !== undefined ? { sensitivePatternsReplace: input.sensitivePatternsReplace ?? existing?.sensitivePatternsReplace } : {}),
     ...(input.cacheTtl ? { cacheTtl: input.cacheTtl } : {}),
     // An unchecked default is not an override unless this key already has one.
     cacheUserId:
