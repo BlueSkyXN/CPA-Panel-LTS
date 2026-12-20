@@ -2589,6 +2589,9 @@
   },
   "plugin_management": {
     "host_protocol": "主機協定",
+    "session_observer": "綁定結果通知",
+    "session_restore": "工作階段還原",
+    "status_fused": "故障熔斷",
     "session_advisor": "工作階段綁定建議",
     "yaml_required_title": "此外掛需要使用 YAML 編輯",
     "yaml_required_message": "此設定包含 JSON 表單無法表示的 YAML 值。請開啟原始碼編輯器，以保留完整的外掛設定。",

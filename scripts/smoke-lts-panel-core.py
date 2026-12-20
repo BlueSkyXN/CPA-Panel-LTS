@@ -1015,6 +1015,13 @@ def run_plugin_config_smoke(api_url: str) -> list[str]:
         raise AssertionError(f"Plugin config merge did not round-trip: {patched_config!r}")
 
     list_payload = assert_mapping(request_json(api_url, f"{V8}/plugins"), f"{V8}/plugins")
+    if "plugin_abi_versions" in list_payload:
+        versions = assert_list(list_payload["plugin_abi_versions"], "plugin ABI versions")
+        if list_payload.get("plugin_abi_version") != 1 or 1 not in versions or 2 not in versions:
+            raise AssertionError("Missing legacy or binary native plugin ABI in the local Core")
+        if list_payload.get("plugin_schema_version", 0) < 16:
+            raise AssertionError("Expected support for plugin schema 16")
+        seen.append("GET /plugins reports both native ABIs and schema 16 or later")
     seen.append(f"GET {V8}/plugins after plugin config write")
     plugins = assert_list(list_payload.get("plugins"), f"{V8}/plugins")
     plugin_entry = next((item for item in plugins if isinstance(item, dict) and item.get("id") == plugin_id), None)

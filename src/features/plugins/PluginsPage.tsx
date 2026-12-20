@@ -617,7 +617,8 @@ export function PluginsPage() {
               <div className={styles.statusPill}>
                 <span className={styles.statusLabel}>{t('plugin_management.host_protocol')}</span>
                 <span className={styles.statusValue}>
-                  ABI {data.pluginAbiVersion} · Schema {data.pluginSchemaVersion}
+                  ABI {data.pluginAbiVersions?.join(' / ') || data.pluginAbiVersion} · Schema{' '}
+                  {data.pluginSchemaVersion}
                 </span>
               </div>
               <span className={styles.statusDivider} />
@@ -714,12 +715,18 @@ export function PluginsPage() {
                     <div className={styles.badgeRow}>
                       <span
                         className={
-                          plugin.effectiveEnabled ? styles.badgeSuccess : styles.badgeMuted
+                          plugin.fused
+                            ? styles.badgeWarning
+                            : plugin.effectiveEnabled
+                              ? styles.badgeSuccess
+                              : styles.badgeMuted
                         }
                       >
-                        {plugin.effectiveEnabled
-                          ? t('plugin_management.status_effective')
-                          : t('plugin_management.status_inactive')}
+                        {plugin.fused
+                          ? t('plugin_management.status_fused')
+                          : plugin.effectiveEnabled
+                            ? t('plugin_management.status_effective')
+                            : t('plugin_management.status_inactive')}
                       </span>
                       <span className={plugin.registered ? styles.badge : styles.badgeWarning}>
                         {plugin.registered
@@ -733,6 +740,12 @@ export function PluginsPage() {
                       </span>
                       {plugin.supportsSessionBindingAdvisor && (
                         <span className={styles.badge}>{t('plugin_management.session_advisor')}</span>
+                      )}
+                      {plugin.supportsSessionBindingOutcomeObserver && (
+                        <span className={styles.badge}>{t('plugin_management.session_observer')}</span>
+                      )}
+                      {plugin.supportsSessionBindingRestorer && (
+                        <span className={styles.badge}>{t('plugin_management.session_restore')}</span>
                       )}
                       {plugin.supportsOAuth ? (
                         <span className={styles.badge}>{t('plugin_management.oauth')}</span>

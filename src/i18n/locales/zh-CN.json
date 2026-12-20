@@ -2589,6 +2589,9 @@
   },
   "plugin_management": {
     "host_protocol": "宿主协议",
+    "session_observer": "绑定结果通知",
+    "session_restore": "会话恢复",
+    "status_fused": "故障熔断",
     "session_advisor": "会话绑定建议",
     "yaml_required_title": "此插件需要使用 YAML 编辑",
     "yaml_required_message": "此配置包含 JSON 表单无法表达的 YAML 值。请打开源码编辑器，以保留完整的插件配置。",

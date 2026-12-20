@@ -799,6 +799,8 @@ features:
       - /v8/management/config/plugins/configs/:id
       - /v8/management/config/plugins/configs/:id/enabled
       - /v0/management/plugins/:id/readiness
+      - /v8/management/plugin-routes/:id/plugins/:id/login-info
+      - /v8/management/plugin-routes/:id/plugins/:id/summary
       - /v8/management/plugins/store
       - /v8/management/plugins/store/:id/install
     capability_gates:
@@ -806,7 +808,14 @@ features:
     required_markers:
       - plugin_schema_version
       - plugin_abi_version
+      - plugin_abi_versions
       - supports_session_binding_advisor
+      - supports_session_binding_outcome_observer
+      - supports_session_binding_restorer
+      - management_routes
+      - X-CPA-Plugin-Generation
+      - X-CPA-Plugin-SHA256
+      - status_fused
       - DEFAULT_PLUGIN_STORE_SOURCE_ID
       - plugin_store_sources
       - pluginStoreAuth
