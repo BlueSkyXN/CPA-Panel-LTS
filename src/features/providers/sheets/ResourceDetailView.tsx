@@ -1,7 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Collapsible } from '@/components/ui/Collapsible';
 import { IconCheck, IconX } from '@/components/ui/icons';
-import { getProviderTotalStats, type ProviderRecentUsageMap } from '@/components/providers/utils';
+import type { ProviderFullUsage } from '../fullUsageStatus';
+import {
+  getProviderRecentWindowStats,
+  getStatsForIdentity,
+  type ProviderRecentUsageMap,
+} from '@/components/providers/utils';
 import type { OpenAIProviderConfig } from '@/types';
 import { maskApiKey } from '@/utils/format';
 import {
@@ -16,6 +21,7 @@ import styles from './forms/sharedForm.module.scss';
 interface ResourceDetailViewProps {
   resource: ProviderResource;
   usageByProvider?: ProviderRecentUsageMap;
+  fullUsage?: ProviderFullUsage;
 }
 
 const sponsorProtocolEntryKey = (protocol: string): string => {
@@ -24,7 +30,11 @@ const sponsorProtocolEntryKey = (protocol: string): string => {
   return `${protocol}Entries`;
 };
 
-export function ResourceDetailView({ resource, usageByProvider }: ResourceDetailViewProps) {
+export function ResourceDetailView({
+  resource,
+  usageByProvider,
+  fullUsage,
+}: ResourceDetailViewProps) {
   const { t } = useTranslation();
 
   if (isMultiProtocolSponsorBrand(resource.brand)) {
@@ -142,14 +152,23 @@ export function ResourceDetailView({ resource, usageByProvider }: ResourceDetail
           </div>
           <div className={styles.apiKeyEntryList}>
             {apiKeyEntries.map((entry, entryIndex) => {
-              const entryStats = usageByProvider
-                ? getProviderTotalStats(
-                    usageByProvider,
-                    openaiConfig.name,
-                    entry.apiKey,
-                    openaiConfig.baseUrl
+              const entryStats = fullUsage
+                ? getStatsForIdentity(
+                    {
+                      apiKey: entry.apiKey,
+                      authIndex: entry.authIndex,
+                      authIndexAuthoritative: true,
+                    },
+                    fullUsage.keyStats
                   )
-                : { success: 0, failure: 0 };
+                : usageByProvider
+                  ? getProviderRecentWindowStats(
+                      usageByProvider,
+                      openaiConfig.name,
+                      entry.apiKey,
+                      openaiConfig.baseUrl
+                    )
+                  : null;
               return (
                 <div key={`${entry.apiKey}-${entryIndex}`} className={styles.apiKeyEntryCard}>
                   <span className={styles.apiKeyEntryIndex}>{entryIndex + 1}</span>
@@ -159,10 +178,10 @@ export function ResourceDetailView({ resource, usageByProvider }: ResourceDetail
                   ) : null}
                   <div className={styles.apiKeyEntryStats}>
                     <span className={`${styles.apiKeyEntryStat} ${styles.apiKeyEntryStatSuccess}`}>
-                      <IconCheck size={12} /> {entryStats.success}
+                      <IconCheck size={12} /> {entryStats?.success ?? '—'}
                     </span>
                     <span className={`${styles.apiKeyEntryStat} ${styles.apiKeyEntryStatFailure}`}>
-                      <IconX size={12} /> {entryStats.failure}
+                      <IconX size={12} /> {entryStats?.failure ?? '—'}
                     </span>
                   </div>
                 </div>

@@ -30,7 +30,6 @@
     height: auto;
     min-height: 100vh;
     overflow: visible;
-    overflow-y: auto;
   }
 
   &.plugin-resource-shell {
@@ -275,7 +274,7 @@
     }
 
     &.active {
-      color: var(--primary-color);
+      color: var(--primary-text);
       font-weight: 600;
     }
   }
@@ -776,11 +775,11 @@
 .main-content {
   flex: 1 0 auto;
   min-height: 100%;
-  padding: 70px clamp(20px, 3vw, 48px) 40px;
+  padding: var(--header-height) clamp(20px, 3vw, 48px) 40px;
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;
-  overflow-x: hidden;
+  overflow-x: clip;
 
   &.main-content-logs {
     flex: 1 1 auto;
@@ -825,10 +824,15 @@
   }
 
   .top-gradient-blur {
+    left: 0;
     height: 114px;
   }
 
   .main-header {
+    .header-actions[inert] {
+      visibility: hidden;
+    }
+
     .sidebar-toggle-floating {
       display: none;
     }
@@ -857,14 +861,22 @@
       display: inline-flex;
     }
 
-    .language-menu-popover {
-      right: auto;
-      left: 0;
+    // 菜单对齐整个工具栏，按钮换行时仍在视口内。
+    .language-menu,
+    .theme-menu {
+      position: static;
     }
 
+    .language-menu-popover,
     .theme-menu-popover {
       right: 0;
       left: auto;
+      max-height: calc(100dvh - var(--header-height) - 16px);
+      overflow-y: auto;
+      animation: none;
+    }
+
+    .theme-menu-popover {
       transform: none;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -917,6 +929,8 @@
     width: var(--sidebar-panel-width);
     height: auto;
     transform: translateX(calc(-100% - 24px));
+    visibility: hidden;
+    transition: transform $transition-normal, visibility 0s 300ms;
     background: var(--bg-primary);
     border: 0;
     border-right: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent);
@@ -924,6 +938,8 @@
     box-shadow: none;
 
     &.open {
+      transition-delay: 0s;
+      visibility: visible;
       transform: translateX(0);
 
       .sidebar-brand {
@@ -950,7 +966,6 @@
     height: auto;
     min-height: 100vh;
     overflow: visible;
-    overflow-y: auto;
 
     &.content-logs {
       overflow: visible;

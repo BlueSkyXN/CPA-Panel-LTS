@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { IconChevronDown } from '@/components/ui/icons';
 import styles from './AuthFileActionsMenu.module.scss';
@@ -33,10 +33,7 @@ export function AuthFileActionsMenu({ label, actions }: { label: string; actions
     });
     const firstAction = menu.current.querySelector<HTMLButtonElement>('button:not(:disabled)');
     (firstAction ?? menu.current).focus({ preventScroll: true });
-  }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
     const closeOutside = (event: PointerEvent) => {
       if (
         event.target instanceof Node &&
@@ -48,6 +45,11 @@ export function AuthFileActionsMenu({ label, actions }: { label: string; actions
     };
     const closeOnViewportChange = (event: Event) => {
       if (event.target instanceof Node && menu.current?.contains(event.target)) return;
+      // 上一个弹窗恢复滚动位置后，scroll 事件可能晚于新菜单的定位。
+      if (event.type === 'scroll') {
+        const current = trigger.current?.getBoundingClientRect();
+        if (current && current.top === anchor.top && current.right === anchor.right) return;
+      }
       setOpen(false);
     };
     document.addEventListener('pointerdown', closeOutside);

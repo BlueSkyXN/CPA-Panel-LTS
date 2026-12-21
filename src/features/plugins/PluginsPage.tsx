@@ -16,6 +16,8 @@ import {
   IconSidebarStore,
   IconTrash2,
 } from '@/components/ui/icons';
+import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { apiClient, pluginsApi } from '@/services/api';
 import { isConfigNotJSONCompatible } from '@/services/api/config';
@@ -41,6 +43,11 @@ import {
 import { waitForPluginState } from './pluginPolling';
 import { PluginReadinessSheet } from './PluginReadinessSheet';
 import styles from './PluginsPage.module.scss';
+
+type EditingDraft = PluginConfigDraft & {
+  initial: PluginConfigDraft;
+  connectionKey: string;
+};
 
 type PluginRuntimeWaitStatus = 'ready' | 'globalDisabled' | 'timeout';
 
@@ -84,11 +91,28 @@ export function PluginsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editingPlugin, setEditingPlugin] = useState<PluginListEntry | null>(null);
-  const [draft, setDraft] = useState<PluginConfigDraft | null>(null);
+  const [editingDraft, setDraft] = useState<EditingDraft | null>(null);
+  const draft = editingDraft?.connectionKey === connectionKey ? editingDraft : null;
+  const dirty = !!draft && (
+    draft.enabled !== draft.initial.enabled ||
+    draft.priority !== draft.initial.priority ||
+    Object.keys(draft.values).some((key) => draft.values[key] !== draft.initial.values[key])
+  );
+  const confirmationOpen = useNotificationStore((state) => state.confirmation.isOpen);
+  const discardDialog = {
+    title: t('common.unsaved_changes_title'),
+    message: t('common.discard_changes_message'),
+    confirmText: t('common.discard_changes'),
+    cancelText: t('common.stay'),
+    variant: 'danger' as const,
+  };
+  const isCurrentLayer = usePageTransitionLayer()?.isCurrentLayer ?? true;
+  useUnsavedChangesGuard({ enabled: isCurrentLayer, shouldBlock: dirty, dialog: discardDialog });
   const [mutatingID, setMutatingID] = useState('');
   const [deletingID, setDeletingID] = useState('');
   const [openingConfigID, setOpeningConfigID] = useState('');
   const configRequestSeq = useRef(0);
+  const listRequestSeq = useRef(0);
   const storeBusy = usePluginStoreBusy();
   const installedBusy = useInstalledPluginBusy();
   const syncPluginMutationConnection = usePluginMutationStore((state) => state.syncConnection);
@@ -114,7 +138,20 @@ export function PluginsPage() {
 
   const connected = connectionStatus === 'connected';
 
+  useEffect(() => {
+    setEditingPlugin(null);
+    setDraft(null);
+    setData(null);
+    return () => {
+      configRequestSeq.current += 1;
+      listRequestSeq.current += 1;
+    };
+  }, [connectionKey]);
+
   const loadPlugins = useCallback(async () => {
+    const request = ++listRequestSeq.current;
+    const isCurrent = () =>
+      request === listRequestSeq.current && apiClient.isCurrentConnection(connectionGeneration);
     if (!connected) {
       setLoading(false);
       setError(t('notification.connection_required'));
@@ -125,17 +162,18 @@ export function PluginsPage() {
     setError('');
     try {
       const plugins = await pluginsApi.list();
-      setData(plugins);
+      if (isCurrent()) setData(plugins);
     } catch (err: unknown) {
+      if (!isCurrent()) return;
       setError(
         hasStatus(err, 404)
           ? t('plugin_management.unsupported_backend')
           : getErrorMessage(err, t('plugin_management.load_failed'))
       );
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [connected, t]);
+  }, [connected, connectionGeneration, t]);
 
   const waitForPluginRuntimeState = useCallback(
     async (
@@ -156,6 +194,8 @@ export function PluginsPage() {
       if (result.stale || !apiClient.isCurrentConnection(expectedGeneration)) {
         return 'stale';
       }
+      listRequestSeq.current += 1;
+      setLoading(false);
       setData(result.response);
       if (enabled && !result.response.pluginsEnabled) {
         return 'globalDisabled';
@@ -209,7 +249,7 @@ export function PluginsPage() {
   );
 
   const openConfigSheet = async (plugin: PluginListEntry) => {
-    if (openingConfigID || mutatingID || deletingID || storeBusy) return;
+    if (!connected || draft || openingConfigID || mutatingID || deletingID || storeBusy) return;
     const token = acquireInstalledMutation();
     if (!token) return;
 
@@ -221,11 +261,12 @@ export function PluginsPage() {
 
     try {
       const currentConfig = await pluginsApi.getConfig(plugin.id);
-      if (configRequestSeq.current !== requestSeq) return;
+      if (configRequestSeq.current !== requestSeq || !apiClient.isCurrentConnection(connectionGeneration)) return;
 
-      setDraft(buildPluginConfigDraft(plugin, currentConfig));
+      const initial = buildPluginConfigDraft(plugin, currentConfig);
+      setDraft({ ...initial, initial, connectionKey });
     } catch (err: unknown) {
-      if (configRequestSeq.current !== requestSeq) return;
+      if (configRequestSeq.current !== requestSeq || !apiClient.isCurrentConnection(connectionGeneration)) return;
 
       setEditingPlugin(null);
       setDraft(null);
@@ -262,8 +303,16 @@ export function PluginsPage() {
     setDraft(null);
   };
 
+  const confirmCloseConfig = () => {
+    if (mutatingID || openingConfigID || deletingID || storeBusy || installedBusy || confirmationOpen) return false;
+    if (!dirty) return true;
+    showConfirmation({ ...discardDialog, onConfirm: closeConfigSheet });
+    return false;
+  };
+
   const updateDraft = (updater: (current: PluginConfigDraft) => PluginConfigDraft) => {
-    setDraft((current) => (current ? updater(current) : current));
+    if (mutatingID) return;
+    setDraft((current) => (current ? { ...current, ...updater(current) } : current));
   };
 
   const handleTogglePlugin = async (plugin: PluginListEntry, enabled: boolean) => {
@@ -365,7 +414,7 @@ export function PluginsPage() {
   };
 
   const handleSaveConfig = async () => {
-    if (!editingPlugin || !draft || openingConfigID || mutatingID || deletingID || storeBusy) return;
+    if (!connected || !apiClient.isCurrentConnection(connectionGeneration) || !editingPlugin || !draft || openingConfigID || mutatingID || deletingID || storeBusy) return;
     const { patch, errors } = buildPluginConfigPatch(draft, editingPlugin.configFields, t);
 
     if (Object.keys(errors).length > 0) {
@@ -767,13 +816,7 @@ export function PluginsPage() {
                           <strong>{version}</strong>
                         </span>
                       ) : null}
-                      {version && author ? (
-                        <span className={styles.metaDot} aria-hidden="true" />
-                      ) : null}
                       {author ? <span className={styles.metaItem}>{author}</span> : null}
-                      {(version || author) && plugin.path ? (
-                        <span className={styles.metaDot} aria-hidden="true" />
-                      ) : null}
                       {plugin.path ? (
                         <span
                           className={`${styles.metaItem} ${styles.metaPath}`}
@@ -867,6 +910,7 @@ export function PluginsPage() {
       <Sheet
         open={Boolean(editingPlugin && draft)}
         onClose={closeConfigSheet}
+        confirmClose={confirmCloseConfig}
         size="lg"
         title={
           editingPlugin
@@ -874,20 +918,20 @@ export function PluginsPage() {
             : t('plugin_management.edit_config')
         }
         description={editingPlugin?.id}
-        closeDisabled={savingConfig}
+        closeDisabled={savingConfig || confirmationOpen}
         footer={
           <div className={styles.sheetFooter}>
-            <Button variant="secondary" onClick={closeConfigSheet} disabled={savingConfig}>
+            <Button variant="secondary" onClick={() => { if (confirmCloseConfig()) closeConfigSheet(); }} disabled={savingConfig}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleSaveConfig} loading={savingConfig}>
+            <Button onClick={handleSaveConfig} loading={savingConfig} disabled={!connected || !dirty}>
               {t('common.save')}
             </Button>
           </div>
         }
       >
         {draft && editingPlugin ? (
-          <div className={styles.configForm}>
+          <div className={styles.configForm} inert={savingConfig}>
             <section className={styles.formSection}>
               <h3>{t('plugin_management.base_settings')}</h3>
               <div className={styles.fieldRow}>

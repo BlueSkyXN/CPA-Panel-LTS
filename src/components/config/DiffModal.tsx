@@ -4,6 +4,7 @@ import { Text } from '@codemirror/state';
 import { Chunk } from '@codemirror/merge';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import type { ConfigReviewNotice } from './configDraftYaml';
 import styles from './DiffModal.module.scss';
 
 type DiffModalProps = {
@@ -14,6 +15,8 @@ type DiffModalProps = {
   onCancel: () => void;
   loading?: boolean;
   targetName?: string;
+  notice?: ConfigReviewNotice;
+  onReload?: () => void;
 };
 
 type UnifiedLineType = 'context' | 'addition' | 'deletion';
@@ -208,9 +211,12 @@ export function DiffModal({
   onCancel,
   loading = false,
   targetName,
+  notice,
+  onReload,
 }: DiffModalProps) {
   const { t } = useTranslation();
   const targetId = useId();
+  const conflict = notice === 'revision_conflict';
 
   const diff = useMemo<DiffResult>(
     () => computeUnifiedDiff(original, modified),
@@ -230,8 +236,13 @@ export function DiffModal({
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
             {t('common.cancel')}
           </Button>
+          {conflict && onReload && (
+            <Button variant="secondary" onClick={onReload} disabled={loading}>
+              {t('config_management.reload')}
+            </Button>
+          )}
           <Button onClick={onConfirm} loading={loading} disabled={loading} aria-describedby={targetName ? targetId : undefined}>
-            {t('config_management.diff.confirm')}
+            {t(conflict ? 'config_management.diff.review_again' : 'config_management.diff.confirm')}
           </Button>
         </>
       }
@@ -240,6 +251,11 @@ export function DiffModal({
         {targetName && (
           <p className={styles.saveTarget} id={targetId} data-testid="config-diff-target">
             {t('config_management.save_target', { name: targetName })}
+          </p>
+        )}
+        {notice && (
+          <p className={styles.reviewNotice} role="alert">
+            {t(`config_management.diff.${notice}`)}
           </p>
         )}
         {diff.hunks.length === 0 ? (
@@ -266,19 +282,7 @@ export function DiffModal({
               {diff.hunks.map((hunk, hunkIdx) => (
                 <div key={hunkIdx} className={styles.hunk}>
                   <div className={styles.hunkHeader}>
-                    <span className={styles.hunkGutter}>
-                      <svg
-                        className={styles.hunkExpandIcon}
-                        viewBox="0 0 16 16"
-                        width="12"
-                        height="12"
-                      >
-                        <path
-                          d="M8.177 1.677l2.896 2.896a.25.25 0 01-.177.427H8.75v1.25a.75.75 0 01-1.5 0V5H5.104a.25.25 0 01-.177-.427l2.896-2.896a.25.25 0 01.354 0zM7.25 11.75a.75.75 0 011.5 0V13h2.146a.25.25 0 01.177.427l-2.896 2.896a.25.25 0 01-.354 0l-2.896-2.896A.25.25 0 015.104 13H7.25v-1.25z"
-                          fill="currentColor"
-                        />
-                      </svg>
-                    </span>
+                    <span className={styles.hunkGutter} />
                     <span className={styles.hunkGutter} />
                     <span className={styles.hunkText}>
                       @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@

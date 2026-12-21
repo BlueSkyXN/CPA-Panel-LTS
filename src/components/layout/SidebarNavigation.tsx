@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { IconChevronDown } from '@/components/ui/icons';
 import type {
@@ -24,7 +24,7 @@ const isDrawerActive = (pathname: string, item: SidebarNavDrawerItem) =>
   (item.path ? isPathActive(pathname, item.path) : false) ||
   item.children.some((child) => isPathActive(pathname, child.path, child.end));
 
-const getCollapsedTitle = (item: SidebarNavLinkItem | SidebarNavDrawerItem) =>
+const getNavTitle = (item: SidebarNavLinkItem | SidebarNavDrawerItem) =>
   [item.label, item.meta].filter(Boolean).join(' — ');
 
 export function SidebarNavigation({
@@ -37,49 +37,19 @@ export function SidebarNavigation({
   onRequestExpand,
 }: SidebarNavigationProps) {
   const location = useLocation();
-  const activeDrawerIDs = useMemo(
-    () =>
-      groups
-        .flatMap((group) => group.items)
-        .filter((item): item is SidebarNavDrawerItem => item.kind === 'drawer')
-        .filter((item) => isDrawerActive(location.pathname, item))
-        .map((item) => item.id),
-    [groups, location.pathname]
-  );
+  // 仅保存当前页面手动切换的分组。异步加入的插件入口按当前路径展开。
   const [drawerState, setDrawerState] = useState(() => ({
     pathname: location.pathname,
-    openDrawerIDs: new Set(activeDrawerIDs),
+    overrides: new Map<string, boolean>(),
   }));
 
-  const toggleDrawer = (id: string) => {
-    if (collapsed) {
-      onRequestExpand();
-      setDrawerState((current) => {
-        const next = new Set(
-          current.pathname === location.pathname ? current.openDrawerIDs : activeDrawerIDs
-        );
-        next.add(id);
-        return { pathname: location.pathname, openDrawerIDs: next };
-      });
-      return;
-    }
-
-    setDrawerState((current) => {
-      const next = new Set(
-        current.pathname === location.pathname ? current.openDrawerIDs : activeDrawerIDs
-      );
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return { pathname: location.pathname, openDrawerIDs: next };
-    });
-  };
-
-  const handleLinkNavigate = () => {
+  const toggleDrawer = (id: string, isOpen: boolean) => {
     if (collapsed) onRequestExpand();
-    onNavigate();
+    setDrawerState((current) => {
+      const overrides = new Map(current.pathname === location.pathname ? current.overrides : []);
+      overrides.set(id, !isOpen);
+      return { pathname: location.pathname, overrides };
+    });
   };
 
   const renderNavLink = (item: SidebarNavLinkItem, className = 'nav-item') => (
@@ -88,8 +58,8 @@ export function SidebarNavigation({
       to={item.path}
       end={item.end}
       className={({ isActive }) => `${className} ${isActive ? 'active' : ''}`}
-      onClick={handleLinkNavigate}
-      title={showLabels ? undefined : getCollapsedTitle(item)}
+      onClick={onNavigate}
+      title={getNavTitle(item)}
       aria-label={item.label}
     >
       <span className="nav-icon">{item.icon}</span>
@@ -109,10 +79,10 @@ export function SidebarNavigation({
 
   const renderDrawer = (item: SidebarNavDrawerItem) => {
     const isActive = isDrawerActive(location.pathname, item);
-    const isOpen =
-      drawerState.pathname === location.pathname
-        ? drawerState.openDrawerIDs.has(item.id)
-        : isActive;
+    const override = drawerState.pathname === location.pathname
+      ? drawerState.overrides.get(item.id)
+      : undefined;
+    const isOpen = showLabels && (override ?? isActive);
     const panelID = `sidebar-drawer-${item.id}`;
     const drawerClassName = `nav-drawer ${isActive ? 'active' : ''} ${isOpen ? 'open' : ''}`;
 
@@ -123,8 +93,11 @@ export function SidebarNavigation({
             <NavLink
               to={item.path}
               className={`nav-item nav-drawer-link ${isActive ? 'active' : ''}`}
-              onClick={handleLinkNavigate}
-              title={showLabels ? undefined : getCollapsedTitle(item)}
+              onClick={() => {
+                if (collapsed) toggleDrawer(item.id, false);
+                onNavigate();
+              }}
+              title={getNavTitle(item)}
               aria-label={item.label}
             >
               <span className="nav-icon">{item.icon}</span>
@@ -139,10 +112,10 @@ export function SidebarNavigation({
               <button
                 type="button"
                 className={`nav-drawer-action ${isOpen ? 'open' : ''}`}
-                onClick={() => toggleDrawer(item.id)}
+                onClick={() => toggleDrawer(item.id, isOpen)}
                 aria-label={item.label}
                 aria-expanded={isOpen}
-                aria-controls={panelID}
+                aria-controls={isOpen ? panelID : undefined}
               >
                 <IconChevronDown size={14} aria-hidden="true" />
               </button>
@@ -154,11 +127,11 @@ export function SidebarNavigation({
             className={`nav-item nav-drawer-toggle ${isActive ? 'active' : ''} ${
               isOpen ? 'open' : ''
             }`}
-            onClick={() => toggleDrawer(item.id)}
-            title={showLabels ? undefined : getCollapsedTitle(item)}
+            onClick={() => toggleDrawer(item.id, isOpen)}
+            title={getNavTitle(item)}
             aria-label={item.label}
             aria-expanded={isOpen}
-            aria-controls={panelID}
+            aria-controls={isOpen ? panelID : undefined}
           >
             <span className="nav-icon">{item.icon}</span>
             {showLabels ? (
@@ -175,7 +148,7 @@ export function SidebarNavigation({
           </button>
         )}
 
-        {isOpen && showLabels ? (
+        {isOpen ? (
           <div id={panelID} className="nav-sub-list">
             {item.children.map((child) => renderNavLink(child, 'nav-item nav-sub-item'))}
           </div>

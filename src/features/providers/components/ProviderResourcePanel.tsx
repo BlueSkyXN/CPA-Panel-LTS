@@ -28,6 +28,7 @@ interface ProviderResourcePanelProps {
   disableMutations?: boolean;
   usageByProvider?: ProviderRecentUsageMap;
   fullUsage?: ProviderFullUsage;
+  recentSuccess?: (resource: ProviderResource) => number;
   toolbarControls?: ProviderPanelControls;
   onView: (resource: ProviderResource) => void;
   onEdit: (resource: ProviderResource) => void;
@@ -45,6 +46,7 @@ export function ProviderResourcePanel({
   disableMutations,
   usageByProvider,
   fullUsage,
+  recentSuccess,
   toolbarControls,
   onView,
   onEdit,
@@ -119,6 +121,7 @@ export function ProviderResourcePanel({
           disableMutations={disableMutations}
           usageByProvider={usageByProvider}
           fullUsage={fullUsage}
+          recentSuccess={recentSuccess}
           onView={onView}
           onEdit={onEdit}
           onDelete={onDelete}

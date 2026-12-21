@@ -221,6 +221,23 @@ const validateDetailMetadata = (detail: UnknownRecord): boolean =>
   validateOptionalIntegerFields(detail, DETAIL_NON_NEGATIVE_INTEGER_FIELDS, { nonNegative: true }) &&
   validateOptionalFields(detail, DETAIL_BOOLEAN_FIELDS, (value) => typeof value === 'boolean');
 
+// 归档里的这些标准字段只含小写 ASCII 字母和下划线。使用 Unicode 简单大小写折叠
+// 对齐 Core 的 strings.EqualFold，只拒绝同名别写，不限制未知扩展。
+const hasCacheFieldAlias = (value: unknown, fields: RegExp): boolean =>
+  isRecord(value) && Object.keys(value).some((key) => /[^a-z_]/u.test(key) && fields.test(key));
+
+const hasCacheObservationAlias = (detail: UnknownRecord): boolean => {
+  if (hasCacheFieldAlias(detail, /^cache_observation$/iu)) return true;
+  const observation = detail.cache_observation;
+  if (!isRecord(observation)) return false;
+  const fieldNames = /^(?:state|value|source)$/iu;
+  return (
+    hasCacheFieldAlias(observation, /^(?:version|read|write)$/iu) ||
+    hasCacheFieldAlias(observation.read, fieldNames) ||
+    hasCacheFieldAlias(observation.write, fieldNames)
+  );
+};
+
 // Imports must survive a v3 round trip. Live snapshots may contain newer
 // observations that this version can ignore when comparing record identities.
 const executionFields = {
@@ -487,8 +504,15 @@ const collectUsageDetailEntries = (
           return { entries: [], issue: 'usage_shape_invalid' };
         }
 
-        if (version === 3 && detailValue.cache_observation != null && !readCacheObservation(detailValue.cache_observation)) {
-          return { entries: [], issue: 'usage_v3_token_contract_invalid' };
+        if (strictImportedTokens && hasCacheObservationAlias(detailValue)) {
+          return { entries: [], issue: 'usage_shape_invalid' };
+        }
+        if (
+          (strictImportedTokens || version === 3) &&
+          detailValue.cache_observation != null &&
+          !readCacheObservation(detailValue.cache_observation)
+        ) {
+          return { entries: [], issue: `usage_v${version}_token_contract_invalid` };
         }
 
         if (strictImportedTokens && !validImportedExecution(detailValue, version)) {

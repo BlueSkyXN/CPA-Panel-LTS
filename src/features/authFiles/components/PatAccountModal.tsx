@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
-import { authFilesApi } from '@/services/api/authFiles';
+import { authFilesApi, isUnsafeCredentialUploadName } from '@/services/api/authFiles';
 import { patProvidersApi } from '@/services/api/patProviders';
 import { useAuthStore } from '@/stores';
 import { registerSessionBusyCheck, registerSessionLeaveCheck } from '@/services/connectionSession';
@@ -192,6 +192,10 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
       if (priorityValue !== undefined) auth.priority = priorityValue;
       if (weightValue !== undefined) auth.weight = weightValue;
       if (trimmedNote) auth.note = trimmedNote;
+    }
+    if (file && isUnsafeCredentialUploadName(file.name)) {
+      setError(t('auth_files.upload_unsafe_filename'));
+      return;
     }
     setSaving(true);
     try {

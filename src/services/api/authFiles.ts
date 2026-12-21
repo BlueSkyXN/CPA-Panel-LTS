@@ -48,6 +48,7 @@ export type AuthFileFieldsPatch = {
   priority?: number;
   weight?: number | null;
   websockets?: boolean;
+  http_to_websockets?: boolean | null;
   using_api?: boolean;
   use_siwc?: boolean;
   note?: string;
@@ -80,6 +81,15 @@ type AuthFileBatchDeleteResult = {
 };
 
 export const AUTH_FILE_INVALID_JSON_OBJECT_ERROR = 'AUTH_FILE_INVALID_JSON_OBJECT';
+
+export const credentialUploadName = (name: string) => name.split(/[\\/]/).pop()?.trim() ?? '';
+
+// 浏览器会在 multipart 的 filename 中转义这些字符，Core 会把转义结果当成另一个文件名。
+export const isUnsafeCredentialUploadName = (name: string) => /["\r\n]/.test(name);
+
+// 只用于提示可能冲突的名字。上传和回执仍严格使用原始 basename。
+export const credentialUploadCollisionKey = (name: string) =>
+  credentialUploadName(name).normalize('NFC').toLowerCase().toUpperCase().normalize('NFC');
 
 const normalizeRequestedAuthFileNames = (names: string[]): string[] => {
   const seen = new Set<string>();
@@ -190,31 +200,16 @@ const normalizeBatchReceipt = (
     requestedCounts.set(name, (requestedCounts.get(name) ?? 0) + 1);
   }
 
-  const succeededSet = new Set<string>();
-  const seenCounts = new Map<string, number>();
-  for (const name of files) {
-    if (!requestedCounts.has(name)) {
-      throw new TypeError(errorMessage);
-    }
-    succeededSet.add(name);
-    seenCounts.set(name, (seenCounts.get(name) ?? 0) + 1);
-  }
-
-  for (const entry of failed) {
-    if (!requestedCounts.has(entry.name) || succeededSet.has(entry.name)) {
-      throw new TypeError(errorMessage);
-    }
-    seenCounts.set(entry.name, (seenCounts.get(entry.name) ?? 0) + 1);
-  }
-
-  if (files.length + failed.length !== requestedNames.length || seenCounts.size !== requestedCounts.size) {
-    throw new TypeError(errorMessage);
-  }
-  for (const [name, expectedCount] of requestedCounts.entries()) {
-    if (seenCounts.get(name) !== expectedCount) {
-      throw new TypeError(errorMessage);
-    }
-  }
+  // 上传按 multipart 文件逐项返回结果。同名文件可以部分成功，删除请求已按名称去重。
+  const consume = (name: string) => {
+    const remaining = requestedCounts.get(name);
+    if (!remaining) throw new TypeError(errorMessage);
+    if (remaining === 1) requestedCounts.delete(name);
+    else requestedCounts.set(name, remaining - 1);
+  };
+  files.forEach(consume);
+  failed.forEach(({ name }) => consume(name));
+  if (requestedCounts.size) throw new TypeError(errorMessage);
 
   return { status: expectedStatus, count: files.length, files, failed };
 };
@@ -606,10 +601,10 @@ export const serializeOauthModelAliases = (
 const OAUTH_MODEL_ALIAS_ENDPOINT = '/config/oauth/model-alias';
 const OAUTH_EXCLUDED_MODELS_ENDPOINT = '/config/oauth/excluded-models';
 
-function oauthPolicyDocument(content: string) {
+function oauthPolicyDocument(content: string, forWrite = false) {
   let doc: ReturnType<typeof parseConfigDocument>;
   try {
-    doc = parseConfigDocument(content);
+    doc = parseConfigDocument(content, { intAsBigInt: forWrite });
   } catch {
     throw new Error('Invalid OAuth configuration map');
   }
@@ -710,6 +705,26 @@ export const authFilesApi = {
   list: async () =>
     normalizeAuthFilesResponse(await apiClient.get<AuthFilesResponse>('/credentials')),
 
+  // 上传前读取当前完整清单，不能用筛选后的视图或上一次成功读取的旧值代替。
+  listUploadNames: async (): Promise<string[]> => {
+    const payload = await apiClient.get<AuthFilesResponse>('/credentials', {
+      params: { _: Date.now() },
+    });
+    const { files } = normalizeAuthFilesResponse(payload);
+    if (
+      ('has_more' in payload && payload.has_more !== false) ||
+      ('page' in payload && payload.page !== 1) ||
+      (payload.total !== undefined && payload.total !== payload.files.length) ||
+      'error' in payload ||
+      'errors' in payload ||
+      ('ok' in payload && payload.ok !== true) ||
+      ('status' in payload && payload.status !== 'ok')
+    ) {
+      throw new TypeError('Incomplete credential list response');
+    }
+    return files.map((file) => file.name);
+  },
+
   setStatus: (name: string, disabled: boolean, authIndex?: string) =>
     apiClient.patch<AuthFileStatusResponse>('/credentials/status', {
       name,
@@ -721,14 +736,19 @@ export const authFilesApi = {
     apiClient.patch('/credentials/fields', { name, ...fields }),
 
   uploadFiles: async (files: File[]): Promise<AuthFileBatchUploadResult> => {
-    const requestedNames = files.map((file) => file.name);
+    if (files.some((file) => isUnsafeCredentialUploadName(file.name))) {
+      throw new TypeError('Invalid credential filename');
+    }
+    // 先统一 multipart 文件名与 Core 回执使用的 basename，保留同名文件的重数。
+    const requestedNames = files.map((file) => credentialUploadName(file.name));
+    if (requestedNames.some((name) => !name)) throw new TypeError('Invalid credential filename');
     if (requestedNames.length === 0) {
       return { status: 'ok', uploaded: 0, files: [], failed: [] };
     }
 
     const formData = new FormData();
-    files.forEach((file) => {
-      formData.append('file', file, file.name);
+    files.forEach((file, index) => {
+      formData.append('file', file, requestedNames[index]);
     });
     const payload = await apiClient.postForm<AuthFileBatchUploadResponse>('/credentials', formData);
     return normalizeBatchUploadResponse(payload, requestedNames);
@@ -835,7 +855,7 @@ export const authFilesApi = {
     const key = normalizeOAuthProviderKey(provider);
     if (!key) throw new Error('Invalid OAuth provider');
     const { first, tail } = splitConfigStream(snapshot.content);
-    const doc = oauthPolicyDocument(snapshot.content);
+    const doc = oauthPolicyDocument(snapshot.content, true);
     updatePolicyProvider(
       doc,
       'model-policy',

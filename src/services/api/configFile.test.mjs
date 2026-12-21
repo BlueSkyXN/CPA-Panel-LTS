@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createServer } from 'vite';
+import { AxiosError } from 'axios';
 
 const previousWindow = globalThis.window;
 globalThis.window = new EventTarget();
@@ -185,4 +186,50 @@ test('raw YAML is a separate binary download, bound to the active connection and
   await assert.rejects(configFileApi.downloadStoredYaml(generation));
   await assert.rejects(configFileApi.downloadStoredYaml(generation));
   assert.equal(requests, 3);
+});
+
+
+test('an updated diff or a 412/428 requires another review before a conditional write', async () => {
+  const { saveReviewedConfig } = await vite.ssrLoadModule('/src/components/config/configDraftYaml.ts');
+  apiClient.setConfig({ apiBase: 'https://example.invalid', managementKey: 'synthetic' });
+  const draft = canonical.replace('8317', '8320');
+  const writes = [];
+  let conflict;
+  instance.defaults.adapter = async config => {
+    if (config.method === 'put') {
+      writes.push([config.data, config.headers.get('If-Match')]);
+      if (conflict) {
+        throw new AxiosError('Conflict', 'ERR_BAD_REQUEST', config, null, {
+          ...response(config, {}), status: conflict,
+        });
+      }
+    }
+    return response(config, canonical);
+  };
+  const snapshot = await configFileApi.fetchConfigYaml();
+  for (const changed of [
+    { ...snapshot, revision: `"${'b'.repeat(64)}"` },
+    { ...snapshot, content: canonical + '# changed\n' },
+  ]) {
+    assert.equal(await saveReviewedConfig(draft, snapshot, changed), 'baseline_changed');
+  }
+  await assert.rejects(
+    saveReviewedConfig(draft, snapshot, { ...snapshot, generation: snapshot.generation + 1 }),
+    /connection changed/
+  );
+  assert.equal(writes.length, 0);
+  for (const status of [412, 428]) {
+    writes.length = 0;
+    conflict = status;
+    const notice = await saveReviewedConfig(draft, snapshot, snapshot);
+    assert.equal(notice, 'revision_conflict');
+    assert.deepEqual(writes, [[draft, revision]]);
+    conflict = undefined;
+    const next = await configFileApi.fetchConfigYaml();
+    const refreshed = await saveReviewedConfig(draft, snapshot, next, notice);
+    assert.equal(refreshed, 'baseline_changed');
+    assert.equal(writes.length, 1);
+    assert.equal(await saveReviewedConfig(draft, next, next, refreshed), 'saved');
+    assert.deepEqual(writes, [[draft, revision], [draft, revision]]);
+  }
 });

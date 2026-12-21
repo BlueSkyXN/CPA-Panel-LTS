@@ -54,8 +54,8 @@ export function lockScroll(): void {
 }
 
 export function unlockScroll(): void {
-  if (typeof document === 'undefined') return;
-  activeLockCount = Math.max(0, activeLockCount - 1);
+  if (typeof document === 'undefined' || activeLockCount === 0) return;
+  activeLockCount -= 1;
   if (activeLockCount === 0) {
     const body = document.body;
     const html = document.documentElement;

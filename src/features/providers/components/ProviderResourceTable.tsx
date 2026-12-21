@@ -19,9 +19,9 @@ import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { ProviderStatusBar } from '@/components/providers/ProviderStatusBar';
 import {
   getOpenAIProviderRecentStatusData,
-  getOpenAIProviderTotalStats,
+  getOpenAIProviderRecentWindowStats,
   getProviderRecentStatusData,
-  getProviderTotalStats,
+  getProviderRecentWindowStats,
   getProviderUsageKey,
   type ProviderRecentUsageMap,
 } from '@/components/providers/utils';
@@ -40,6 +40,7 @@ interface ProviderResourceTableProps {
   usageByProvider?: ProviderRecentUsageMap;
   /** LTS: complete usage statistics; primary status source when available. */
   fullUsage?: ProviderFullUsage;
+  recentSuccess?: (resource: ProviderResource) => number;
   onView: (resource: ProviderResource) => void;
   onEdit: (resource: ProviderResource) => void;
   onDelete: (resource: ProviderResource) => void;
@@ -66,14 +67,14 @@ const resolveStatusBarData = (
   );
 };
 
-const resolveTotalStats = (
+const resolveRecentStats = (
   resource: ProviderResource,
   usageByProvider: ProviderRecentUsageMap
 ): { success: number; failure: number } => {
   if (resource.brand === 'openaiCompatibility') {
-    return getOpenAIProviderTotalStats(resource.raw as OpenAIProviderConfig, usageByProvider);
+    return getOpenAIProviderRecentWindowStats(resource.raw as OpenAIProviderConfig, usageByProvider);
   }
-  return getProviderTotalStats(
+  return getProviderRecentWindowStats(
     usageByProvider,
     getProviderUsageKey(resource.brand),
     resource.apiKey ?? undefined,
@@ -87,6 +88,7 @@ export function ProviderResourceTable({
   disableMutations,
   usageByProvider,
   fullUsage,
+  recentSuccess,
   onView,
   onEdit,
   onDelete,
@@ -241,12 +243,12 @@ export function ProviderResourceTable({
                   {renderStatus(resource)}
                   {(() => {
                     if (isSponsorResource(resource)) return null;
-                    // Full usage (auth-index attribution) first; Core recent requests only as fallback.
+                    // Only the explicit disabled mode supplies recent statistics.
                     const usage = fullUsage
                       ? resolveFullUsageStatus(resource, fullUsage)
                       : usageByProvider
                         ? {
-                            stats: resolveTotalStats(resource, usageByProvider),
+                            stats: resolveRecentStats(resource, usageByProvider),
                             statusData: resolveStatusBarData(resource, usageByProvider),
                           }
                         : null;
@@ -264,6 +266,11 @@ export function ProviderResourceTable({
                             {t('stats.failure')}: {usage.stats.failure}
                           </span>
                         </div>
+                        {recentSuccess && (
+                          <span className={styles.metric}>
+                            {t('providersPage.toolbar.sort.recentSuccess')} · {recentSuccess(resource)}
+                          </span>
+                        )}
                         <div className={styles.statusBarWrap}>
                           <ProviderStatusBar
                             statusData={usage.statusData}

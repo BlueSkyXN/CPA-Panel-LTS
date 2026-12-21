@@ -4,7 +4,7 @@
  * auth index Core injects into v8 `api-keys`. OpenAI-compatible entries use the index as
  * authoritative when present, because a shared key can serve different base URLs; older
  * unindexed entries still fall back to API key/prefix sources.
- * Core recent-request summaries are only a fallback when full usage is unavailable.
+ * Recent request totals are shown only when the administrator disables full usage.
  */
 import {
   getFullUsageStatusDataForIdentity,

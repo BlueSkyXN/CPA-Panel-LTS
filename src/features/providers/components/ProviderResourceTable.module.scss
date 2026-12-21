@@ -6,7 +6,7 @@
   table-layout: fixed;
 
   tbody tr:hover .actionsCell {
-    background: color-mix(in srgb, var(--accent-bg) 50%, transparent);
+    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--table-sticky-bg);
   }
 }
 
@@ -55,7 +55,7 @@
   padding: 3px 9px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
-  background: var(--muted-bg);
+  background: var(--table-sticky-bg);
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -74,7 +74,7 @@
   padding: 3px 9px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
-  background: var(--muted-bg);
+  background: var(--table-sticky-bg);
   font-size: 12px;
   line-height: 1.4;
   white-space: nowrap;
@@ -97,7 +97,7 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--primary-30);
   background: var(--primary-10);
-  color: var(--primary-color);
+  color: var(--primary-text);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
@@ -186,16 +186,16 @@
 
 .actionsHead {
   z-index: 3;
-  background: var(--muted-bg);
+  background: var(--table-sticky-bg);
 }
 
 .actionsCell {
   z-index: 2;
-  background: var(--bg-primary);
+  background: var(--table-sticky-bg);
 }
 
 .actionsCellSelected {
-  background: var(--primary-8);
+  background: linear-gradient(var(--primary-8), var(--primary-8)), var(--table-sticky-bg);
 }
 
 .actions {

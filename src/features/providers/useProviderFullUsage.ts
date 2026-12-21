@@ -3,12 +3,9 @@ import { useProviderStats } from '@/components/providers/hooks/useProviderStats'
 import { indexUsageDetailsByAuthIndex, indexUsageDetailsBySource } from '@/utils/usageIndex';
 import type { ProviderFullUsage } from './fullUsageStatus';
 
-/**
- * LTS: complete-usage statistics for Workbench status bars. Returns `undefined` when usage
- * statistics are disabled or unavailable so callers can fall back to recent requests.
- */
+/** 仅显式关闭完整统计后，工作台才可切换到近期请求。 */
 export function useProviderFullUsage(enabled: boolean) {
-  const { keyStats, usageDetails, querySummary, loadKeyStats, refreshKeyStats, error } =
+  const { keyStats, usageDetails, querySummary, loadKeyStats, refreshKeyStats, hasData, error } =
     useProviderStats({ enabled });
   const usageDetailsBySource = useMemo(
     () => indexUsageDetailsBySource(usageDetails, querySummary),
@@ -25,9 +22,11 @@ export function useProviderFullUsage(enabled: boolean) {
 
   const fullUsage = useMemo<ProviderFullUsage | undefined>(
     () =>
-      enabled && !error ? { keyStats, usageDetailsBySource, usageDetailsByAuthIndex } : undefined,
-    [enabled, error, keyStats, usageDetailsBySource, usageDetailsByAuthIndex]
+      enabled && hasData && !error
+        ? { keyStats, usageDetailsBySource, usageDetailsByAuthIndex }
+        : undefined,
+    [enabled, hasData, error, keyStats, usageDetailsBySource, usageDetailsByAuthIndex]
   );
 
-  return { fullUsage, refreshFullUsage: refreshKeyStats };
+  return { fullUsage, failed: enabled && Boolean(error), refreshFullUsage: refreshKeyStats };
 }

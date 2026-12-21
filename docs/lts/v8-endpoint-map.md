@@ -21,9 +21,10 @@ re-reads before every write. Panel never writes configuration through `/v0/manag
 | Panel surface | v8 endpoint | Revision source |
 |---|---|---|
 | Login / connection probe | `GET /config.yaml` | Validate V8 YAML and its ETag |
-| Config load / store | `GET /config`; on `422 config_not_json_compatible`, read required config nodes without plugin-owned YAML | All projection nodes must have the original ETag; projection is not a full writable document |
+| Config load / store | `GET /config`; on `422 config_not_json_compatible`, read required nodes including `oauth/providers/google-ultra` without plugin-owned YAML | All projection nodes must have the original ETag; projection is not a full writable document |
+| Raw configuration download | `GET /config.yaml?raw=true` | Require `X-CPA-Config-Raw: 1`, the original connection generation and a strong ETag. Raw bytes are for download only, including recovery after an advertised 5xx on the projected read. |
 | Provider families (Workbench) | `GET` / `PUT /config/api-keys/{family}` | ETag of the same family read; explicit group updates also read back |
-| Source / visual YAML editor, Flow page | `GET` / `PUT /config.yaml` | ETag of the editor's `GET /config.yaml` |
+| Source / visual YAML editor, Flow page | `GET` / `PUT /config.yaml` | ETag of the reviewed `GET /config.yaml`. After 412/428, keep the draft and review a new diff before issuing another PUT. |
 | Client API keys | `GET` / `PUT /config/access/api-keys` | ETag of the same node read |
 | OAuth channel model policy | `GET` / `PUT /config.yaml` (`oauth.model-policy` subtree after probing `/v0/management/oauth-model-policy`) | ETag of the `GET /config.yaml` snapshot; policy changes and moving excluded rules use one PUT |
 | OAuth excluded models / model alias | `GET` / `PUT /config/oauth/excluded-models`, `/config/oauth/model-alias` | ETag of the same node read (writes serialized per map) |
@@ -35,6 +36,11 @@ re-reads before every write. Panel never writes configuration through `/v0/manag
 Response-only `auth_index` / `auth-index` are stripped from groups and keys before every write
 (Core strips them too).
 
+The Flow editor compares the original, edited and latest rule lists each time it builds a
+preview. If both editors changed the list differently, it keeps the draft and blocks the
+write. Unrelated server changes can still be merged. Visual saves and their previews keep
+the original spelling of untouched YAML numbers, including plugin settings.
+
 ## Operational routes moved to v8 (same Core handler or v8 counterpart)
 
 | v0 (old Panel) | v8 (Panel now) | Handler |
@@ -42,6 +48,8 @@ Response-only `auth_index` / `auth-index` are stripped from groups and keys befo
 | `/auth-files` GET/POST/DELETE | `/credentials` | `ListAuthFiles` / `UploadAuthFileV8` / `DeleteAuthFileV8` |
 | `/auth-files/models`, `/download`, `/status`, `/fields` | `/credentials/models`, `/download`, `/status`, `/fields` | `GetAuthFileModels` / `DownloadAuthFile` / `PatchAuthFileStatus` / `PatchAuthFileFields` |
 | `/auth-files/refresh` POST | `POST /credentials/refresh` | `RefreshAuthFiles` |
+| Core-only credential verification | `POST /credentials/verify` | `VerifyAuthFileV8`. A replaced credential may return 409. |
+| Core-only affinity removal | `DELETE /routing/session-affinity` | `DeleteSessionAffinity`. Unavailable in Home mode. |
 | `/reset-quota` POST | `POST /routing/cooldown/reset` | `ResetQuota` |
 | `/model-definitions/:channel` | `GET /routing/model-definitions/:channel` | `GetStaticModelDefinitions` |
 | — (v8 catalog sync) | `POST /models/refresh` (Core also aliases `/routing/model-definitions/refresh`) | `RefreshModelDefinitions` |
@@ -62,6 +70,15 @@ Response-only `auth_index` / `auth-index` are stripped from groups and keys befo
 | `/plugin-store`, `/plugin-store/:id/install` | `GET /plugins/store`, `POST /plugins/store/:id/install` | `ListPluginStore` / `InstallPluginFromStore` |
 | `/plugins/:id/quota` POST | `POST /plugins/:id/quota` (Core v8 also registers GET/DELETE) | `FetchPluginQuota` |
 | scalar setters (`/debug`, `/proxy-url`, …) | removed from Panel; edited through `/config.yaml` or `/config/{path}` | — |
+
+Before uploading credentials, Panel reads the current list and asks for confirmation if
+names may collide by case or Unicode normalization. The server still receives the selected
+filenames. This check only covers listed files. A concurrent write between GET and POST
+can still replace a file because the upload endpoint has no conditional write.
+
+For API-key traffic, an empty object is a valid response. Malformed groups, counts or
+request buckets fail the refresh. The dashboard marks previously loaded data as stale
+or identifies the missing source when there is no prior snapshot.
 
 ## LTS extensions kept on `ltsExtensionClient` (`/v0/management`)
 

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { apiClient, authFilesApi } from '@/services/api';
+import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
+import {
+  apiClient,
+  authFilesApi,
+  credentialUploadCollisionKey,
+  credentialUploadName,
+  isUnsafeCredentialUploadName,
+} from '@/services/api';
 import { useNotificationStore } from '@/stores';
 import type { AuthFileItem } from '@/types';
 import { formatFileSize } from '@/utils/format';
@@ -76,7 +83,15 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const uploadPendingRef = useRef(false);
+  const uploadPendingRef = useRef<symbol | null>(null);
+  const isCurrentLayer = usePageTransitionLayer()?.isCurrentLayer ?? true;
+  const connectionRevision = apiClient.getConnectionRevision();
+  useEffect(() => {
+    setUploading(false);
+    return () => {
+      uploadPendingRef.current = null;
+    };
+  }, [connectionRevision, isCurrentLayer]);
   const batchStatusPendingRef = useRef(false);
   const loadRequestIdRef = useRef(0);
   const invalidateInFlightLoads = useCallback(() => {
@@ -231,7 +246,7 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
       const oversizedFiles: string[] = [];
 
       filesToUpload.forEach((file) => {
-        if (!file.name.endsWith('.json')) {
+        if (!credentialUploadName(file.name).toLowerCase().endsWith('.json')) {
           invalidFiles.push(file.name);
           return;
         }
@@ -252,50 +267,128 @@ export function useAuthFilesData(options?: UseAuthFilesDataOptions): UseAuthFile
         );
       }
 
-      if (validFiles.length === 0) {
-        event.target.value = '';
+      event.target.value = '';
+      if (!validFiles.length || uploadPendingRef.current || !isCurrentLayer) return;
+      if (validFiles.some((file) => isUnsafeCredentialUploadName(file.name))) {
+        showNotification(t('auth_files.upload_unsafe_filename'), 'error');
         return;
       }
-      if (uploadPendingRef.current) {
-        event.target.value = '';
+      const selected = new Map<string, string>();
+      const duplicates = new Set<string>();
+      for (const file of validFiles) {
+        const name = credentialUploadName(file.name);
+        const key = credentialUploadCollisionKey(name);
+        const previous = selected.get(key);
+        if (previous) {
+          duplicates.add(previous);
+          duplicates.add(name);
+        }
+        selected.set(key, name);
+      }
+      if (duplicates.size) {
+        showNotification(
+          t('auth_files.upload_duplicate_names', { names: [...duplicates].join(', ') }),
+          'error'
+        );
         return;
       }
 
-      const revision = apiClient.getConnectionRevision();
-      uploadPendingRef.current = true;
+      const revision = connectionRevision;
+      if (!apiClient.isCurrentConnection(revision)) return;
+      const request = Symbol();
+      uploadPendingRef.current = request;
       setUploading(true);
-      try {
-        const result = await authFilesApi.uploadFiles(validFiles);
-        if (revision !== apiClient.getConnectionRevision()) return;
-        const successCount = result.uploaded;
-
-        if (successCount > 0) {
-          const suffix = validFiles.length > 1 ? ` (${successCount}/${validFiles.length})` : '';
-          showNotification(
-            `${t('auth_files.upload_success')}${suffix}`,
-            result.failed.length ? 'warning' : 'success'
-          );
-          onFilesMutatedRef.current?.(result.files.length > 0 ? result.files : undefined);
-          await loadFiles({ background: true });
-          if (revision !== apiClient.getConnectionRevision()) return;
-        }
-
-        if (result.failed.length > 0) {
-          const details = result.failed.map((item) => `${item.name}: ${item.error}`).join('; ');
-          showNotification(`${t('notification.upload_failed')}: ${details}`, 'error');
-        }
-      } catch (err: unknown) {
-        if (revision !== apiClient.getConnectionRevision()) return;
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
-        showNotification(`${t('notification.upload_failed')}: ${errorMessage}`, 'error');
-        await loadFiles({ background: true });
-      } finally {
-        uploadPendingRef.current = false;
+      const isCurrent = () =>
+        uploadPendingRef.current === request && apiClient.isCurrentConnection(revision);
+      const finish = () => {
+        if (uploadPendingRef.current !== request) return;
+        uploadPendingRef.current = null;
         setUploading(false);
-        event.target.value = '';
+      };
+
+      let inventory: string[];
+      try {
+        inventory = await authFilesApi.listUploadNames();
+      } catch {
+        if (isCurrent()) showNotification(t('auth_files.upload_inventory_failed'), 'error');
+        finish();
+        return;
       }
+      if (!isCurrent()) {
+        finish();
+        return;
+      }
+
+      let submitted = false;
+      const submit = async () => {
+        if (submitted) return;
+        submitted = true;
+        if (!isCurrent()) {
+          finish();
+          return;
+        }
+        try {
+          const result = await authFilesApi.uploadFiles(validFiles);
+          if (!isCurrent()) return;
+          const successCount = result.uploaded;
+
+          if (successCount > 0) {
+            const suffix = validFiles.length > 1 ? ` (${successCount}/${validFiles.length})` : '';
+            showNotification(
+              `${t('auth_files.upload_success')}${suffix}`,
+              result.failed.length ? 'warning' : 'success'
+            );
+            // 不区分大小写的磁盘上，同一条凭据的列表名和上传回执名可能不同。
+            const changed = new Set(result.files.map(credentialUploadCollisionKey));
+            const affected = new Set(result.files);
+            for (const name of inventory) {
+              if (changed.has(credentialUploadCollisionKey(name))) affected.add(name);
+            }
+            onFilesMutatedRef.current?.(affected.size > 0 ? [...affected] : undefined);
+            await loadFiles({ background: true });
+            if (!isCurrent()) return;
+          }
+
+          if (result.failed.length > 0) {
+            const details = result.failed.map((item) => `${item.name}: ${item.error}`).join('; ');
+            showNotification(`${t('notification.upload_failed')}: ${details}`, 'error');
+          }
+        } catch (err: unknown) {
+          if (!isCurrent()) return;
+          const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+          showNotification(`${t('notification.upload_failed')}: ${errorMessage}`, 'error');
+          await loadFiles({ background: true });
+        } finally {
+          finish();
+        }
+      };
+
+      const overwritten = new Set<string>();
+      let possibleCollision = false;
+      for (const existing of inventory) {
+        const incoming = selected.get(credentialUploadCollisionKey(existing));
+        if (!incoming) continue;
+        if (incoming !== existing) possibleCollision = true;
+        overwritten.add(incoming === existing ? existing : `${incoming} → ${existing}`);
+      }
+      if (overwritten.size) {
+        showConfirmation({
+          title: t('auth_files.upload_button'),
+          message: t(
+            possibleCollision
+              ? 'auth_files.upload_possible_overwrite'
+              : 'auth_files.upload_overwrite_confirm',
+            { names: [...overwritten].join(', ') }
+          ),
+          variant: 'danger',
+          onConfirm: submit,
+          onCancel: finish,
+        });
+        return;
+      }
+      await submit();
     },
-    [loadFiles, showNotification, t]
+    [connectionRevision, isCurrentLayer, loadFiles, showConfirmation, showNotification, t]
   );
 
   const handleDelete = useCallback(

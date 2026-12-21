@@ -26,6 +26,7 @@ test.after(async () => { apiClient.clearConfig(); await vite.close(); globalThis
 const document = () => ({
   'config-version': 8,
   observability: { usage: { 'usage-statistics-enabled': true }, logs: { debug: true } },
+  oauth: { providers: { 'google-ultra': { 'client-id': 'fixture', 'client-secret': 'fixture', 'client-version': '1.2.3' } } },
   routing: { strategy: 'round-robin', retry: { 'request-retry': 2 } },
   access: { 'api-keys': ['synthetic-client'] },
   'api-keys': { codex: [{ name: 'shared', 'base-url': 'https://example.invalid', keys: [{ 'api-key': 'synthetic-a' }, { 'api-key': 'synthetic-b' }] }] },
@@ -51,6 +52,9 @@ test('opaque plugin JSON does not block the typed config view or provider attrib
   const calls = opaqueCore();
   const config = await configApi.getConfig();
   assert.equal(config.debug, true);
+  assert.ok(calls.includes('/config/oauth/providers/google-ultra'));
+  assert.equal(config.googleUltraClientVersion, '1.2.3');
+  assert.equal(config.googleUltraMissingField, undefined);
   assert.equal(config.usageStatisticsEnabled, true);
   assert.equal(config.requestRetry, 2);
   assert.equal(config.pluginsEnabled, true);
@@ -76,7 +80,7 @@ test('projection fails closed when node reads span different revisions', async (
   opaqueCore();
   const adapter = apiClient.instance.defaults.adapter;
   apiClient.instance.defaults.adapter = async (config) => {
-    if (config.url === '/config/routing') core.concurrentEdit((doc) => { doc.routing.strategy = 'fill-first'; });
+    if (config.url === '/config/oauth/providers/google-ultra') core.concurrentEdit((doc) => { doc.routing.strategy = 'fill-first'; });
     return adapter(config);
   };
   await assert.rejects(configApi.getConfig(), localizedMessages('config_management.read_conflict'));

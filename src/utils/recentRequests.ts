@@ -1,3 +1,5 @@
+import { isRecord } from './helpers';
+
 export type StatusBlockState = 'success' | 'failure' | 'mixed' | 'idle';
 
 export interface StatusBlockDetail {
@@ -43,6 +45,24 @@ export type ApiKeyUsageResponse = Record<
 
 const RECENT_REQUEST_BLOCK_COUNT = 20;
 const RECENT_REQUEST_BLOCK_DURATION_MS = 10 * 60 * 1000;
+
+export function isRecentRequestCount(value: unknown): boolean {
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) value = Number(value);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function isRecentRequestBucketList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (bucket) =>
+        isRecord(bucket) &&
+        (bucket.time === undefined || typeof bucket.time === 'string') &&
+        isRecentRequestCount(bucket.success) &&
+        isRecentRequestCount(bucket.failed)
+    )
+  );
+}
 
 const toFiniteNumber = (value: unknown): number => {
   const numberValue = typeof value === 'number' ? value : Number(value);

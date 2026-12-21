@@ -23,6 +23,7 @@ const projectionPaths = [
   'quota-exceeded',
   'oauth/providers/aistudio/ws-auth',
   'oauth/providers/antigravity/antigravity-credits',
+  'oauth/providers/google-ultra',
   'oauth/excluded-models',
   'ampcode',
   'plugins/enabled',

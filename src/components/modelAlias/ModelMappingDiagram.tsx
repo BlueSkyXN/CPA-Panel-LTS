@@ -60,15 +60,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
   className
 }, ref) {
   const { t } = useTranslation();
-  const enableTapLinking = useMemo(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia === 'undefined') return false;
-    return (
-      window.matchMedia('(any-pointer: coarse)').matches &&
-      !window.matchMedia('(any-pointer: fine)').matches
-    );
-  }, []);
-  
   const containerRef = useRef<HTMLDivElement>(null);
+  const addAliasRef = useRef<HTMLButtonElement>(null);
   const [lines, setLines] = useState<DiagramLine[]>([]);
   const [draggedSource, setDraggedSource] = useState<SourceNode | null>(null);
   const [draggedAlias, setDraggedAlias] = useState<string | null>(null);
@@ -369,9 +362,21 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
   ) => {
     e.preventDefault();
     e.stopPropagation();
+    const clicked = e.type === 'click';
+    const trigger = clicked
+      ? e.currentTarget as HTMLElement
+      : type === 'background'
+        ? addAliasRef.current
+        : e.currentTarget.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+    if (clicked && contextMenu?.trigger === trigger) {
+      setContextMenu(null);
+      return;
+    }
+    const anchor = clicked || (!e.clientX && !e.clientY) ? trigger?.getBoundingClientRect() : null;
     setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x: anchor?.left ?? e.clientX,
+      y: anchor ? anchor.bottom + 4 : e.clientY,
+      trigger,
       type,
       data
     });
@@ -399,7 +404,9 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
     }
 
     if (tapAlias) {
-      onUpdate(source.provider, source.name, tapAlias);
+      if (!source.aliases.some((entry) => entry.alias === tapAlias)) {
+        onUpdate(source.provider, source.name, tapAlias);
+      }
       setTapSourceId(null);
       setTapAlias(null);
       return;
@@ -418,7 +425,7 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
 
     if (tapSourceId) {
       const source = resolveSourceById(tapSourceId);
-      if (source) {
+      if (source && !source.aliases.some((entry) => entry.alias === alias)) {
         onUpdate(source.provider, source.name, alias);
       }
       setTapSourceId(null);
@@ -518,8 +525,13 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
 
   return (
     <div className={[styles.scrollContainer, className].filter(Boolean).join(' ')}>
-      {enableTapLinking && onUpdate && (
-        <div className={styles.tapHint}>{t('oauth_model_alias.diagram_tap_hint')}</div>
+      {onUpdate && (
+        <div className={styles.tapHint}>
+          <button type="button" ref={addAliasRef} className="btn btn-secondary btn-sm" onClick={handleAddAlias}>
+            {t('oauth_model_alias.diagram_add_alias')}
+          </button>
+          {t('oauth_model_alias.diagram_tap_hint')}
+        </div>
       )}
       <div
         className={styles.container}
@@ -548,7 +560,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
           providerGroupHeights={providerGroupHeights}
           providerRefs={providerRefs}
           onToggleCollapse={toggleProviderCollapse}
-          onContextMenu={(e, type, data) => handleContextMenu(e, type, data)}
+          activeMenu={contextMenu}
+          onContextMenu={handleContextMenu}
           label={t('oauth_model_alias.diagram_providers')}
           expandLabel={t('oauth_model_alias.diagram_expand')}
           collapseLabel={t('oauth_model_alias.diagram_collapse')}
@@ -558,8 +571,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
           collapsedProviders={collapsedProviders}
           sourceRefs={sourceRefs}
           getProviderColor={getProviderColor}
-          selectedSourceId={enableTapLinking ? tapSourceId : null}
-          onSelectSource={enableTapLinking ? handleTapSelectSource : undefined}
+          selectedSourceId={tapSourceId}
+          onSelectSource={onUpdate ? handleTapSelectSource : undefined}
           draggedSource={draggedSource}
           dropTargetSource={dropTargetSource}
           draggable={!!onUpdate}
@@ -571,7 +584,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
           onDragOver={handleDragOverSource}
           onDragLeave={handleDragLeaveSource}
           onDrop={handleDropOnSource}
-          onContextMenu={(e, type, data) => handleContextMenu(e, type, data)}
+          activeMenu={contextMenu}
+          onContextMenu={handleContextMenu}
           label={t('oauth_model_alias.diagram_source_models')}
         />
         <AliasColumn
@@ -579,8 +593,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
           aliasRefs={aliasRefs}
           dropTargetAlias={dropTargetAlias}
           draggedAlias={draggedAlias}
-          selectedAlias={enableTapLinking ? tapAlias : null}
-          onSelectAlias={enableTapLinking ? handleTapSelectAlias : undefined}
+          selectedAlias={tapAlias}
+          onSelectAlias={onUpdate ? handleTapSelectAlias : undefined}
           draggable={!!onUpdate}
           onDragStart={handleDragStartAlias}
           onDragEnd={() => {
@@ -590,7 +604,8 @@ export const ModelMappingDiagram = forwardRef<ModelMappingDiagramRef, ModelMappi
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          onContextMenu={(e, type, data) => handleContextMenu(e, type, data)}
+          activeMenu={contextMenu}
+          onContextMenu={handleContextMenu}
           label={t('oauth_model_alias.diagram_aliases')}
         />
       </div>

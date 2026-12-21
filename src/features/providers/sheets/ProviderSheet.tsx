@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/ui/Sheet';
 import { IconLoader2, IconPencil } from '@/components/ui/icons';
+import type { ProviderFullUsage } from '../fullUsageStatus';
 import type { ProviderRecentUsageMap } from '@/components/providers/utils';
 import { useNotificationStore } from '@/stores';
 import { PROVIDER_DESCRIPTORS } from '../descriptors';
@@ -46,6 +47,7 @@ interface ProviderSheetProps {
   onUpdated: () => void;
   mutationDisabled?: boolean;
   usageByProvider?: ProviderRecentUsageMap;
+  fullUsage?: ProviderFullUsage;
   ref?: Ref<ProviderSheetHandle>;
 }
 
@@ -58,6 +60,7 @@ export function ProviderSheet({
   onUpdated,
   mutationDisabled = false,
   usageByProvider,
+  fullUsage,
   ref,
 }: ProviderSheetProps) {
   const { t } = useTranslation();
@@ -168,7 +171,7 @@ export function ProviderSheet({
       if (!state.resource) {
         return null;
       }
-      return <ResourceDetailView resource={state.resource} usageByProvider={usageByProvider} />;
+      return <ResourceDetailView resource={state.resource} fullUsage={fullUsage} usageByProvider={usageByProvider} />;
     }
     const formKey = `${state.brand}:${state.resource?.id ?? 'new'}:${state.mode}`;
     if (isMultiProtocolSponsorBrand(state.brand)) {

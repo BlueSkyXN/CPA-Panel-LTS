@@ -472,7 +472,7 @@
 
   &:hover:not(:disabled) {
     border-color: var(--primary-color);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 
   &:disabled {
@@ -522,7 +522,7 @@
 
 .connectivityHintSuccess {
   font-size: 11px;
-  color: var(--primary-color);
+  color: var(--primary-text);
 }
 
 .statusIcon {
@@ -926,7 +926,7 @@
   border: 0;
   border-radius: $radius-sm;
   background: transparent;
-  color: var(--primary-color);
+  color: var(--primary-text);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -998,7 +998,7 @@
 
   &:hover {
     border-color: var(--primary-color);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 }
 
@@ -1040,7 +1040,7 @@
 
   &:hover {
     border-color: var(--primary-color);
-    color: var(--primary-color);
+    color: var(--primary-text);
   }
 }
 

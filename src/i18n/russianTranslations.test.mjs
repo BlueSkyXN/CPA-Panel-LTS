@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { createInstance } from 'i18next';
 
 const read = (path) => JSON.parse(fs.readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -26,6 +29,39 @@ function flattenKeys(node, prefix = '') {
   }
   return keys;
 }
+
+test('literal translation calls resolve in all four locales including LTS overlays', () => {
+  const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
+  const references = new Map();
+  for (const file of fs.readdirSync(sourceRoot, { recursive: true })) {
+    if (!/\.tsx?$/.test(file) || /(?:\.test|\.d)\.ts$/.test(file)) continue;
+    const source = fs.readFileSync(path.join(sourceRoot, file), 'utf8');
+    if (!/\bt\s*\(/.test(source)) continue;
+    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+    function visit(node) {
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression;
+        const direct = ts.isIdentifier(callee) && callee.text === 't';
+        const method = ts.isPropertyAccessExpression(callee) && callee.name.text === 't';
+        const arg = node.arguments[0];
+        if ((direct || method) && arg && ts.isStringLiteralLike(arg) && arg.text.includes('.')) {
+          references.set(arg.text, file);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(ast);
+  }
+  const missing = [];
+  for (const [lang, shared] of Object.entries({ en, 'zh-CN': zhCN, 'zh-TW': zhTW, ru })) {
+    const extra = ltsLocales.find((locale) => locale.lang === lang).data;
+    const keys = new Set([...flattenKeys(shared), ...flattenKeys(extra)]);
+    for (const [key, file] of references) {
+      if (!keys.has(key) && !keys.has(`${key}_other`)) missing.push({ lang, key, file });
+    }
+  }
+  assert.deepEqual(missing, []);
+});
 
 test('Russian header editing labels and validation resolve without Chinese fallback', async () => {
   const i18n = createInstance();

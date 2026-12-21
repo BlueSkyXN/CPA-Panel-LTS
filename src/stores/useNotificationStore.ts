@@ -55,27 +55,19 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     options: null
   },
 
-  showNotification: (message, type = 'info', duration = NOTIFICATION_DURATION_MS) => {
-    const id = generateId();
+  showNotification: (message, type = 'info', duration) => {
     const notification: Notification = {
-      id,
+      id: generateId(),
       message,
       type,
-      duration
+      duration: duration ?? (type === 'error' ? 8000 : NOTIFICATION_DURATION_MS),
     };
-
-    set((state) => ({
-      notifications: [...state.notifications, notification]
-    }));
-
-    // 自动移除通知
-    if (duration > 0) {
-      setTimeout(() => {
-        set((state) => ({
-          notifications: state.notifications.filter((n) => n.id !== id)
-        }));
-      }, duration);
-    }
+    set((state) => {
+      if (state.notifications.some((item) => item.type === type && item.message === message)) {
+        return state;
+      }
+      return { notifications: [...state.notifications, notification] };
+    });
   },
 
   removeNotification: (id) => {

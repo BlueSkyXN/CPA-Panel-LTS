@@ -1,6 +1,28 @@
 import type { DragEvent, MouseEvent as ReactMouseEvent, RefObject } from 'react';
-import type { AliasNode, ProviderNode, SourceNode } from './ModelMappingDiagramTypes';
+import { useTranslation } from 'react-i18next';
+import type { AliasNode, ContextMenuState, ProviderNode, SourceNode } from './ModelMappingDiagramTypes';
 import styles from './ModelMappingDiagram.module.scss';
+
+function MenuTrigger({ name, expanded, onClick }: {
+  name: string;
+  expanded: boolean;
+  onClick: (event: ReactMouseEvent) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      className={styles.menuTrigger}
+      aria-label={`${t('common.action')} · ${name}`}
+      title={t('common.action')}
+      aria-haspopup="menu"
+      aria-expanded={expanded}
+      onClick={onClick}
+    >
+      <span aria-hidden="true">•••</span>
+    </button>
+  );
+}
 
 interface ProviderColumnProps {
   providerNodes: ProviderNode[];
@@ -9,6 +31,7 @@ interface ProviderColumnProps {
   providerGroupHeights?: Record<string, number>;
   providerRefs: RefObject<Map<string, HTMLDivElement>>;
   onToggleCollapse: (provider: string) => void;
+  activeMenu: ContextMenuState | null;
   onContextMenu: (e: ReactMouseEvent, type: 'provider' | 'background', data?: string) => void;
   label: string;
   expandLabel: string;
@@ -22,6 +45,7 @@ export function ProviderColumn({
   providerGroupHeights = {},
   providerRefs,
   onToggleCollapse,
+  activeMenu,
   onContextMenu,
   label,
   expandLabel,
@@ -63,6 +87,7 @@ export function ProviderColumn({
                 type="button"
                 className={styles.collapseBtn}
                 onClick={() => onToggleCollapse(provider)}
+                aria-expanded={!collapsed}
                 aria-label={collapsed ? expandLabel : collapseLabel}
                 title={collapsed ? expandLabel : collapseLabel}
               >
@@ -72,6 +97,11 @@ export function ProviderColumn({
                 {provider}
               </span>
               <span className={styles.itemCount}>{sources.length}</span>
+              <MenuTrigger
+                name={provider}
+                expanded={activeMenu?.type === 'provider' && activeMenu.data === provider}
+                onClick={(e) => onContextMenu(e, 'provider', provider)}
+              />
             </div>
           </div>
         );
@@ -95,6 +125,7 @@ interface SourceColumnProps {
   onDragOver: (e: DragEvent, source: SourceNode) => void;
   onDragLeave: () => void;
   onDrop: (e: DragEvent, source: SourceNode) => void;
+  activeMenu: ContextMenuState | null;
   onContextMenu: (e: ReactMouseEvent, type: 'source' | 'background', data?: string) => void;
   label: string;
 }
@@ -114,6 +145,7 @@ export function SourceColumn({
   onDragOver,
   onDragLeave,
   onDrop,
+  activeMenu,
   onContextMenu,
   label
 }: SourceColumnProps) {
@@ -154,9 +186,20 @@ export function SourceColumn({
               onContextMenu(e, 'source', source.id);
             }}
           >
-            <span className={styles.itemName} title={source.name}>
+            <button
+              type="button"
+              className={styles.itemName}
+              title={source.name}
+              disabled={!onSelectSource}
+              aria-pressed={selectedSourceId === source.id}
+            >
               {source.name}
-            </span>
+            </button>
+            <MenuTrigger
+              name={source.name}
+              expanded={activeMenu?.type === 'source' && activeMenu.data === source.id}
+              onClick={(e) => onContextMenu(e, 'source', source.id)}
+            />
             <div
               className={styles.dot}
               style={{
@@ -184,6 +227,7 @@ interface AliasColumnProps {
   onDragOver: (e: DragEvent, alias: string) => void;
   onDragLeave: () => void;
   onDrop: (e: DragEvent, alias: string) => void;
+  activeMenu: ContextMenuState | null;
   onContextMenu: (e: ReactMouseEvent, type: 'alias' | 'background', data?: string) => void;
   label: string;
 }
@@ -201,6 +245,7 @@ export function AliasColumn({
   onDragOver,
   onDragLeave,
   onDrop,
+  activeMenu,
   onContextMenu,
   label
 }: AliasColumnProps) {
@@ -240,10 +285,21 @@ export function AliasColumn({
           }}
         >
           <div className={`${styles.dot} ${styles.dotLeft}`} />
-          <span className={styles.itemName} title={node.alias}>
+          <button
+            type="button"
+            className={styles.itemName}
+            title={node.alias}
+            disabled={!onSelectAlias}
+            aria-pressed={selectedAlias === node.alias}
+          >
             {node.alias}
-          </span>
+          </button>
           <span className={styles.itemCount}>{node.sources.length}</span>
+          <MenuTrigger
+            name={node.alias}
+            expanded={activeMenu?.type === 'alias' && activeMenu.data === node.alias}
+            onClick={(e) => onContextMenu(e, 'alias', node.alias)}
+          />
         </div>
       ))}
     </div>

@@ -1,5 +1,9 @@
 import { literalDraftFromMap, serializeLiteralDraft } from '@/components/providers/sensitiveReplacementDraft';
-import { projectConfigForVisual, applyVisualProjection } from '@/utils/v8VisualProjection';
+import {
+  projectConfigForVisual,
+  applyVisualProjection,
+  UnsafeConfigNumberError,
+} from '@/utils/v8VisualProjection';
 import { readConfigBoolean } from '@/utils/configBoolean';
 import {
   readCodexCacheAffinity,
@@ -204,15 +208,7 @@ function setIntFromStringInDoc(doc: YamlDocument, path: YamlPath, value: unknown
     return;
   }
 
-  if (!/^-?\d+$/.test(trimmed)) {
-    return;
-  }
-
-  const parsed = Number(trimmed);
-  if (Number.isSafeInteger(parsed)) {
-    doc.setIn(path, parsed);
-    return;
-  }
+  if (!getSafeIntegerError(trimmed)) doc.setIn(path, Number(trimmed));
 }
 
 function setDisableImageGenerationInDoc(
@@ -315,7 +311,9 @@ const PAYLOAD_SECTIONS: Record<PayloadDirtyField, string> = {
 };
 
 export class VisualConfigApplyError extends Error {
-  constructor(readonly code: 'visual_payload_conflict' | 'visual_apply_failed') {
+  constructor(
+    readonly code: 'visual_payload_conflict' | 'visual_apply_failed' | 'visual.validation.unsafe_integer_use_source'
+  ) {
     super(code);
     this.name = 'VisualConfigApplyError';
   }
@@ -439,7 +437,7 @@ function getRedisRetentionError(value: string): 'integer_range_1_3600' | undefin
   return parsed >= 1 && parsed <= 3600 ? undefined : 'integer_range_1_3600';
 }
 
-function getSafeIntegerError(
+export function getSafeIntegerError(
   value: string
 ): 'integer' | 'unsafe_integer_use_source' | undefined {
   const trimmed = value.trim();
@@ -466,8 +464,9 @@ function getCatalogSourceError(value: string): 'invalid_catalog_source' | undefi
 
 export function getVisualConfigValidationErrors(
   values: VisualConfigValues,
-  dirtyFields: ReadonlySet<string> = new Set()
+  changedFields?: ReadonlySet<string>
 ): VisualConfigValidationErrors {
+  const dirtyFields = changedFields ?? new Set<string>();
   return {
     ...flowControlValidation(values, dirtyFields),
     antigravitySensitiveWordsReplace:
@@ -495,7 +494,10 @@ export function getVisualConfigValidationErrors(
         ? 'reasoning_effort_rules'
         : undefined,
     port: getPortError(values.port),
-    maxRequestBodyBytes: getSafeIntegerError(values.maxRequestBodyBytes),
+    maxRequestBodyBytes:
+      !changedFields || changedFields.has('maxRequestBodyBytes')
+        ? getSafeIntegerError(values.maxRequestBodyBytes)
+        : undefined,
     tlsHandshakeTimeoutSeconds: getIntegerError(values.tlsHandshakeTimeoutSeconds),
     modelsCatalog: getCatalogSourceError(values.modelsCatalog),
     modelsCodexCatalog: getCatalogSourceError(values.modelsCodexCatalog),
@@ -2551,6 +2553,7 @@ export function useVisualConfig() {
   const applyVisualChangesToYaml = useCallback(
     (currentYaml: string): string => {
       if (
+        (dirtyFields.has('maxRequestBodyBytes') && getSafeIntegerError(visualValues.maxRequestBodyBytes)) ||
         hasDirtyPayloadValidationErrors(visualValues, dirtyFields) ||
         SENSITIVE_REPLACEMENT_FIELDS.some(
           ([field]) =>
@@ -3358,6 +3361,8 @@ export function useVisualConfig() {
         return applyVisualProjection(currentYaml, before, doc);
       } catch (error: unknown) {
         if (error instanceof VisualConfigApplyError) throw error;
+        if (error instanceof UnsafeConfigNumberError)
+          throw new VisualConfigApplyError('visual.validation.unsafe_integer_use_source');
         // 不将包含配置值的底层 YAML 异常带入 UI，也不返回原文伪装成成功。
         throw new VisualConfigApplyError('visual_apply_failed');
       }

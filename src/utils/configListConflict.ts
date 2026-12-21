@@ -3,7 +3,8 @@ import { parseConfigDocument } from './v8VisualProjection';
 
 function valueOf(node: unknown, active = new Set<object>()): unknown {
   if (isAlias(node)) return ['alias', node.source];
-  if (isScalar(node)) return node.value;
+  // intAsBigInt 下 number 只对应浮点数，比较原始字面量以识别舍入后相同的并发修改。
+  if (isScalar(node)) return typeof node.value === 'number' ? node : node.value;
   if (!isMap(node) && !isSeq(node)) return node;
   if (active.has(node)) throw new Error('Invalid recursive configuration');
   active.add(node);
@@ -14,17 +15,21 @@ function valueOf(node: unknown, active = new Set<object>()): unknown {
   return value;
 }
 
+export class ConfigListConflictError extends Error {}
+
 export function assertConfigListsUnchanged(
   beforeYaml: string,
   desiredYaml: string,
-  latestYaml: string
+  latestYaml: string,
+  editedList?: readonly string[]
 ): void {
   const parse = (text: string) => {
     const doc = parseConfigDocument(text, { intAsBigInt: true });
-    return valueOf(doc.contents);
+    return valueOf(editedList ? doc.getIn(editedList, true) : doc.contents);
   };
   const equal = (a: unknown, b: unknown): boolean => {
     if (a === b) return true;
+    if (isScalar(a) || isScalar(b)) return isScalar(a) && isScalar(b) && a.source === b.source;
     if (Array.isArray(a) && Array.isArray(b))
       return a.length === b.length && a.every((item, i) => equal(item, b[i]));
     if (
@@ -46,14 +51,14 @@ export function assertConfigListsUnchanged(
     );
   };
   const visit = (before: unknown, desired: unknown, latest: unknown) => {
-    if (equal(before, desired)) return;
-    if (Array.isArray(before) || Array.isArray(desired)) {
+    if (!editedList && equal(before, desired)) return;
+    if (editedList || Array.isArray(before) || Array.isArray(desired)) {
       if (!equal(latest, before) && !equal(latest, desired))
-        throw new Error('Configuration list changed concurrently; reload before saving.');
+        throw new ConfigListConflictError('Configuration list changed concurrently; reload before saving.');
       return;
     }
     const record = (value: unknown): Record<string, unknown> =>
-      value && typeof value === 'object' && !Array.isArray(value)
+      value && typeof value === 'object' && !isScalar(value) && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : {};
     const a = record(before),

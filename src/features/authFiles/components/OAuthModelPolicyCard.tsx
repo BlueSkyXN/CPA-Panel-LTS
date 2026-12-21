@@ -29,7 +29,7 @@ export function OAuthModelPolicyCard(props: OAuthModelPolicyCardProps) {
       title={t('model_policy.card_title')}
       extra={
         <Button size="sm" onClick={onAdd} disabled={disableControls || policyError !== null}>
-          {t('oauth_excluded.add')}
+          {t('model_policy.add')}
         </Button>
       }
     >

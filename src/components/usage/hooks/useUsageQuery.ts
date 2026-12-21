@@ -4,15 +4,15 @@ import { useUsageQueryStore } from '@/stores/useUsageQueryStore';
 import { usageQueryApi } from '@/services/api/usageQuery';
 import type { UsageQueryRequest, UsageQuerySession, UsageQuerySummary } from '@/types/usageQuery';
 
-export function useUsageQuerySession() {
+export function useUsageQuerySession(enabled = true) {
   const apiBase = useAuthStore((s) => s.apiBase);
   const key = useAuthStore((s) => s.managementKey);
   const state = useUsageQueryStore();
   const load = state.load;
   const scope = JSON.stringify([apiBase, key]);
   useEffect(() => {
-    void load().catch(() => {});
-  }, [scope, load]);
+    if (enabled) void load().catch(() => {});
+  }, [scope, load, enabled]);
   return state.scope === scope
     ? state
     : { ...state, mode: 'unknown' as const, session: null, error: '', loading: true };

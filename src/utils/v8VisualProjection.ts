@@ -6,6 +6,8 @@ import {
   Parser,
   parseAllDocuments,
   parseDocument,
+  type Scalar,
+  type ScalarTag,
   type DocumentOptions,
   type ParseOptions,
   type SchemaOptions,
@@ -44,9 +46,50 @@ export function validateConfigStream(source: string): void {
   }
 }
 
+// YAML 保留了原标量的 source 和偏移。序列重排也沿用原节点，不能按新下标找旧值。
+// 仅在值仍与原文匹配时复用字面量，确保正常修改的端口、限额等仍能写入。
+function originalNumberLiteral(node: Scalar, first: string, numberTags: ScalarTag[]): string | undefined {
+  const { range, source, tag, value } = node;
+  if (!range || !source || (typeof value !== 'number' && typeof value !== 'bigint')) return;
+  const originalTag = numberTags.find((entry) => (!tag || tag === entry.tag) && entry.test?.test(source));
+  if (!originalTag) return;
+  const parsed = originalTag.resolve(source, () => {}, { intAsBigInt: typeof value === 'bigint' });
+  if (!Object.is(isScalar(parsed) ? parsed.value : parsed, value)) return;
+  const token = first.slice(range[0], range[1]);
+  if (token === source) return token;
+  // 显式 !!float/!!int 也允许带引号的数值，解析后的 source 已经去掉了引号。
+  if (tag && (node.type === 'QUOTE_SINGLE' || node.type === 'QUOTE_DOUBLE')) return token;
+}
+
+export class UnsafeConfigNumberError extends Error {}
+
 export function serializeConfigHead(doc: ConfigDocument, first: string): string {
   const bom = first.startsWith('\uFEFF') ? '\uFEFF' : '';
-  return bom + doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+  // 所有数值标签都需要处理。高精度小数舍入到整数时，yaml 可能选择 int 标签。
+  const tags = doc.schema.tags;
+  const numberTags = tags.filter(
+    (tag): tag is ScalarTag => tag.tag === 'tag:yaml.org,2002:int' || tag.tag === 'tag:yaml.org,2002:float'
+  );
+  doc.schema.tags = tags.map((tag) => {
+    const stringify = tag.stringify;
+    if (!stringify || !numberTags.includes(tag)) return tag;
+    return {
+      ...tag,
+      stringify(node, ...args) {
+        const literal = originalNumberLiteral(node, first, numberTags);
+        if (literal !== undefined) return literal;
+        const { value } = node;
+        if (typeof value === 'number' && Number.isInteger(value) && !Number.isSafeInteger(value))
+          throw new UnsafeConfigNumberError('Unsafe integer in visual edit');
+        return stringify(node, ...args);
+      },
+    };
+  });
+  try {
+    return bom + doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+  } finally {
+    doc.schema.tags = tags;
+  }
 }
 
 export function joinConfigStream(head: string, tail: string): string {
@@ -208,7 +251,7 @@ export function applyVisualProjection(
   after: ConfigDocument
 ): string {
   const { first, tail } = splitConfigStream(originalYaml);
-  const original = parseConfigDocument(originalYaml);
+  const original = parseConfigDocument(originalYaml, { intAsBigInt: true });
   const visit = (a: unknown, b: unknown, path: string[]) => {
     if ((isMap(a) && (isMap(b) || b === undefined)) || (isMap(b) && a === undefined)) {
       const keys = new Set(

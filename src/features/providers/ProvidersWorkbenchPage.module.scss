@@ -10,6 +10,15 @@
   box-sizing: border-box;
 }
 
+.usageNote {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .layout {
   display: grid;
   align-items: start;

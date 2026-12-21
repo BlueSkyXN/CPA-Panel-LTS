@@ -33,6 +33,7 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
   const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
+  const [focusIndex, setFocusIndex] = useState(0);
   const { buckets, totalSuccess, totalFailure, total, peakIndex, peakTotal } = traffic;
   const scaleMax = useMemo(() => axisMax(peakTotal, TICK_COUNT - 1), [peakTotal]);
 
@@ -115,7 +116,7 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
 
           <div
             className={styles.columns}
-            role="img"
+            role="group"
             aria-label={summary}
             onMouseLeave={() => setActiveIndex(null)}
           >
@@ -132,8 +133,32 @@ export function ThroughputChart({ traffic }: ThroughputChartProps) {
                 <div
                   key={bucket.time ?? index}
                   className={`${styles.column} ${activeIndex === index ? styles.columnActive : ''}`}
+                  role="button"
+                  tabIndex={index === Math.min(focusIndex, buckets.length - 1) ? 0 : -1}
+                  aria-label={`${bucketRangeLabel(bucket.time, index, buckets.length)}, ${t('stats.success')} ${bucket.success}, ${t('stats.failure')} ${bucket.failed}`}
+                  aria-expanded={index === activeIndex}
+                  onFocus={() => {
+                    setFocusIndex(index);
+                    setActiveIndex(index);
+                  }}
+                  onBlur={() => setActiveIndex(null)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setActiveIndex(null);
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setActiveIndex(index);
+                    }
+                    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                      event.preventDefault();
+                      const target =
+                        event.key === 'ArrowLeft'
+                          ? event.currentTarget.previousElementSibling
+                          : event.currentTarget.nextElementSibling;
+                      if (target instanceof HTMLElement) target.focus();
+                    }
+                  }}
                   onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => setActiveIndex((current) => (current === index ? null : index))}
+                  onClick={() => setActiveIndex(index)}
                 >
                   {/* 峰值直标放在 scaleY 容器之外，避免入场时被一起挤压 */}
                   {index === peakIndex && peakTotal > 0 && (

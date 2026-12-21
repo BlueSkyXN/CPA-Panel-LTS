@@ -98,7 +98,7 @@
 }
 
 .multi-instance-toggle[data-active] {
-  color: var(--primary-color);
+  color: var(--primary-text);
   background: color-mix(in srgb, var(--primary-color) 12%, transparent);
 }
 
@@ -648,9 +648,7 @@
 
 @media (max-width: $breakpoint-mobile) {
   .main-header .theme-menu-popover.appearance-menu-popover {
-    right: calc(-1 * (var(--floating-control-size) + var(--shell-gutter)));
-    left: auto;
-    width: calc(100vw - 16px) !important;
+    width: calc(100vw - 2 * var(--shell-gutter)) !important;
     max-width: none;
     padding: 12px !important;
     display: flex !important;

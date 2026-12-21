@@ -26,6 +26,39 @@ test.after(async () => {
   }
 });
 
+test('distinguishes current zero traffic, partial sources, old results and failed loads', () => {
+  const state = overview.resolveTrafficState;
+  const snapshot = overview.buildDashboardTraffic(new Map(), []);
+  assert.equal(snapshot.traffic.total, 0);
+  assert.equal(state(), 'loading');
+  assert.equal(state({ snapshot }), 'ready');
+  for (const failure of [{ keysFailed: true }, { filesFailed: true }, { windowMismatch: true }]) {
+    assert.equal(state(failure), 'partial');
+    assert.equal(state({ ...failure, snapshot }), 'stale');
+  }
+  assert.equal(state({ keysFailed: true, filesFailed: true }), 'unavailable');
+  assert.equal(state({ keysFailed: true, filesFailed: true, snapshot }), 'stale');
+});
+
+test('only matching server windows can contribute to a dashboard snapshot', () => {
+  const bucket = (time, success) => ({ time, success, failed: 0 });
+  const first = '12:00-12:10', second = '12:10-12:20', third = '12:20-12:30';
+  const keys = new Map([['codex', new Map([['|fixture', {
+    recentRequests: [bucket(second, 0), bucket(third, 7)],
+  }]])]]);
+  const files = (recent_requests) => [{ type: 'codex', recent_requests }];
+  const build = overview.buildDashboardTraffic;
+  assert.equal(build(keys, files([bucket(first, 3), bucket(second, 5)])), null);
+  assert.equal(build(keys, files([bucket(third, 5)])), null);
+  assert.equal(build(keys, files([bucket(undefined, 5), bucket(third, 0)])), null);
+  const aligned = build(keys, files([bucket(second, 5), bucket(third, 0)]));
+  assert.equal(aligned.traffic.total, 12);
+  assert.deepEqual(aligned.traffic.buckets.map((b) => b.success), [5, 7]);
+  assert.deepEqual(aligned.providers[0].buckets, aligned.traffic.buckets);
+  assert.equal(build(keys, [{ type: 'codex' }]).traffic.total, 7);
+  assert.equal(build(new Map(), files([bucket(first, 3)])).traffic.total, 3);
+});
+
 test('formats compact dashboard values without unstable boundaries', () => {
   assert.equal(format.formatCompactNumber(999), '999');
   assert.equal(format.formatCompactNumber(1284), '1.3K');

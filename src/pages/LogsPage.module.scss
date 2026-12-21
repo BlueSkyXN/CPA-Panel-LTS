@@ -67,7 +67,7 @@
 }
 
 .tabActive {
-  color: var(--primary-color);
+  color: var(--primary-text);
   border-bottom-color: var(--primary-color);
 }
 
@@ -142,7 +142,7 @@
 
 .searchWrapper {
   flex: 1;
-  min-width: 220px;
+  min-width: min(220px, 100%);
   max-width: 420px;
 }
 
@@ -168,7 +168,7 @@
   padding: 2px 8px;
   border-radius: $radius-full;
   background: rgba($primary-color, 0.12);
-  color: var(--primary-color);
+  color: var(--primary-text);
   font-size: 12px;
   line-height: 1.2;
 }
@@ -241,7 +241,7 @@
 }
 
 .filterChipActive {
-  color: var(--primary-color);
+  color: var(--primary-text);
   border-color: rgba($primary-color, 0.45);
   background: rgba($primary-color, 0.14);
 }
@@ -499,7 +499,7 @@
 
 .logRow {
   display: grid;
-  grid-template-columns: 170px 1fr;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
   gap: $spacing-md;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border-color);
@@ -517,17 +517,40 @@
   }
 
   @include tablet {
-    grid-template-columns: 140px 1fr;
+    grid-template-columns: 140px minmax(0, 1fr) auto;
     gap: $spacing-sm;
     padding: 8px 10px;
     font-size: 12px;
   }
 
   @include mobile {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: $spacing-xs;
     padding: 8px 10px;
     font-size: 11.5px;
+  }
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 2px;
+  cursor: default;
+
+  :global(.btn) {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 6px;
+  }
+
+  @include mobile {
+    grid-column: 2;
+    grid-row: 1;
+    :global(.btn) {
+      min-width: 36px;
+      min-height: 36px;
+    }
   }
 }
 
@@ -550,6 +573,9 @@
 }
 
 .rowMain {
+  @include mobile {
+    grid-column: 1 / -1;
+  }
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -789,7 +815,9 @@
   .logRow {
     padding: 6px 8px;
     font-size: 11px;
-    grid-template-columns: 130px 1fr;
+    @media (min-width: 769px) {
+      grid-template-columns: 130px minmax(0, 1fr) auto;
+    }
     gap: $spacing-xs;
   }
 
@@ -803,12 +831,20 @@
 }
 
 .logCardFullscreen {
+  .filters {
+    flex: 0 0 auto;
+    max-height: 42dvh;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
   position: fixed;
   inset: 0;
   z-index: $z-modal - 1;
   min-height: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   padding: $spacing-lg;
   border-radius: 0;
   border: none;

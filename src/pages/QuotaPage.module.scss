@@ -126,6 +126,12 @@
 }
 
 .errorBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   padding: $spacing-md;
   background-color: rgba($error-color, 0.1);
   border: 1px solid var(--danger-color);
