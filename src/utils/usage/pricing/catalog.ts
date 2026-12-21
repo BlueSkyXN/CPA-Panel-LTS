@@ -35,6 +35,7 @@ const COPILOT_PRICING_SOURCE_URL =
   'https://docs.github.com/zh/copilot/reference/copilot-billing/models-and-pricing';
 const OPENAI_FAST_PRICING_SOURCE_URL = 'https://developers.openai.com/api/docs/guides/fast-mode';
 const DEEPSEEK_PRICING_SOURCE_URL = 'https://api-docs.deepseek.com/quick_start/pricing';
+const DEEPSEEK_FLASH_AS_OF = '2026-12-21';
 export const LONG_CONTEXT_INPUT_TOKEN_THRESHOLD = 272_000;
 export const XAI_LONG_CONTEXT_INPUT_TOKEN_THRESHOLD = 200_000;
 
@@ -753,20 +754,24 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
     sourceUrl: `${GEMINI_PRICING_SOURCE_URL}#gemini-2.5-pro`,
     asOf: NOVEMBER_2026_CATALOG_AS_OF,
   },
-  // DeepSeek 用服务商的峰时费率估算。tx- 前缀是网关路由到同一模型的型号名，
-  // 与 AgentLedger 价格表同步；单独定价的 origin- 网关档位不纳入目录。
+  // DeepSeek 按记录中的模型版本使用峰时价。tx- 路由沿用对应模型价，origin- 单独定价。
   {
     canonicalModel: 'deepseek-flash',
-    aliases: [
-      'deepseek-v4.1-flash',
-      'deepseek-v4-flash',
-      'deepseek-v4-flash-vision-exp',
-      'tx-deepseek-v4-1-flash',
-    ],
+    aliases: ['deepseek-v4.1-flash', 'tx-deepseek-v4-1-flash'],
     currency: 'USD',
     standard: { short: rateCard(0.3, 0.006, undefined, 1.2) },
     sourceUrl: DEEPSEEK_PRICING_SOURCE_URL,
-    asOf: DECEMBER_2026_CATALOG_AS_OF,
+    asOf: DEEPSEEK_FLASH_AS_OF,
+  },
+  {
+    // 保留 2026-09-10 调价前的 V4 峰时价。官方 API 现已将这两个名称转到 V4.1。
+    canonicalModel: 'deepseek-v4-flash',
+    aliases: ['deepseek-v4-flash-vision-exp'],
+    currency: 'USD',
+    standard: { short: rateCard(0.44, 0.014, undefined, 1.32) },
+    sourceUrl: 'https://cloud.tencent.cn/announce/detail/2472',
+    pricingNotesUrl: 'https://7minai.com/news/deepseek-v4-peak-pricing/',
+    asOf: DEEPSEEK_FLASH_AS_OF,
   },
   {
     canonicalModel: 'deepseek-v4-pro',

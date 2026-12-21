@@ -1685,12 +1685,24 @@ test('Gemini uses paid text rates and switches Pro long context above 200K', () 
   }
 });
 
-test('DeepSeek aliases use the published peak rate without matching separately priced gateway tiers', () => {
+test('DeepSeek V4 Flash and Vision Exp retain the pre-upgrade peak rates', () => {
+  for (const model of ['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp', 'gateway/deepseek-v4-flash']) {
+    const result = pricing.estimateUsageCost(model, {
+      input_tokens: 1_000_000,
+      cache_read_tokens: 250_000,
+      output_tokens: 100_000,
+    });
+    assert.equal(result.status, 'priced', model);
+    assert.equal(result.resolvedModel, 'deepseek-v4-flash');
+    assert.deepEqual(result.rates, { input: 0.44, cachedInput: 0.014, output: 1.32 });
+    approx(result.amount, 0.4655);
+  }
+});
+
+test('DeepSeek V4.1 Flash and V4 Pro use current peak rates without matching separately priced gateway tiers', () => {
   for (const model of [
     'deepseek-flash',
     'deepseek-v4.1-flash',
-    'deepseek-v4-flash',
-    'deepseek-v4-flash-vision-exp',
     // 与 AgentLedger 价格表同步的网关路由名，指向同一模型的官方峰时价。
     'tx-deepseek-v4-1-flash',
   ]) {
