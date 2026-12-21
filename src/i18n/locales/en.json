@@ -3387,6 +3387,7 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "Allow Vertex thought signatures",
+      "streamArgs": "Stream function call argument deltas",
       "allow": "Allow",
       "deny": "Disallow",
       "title": "Advanced runtime policy",

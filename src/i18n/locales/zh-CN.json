@@ -3385,6 +3385,7 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "允许 Vertex 思考签名",
+      "streamArgs": "流式函数调用参数增量",
       "allow": "允许",
       "deny": "关闭",
       "title": "高级运行策略",

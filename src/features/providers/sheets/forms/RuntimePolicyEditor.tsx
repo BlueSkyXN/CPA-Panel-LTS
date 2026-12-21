@@ -40,6 +40,20 @@ export function RuntimePolicyEditor({
             />
           </div>
         )}
+        {value.streamArgs !== undefined && (
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor={`${id}-stream-args`}>{t(`${key}.streamArgs`)}</label>
+            <Select id={`${id}-stream-args`} ariaLabel={t(`${key}.streamArgs`)}
+              value={value.streamArgs} disabled={disabled}
+              options={[
+                { value: 'inherit', label: t(`${key}.inherit`) },
+                { value: 'enabled', label: t(`${key}.allow`) },
+                { value: 'disabled', label: t(`${key}.deny`) },
+              ]}
+              onChange={(mode) => onChange({ ...value, streamArgs: mode as RuntimePolicyDraft['streamArgs'] })}
+            />
+          </div>
+        )}
         <p id={`${id}-description`} className={styles.sectionDesc}>
           {t(`${key}.description`)}
         </p>

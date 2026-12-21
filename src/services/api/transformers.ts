@@ -154,6 +154,8 @@ export const normalizeRuntimePolicy = (
   const policy: ProviderRuntimePolicy = {};
   const retry = record?.['request-retry'];
   if (typeof retry === 'number' && Number.isSafeInteger(retry)) policy.requestRetry = retry;
+  const streamArgs = normalizeBoolean(record?.['stream-function-call-arguments']);
+  if (streamArgs !== undefined) policy.streamFunctionCallArguments = streamArgs;
   const rules = record?.['request-scoped-errors'];
   if (Array.isArray(rules)) {
     policy.requestScopedErrors = rules.filter(isRecord).map((rule) => ({

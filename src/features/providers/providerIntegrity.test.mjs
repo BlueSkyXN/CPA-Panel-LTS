@@ -631,6 +631,58 @@ for (const [family, property, update] of [
   });
 }
 
+test('vertex keeps inherited and explicit stream function call argument settings distinct', async () => {
+  const { readRuntimePolicy, buildRuntimePolicy } = await vite.ssrLoadModule('/src/features/providers/runtimePolicy.ts');
+  core = installFakeV8Core(client.apiClient, { 'api-keys': {
+    vertex: [{ name: 'group', 'stream-function-call-arguments': true, future: 9, keys: [
+      { 'api-key': 'key-a', 'stream-function-call-arguments': false, future: 7 },
+      { 'api-key': 'key-b', future: 5 },
+    ] }],
+  } });
+  const doc = () => core.doc['api-keys'].vertex[0];
+  const keys = async () => (await readConfig()).vertexApiKeys;
+  const draftOf = (config) => readRuntimePolicy(config, false, true);
+
+  // Key A exposes its explicit override; inheriting key B stays blank.
+  const [a0, b0] = await keys();
+  assert.equal(draftOf(a0).streamArgs, 'disabled');
+  assert.equal(draftOf(b0).streamArgs, 'inherit');
+  // Editing only an unrelated field keeps A's override and adds none to B.
+  await providers.providersApi.updateVertexConfig(a0.apiKey, a0.baseUrl, {
+    ...a0, priority: 3, ...buildRuntimePolicy(draftOf(a0)),
+  });
+  assert.equal(doc().keys[0]['stream-function-call-arguments'], false);
+  assert.equal(doc().keys[0].priority, 3);
+  assert.equal(doc().keys[0].future, 7);
+  assert.equal(doc().keys[1]['stream-function-call-arguments'], undefined);
+  assert.equal(doc().keys[1].future, 5);
+  // Restoring inheritance removes only A's local override.
+  const [a1] = await keys();
+  await providers.providersApi.updateVertexConfig(a1.apiKey, a1.baseUrl, {
+    ...a1, ...buildRuntimePolicy({ ...draftOf(a1), streamArgs: 'inherit' }),
+  });
+  assert.equal(doc().keys[0]['stream-function-call-arguments'], undefined);
+  assert.equal(doc().keys[0].priority, 3);
+  assert.equal(doc().keys[1]['stream-function-call-arguments'], undefined);
+  // An explicit override equal to the inherited value still materializes on the key.
+  const [a2] = await keys();
+  await providers.providersApi.updateVertexConfig(a2.apiKey, a2.baseUrl, {
+    ...a2, ...buildRuntimePolicy({ ...draftOf(a2), streamArgs: 'enabled' }),
+  });
+  assert.equal(doc().keys[0]['stream-function-call-arguments'], true);
+  assert.equal(draftOf((await keys())[0]).streamArgs, 'enabled');
+  // Group edits touch only the group block; key overrides survive.
+  const [a3] = await keys();
+  await providers.providersApi.updateGroup('vertex', a3.source, { name: 'group', baseUrl: '', streamFunctionCallArguments: false });
+  assert.equal(doc()['stream-function-call-arguments'], false);
+  assert.equal(doc().keys[0]['stream-function-call-arguments'], true);
+  assert.equal(doc().future, 9);
+  // Removing the group default leaves key overrides untouched.
+  await providers.providersApi.updateGroup('vertex', (await keys())[0].source, { name: 'group', baseUrl: '', inheritFields: ['stream-function-call-arguments'] });
+  assert.equal(doc()['stream-function-call-arguments'], undefined);
+  assert.equal(doc().keys[0]['stream-function-call-arguments'], true);
+});
+
 test('Claude key cache TTL preserves unrecognized cloak settings and clears the override', async () => {
   core = installFakeV8Core(client.apiClient, { 'api-keys': { claude: [
     { name: 'claude', keys: [{ 'api-key': 'fixture', cloak: { 'cache-ttl': '1h', future: 7 } }] },

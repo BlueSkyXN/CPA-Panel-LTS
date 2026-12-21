@@ -3385,6 +3385,7 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "允許 Vertex 思考簽章",
+      "streamArgs": "串流函式呼叫參數增量",
       "allow": "允許",
       "deny": "關閉",
       "title": "進階執行策略",

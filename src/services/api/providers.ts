@@ -73,7 +73,7 @@ const applyPolicyIntent = (
   after: Record<string, unknown>
 ) => {
   if (!config.inheritFields) return;
-  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures'] as const) {
+  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures', 'stream-function-call-arguments'] as const) {
     if (config.inheritFields.includes(field)) {
       if (raw[field] === null) next[field] = null;
       else delete next[field];
@@ -161,6 +161,9 @@ const serializeVertexKey = (config: ProviderKeyConfig) => {
     'api-key': config.apiKey,
     ...serializeRuntimePolicy(config),
   };
+  if (config.streamFunctionCallArguments !== undefined) {
+    payload['stream-function-call-arguments'] = config.streamFunctionCallArguments;
+  }
   if (config.disableCooling !== undefined) payload['disable-cooling'] = config.disableCooling;
   if (config.priority !== undefined) payload.priority = config.priority;
   if (config.weight !== undefined) payload.weight = config.weight;
@@ -598,6 +601,10 @@ export const providersApi = {
     if (family === 'gemini' || family === 'interactions') {
       if (typeof group['allow-vertex-signatures'] === 'boolean') before['allow-vertex-signatures'] = group['allow-vertex-signatures'];
       if (changes.allowVertexSignatures !== undefined) after['allow-vertex-signatures'] = changes.allowVertexSignatures;
+    }
+    if (family === 'vertex') {
+      if (typeof group['stream-function-call-arguments'] === 'boolean') before['stream-function-call-arguments'] = group['stream-function-call-arguments'];
+      if (changes.streamFunctionCallArguments !== undefined) after['stream-function-call-arguments'] = changes.streamFunctionCallArguments;
     }
     const next = applyProviderChanges(group, before, after);
     applyPolicyIntent(next, group, changes, after);
