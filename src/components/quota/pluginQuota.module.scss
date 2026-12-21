@@ -52,6 +52,28 @@
   gap: 10px;
 }
 
+.patSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+
+  .metric {
+    padding: 10px;
+  }
+
+  .metricAmount {
+    max-width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+
+    strong {
+      max-width: 100%;
+      font-size: 18px;
+    }
+  }
+}
+
 .metric {
   display: flex;
   flex-direction: column;

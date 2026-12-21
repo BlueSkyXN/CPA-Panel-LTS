@@ -1,7 +1,3 @@
-/**
- * Quota management page - coordinates the six LTS quota sections.
- */
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -28,9 +24,8 @@ import {
 import { ProviderTabs } from '@/features/authFiles/components/ProviderTabs';
 import type { QuotaProviderType } from '@/features/authFiles/constants';
 import type { AuthFileItem } from '@/types';
+import { normalizeQuotaProviderKey, pluginQuotaProvider } from '@/utils/quota';
 import styles from './QuotaPage.module.scss';
-
-type QuotaTabId = 'all' | QuotaProviderType;
 
 const QUOTA_PROVIDERS = [
   { id: 'claude', config: CLAUDE_CONFIG },
@@ -56,12 +51,8 @@ export function QuotaPage() {
   const [files, setFiles] = useState<AuthFileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const requestedProvider = searchParams.get('provider')?.trim().toLowerCase() || '';
+  const requestedProvider = normalizeQuotaProviderKey(searchParams.get('provider') ?? '');
   const normalizedRequestedProvider = requestedProvider === 'anthropic' ? 'claude' : requestedProvider;
-  const initialProvider = QUOTA_TAB_IDS.includes(normalizedRequestedProvider)
-    ? (normalizedRequestedProvider as QuotaTabId)
-    : 'all';
-  const [activeProvider, setActiveProvider] = useState<QuotaTabId>(initialProvider);
 
   const antigravityQuota = useQuotaStore((state) => state.antigravityQuota);
   const claudeQuota = useQuotaStore((state) => state.claudeQuota);
@@ -100,32 +91,49 @@ export function QuotaPage() {
     loadFiles();
   }, [loadFiles]);
 
-  useEffect(() => {
-    if (!QUOTA_TAB_IDS.includes(normalizedRequestedProvider)) return;
-    setActiveProvider(normalizedRequestedProvider as QuotaTabId);
-  }, [normalizedRequestedProvider]);
+  const { providerCounts, tabIds, pluginTabs } = useMemo(() => {
+    const counts: Record<string, number> = { all: 0 };
+    const plugins = new Set<string>();
+    for (const { id, config } of QUOTA_PROVIDERS) {
+      const eligible = id === 'plugin' && !pluginSupported ? [] : files.filter(config.filterFn);
+      counts[id] = eligible.length;
+      counts.all += eligible.length;
+      if (id !== 'plugin') continue;
+      for (const file of eligible) {
+        const key = pluginQuotaProvider(file);
+        if (!key || key === 'anthropic' || QUOTA_TAB_IDS.includes(key) || key in Object.prototype) {
+          continue;
+        }
+        plugins.add(key);
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+    // 保留原有插件汇总和深链接，分组计数不重复累加到全部。
+    // 有凭据的供应商排在空标签前面，窄屏无需滑过一排空标签。
+    const providers = QUOTA_PROVIDERS.flatMap(({ id }) =>
+      id === 'plugin' ? [...Array.from(plugins).sort(), id] : [id]
+    );
+    const tabIds = [
+      'all',
+      ...providers.filter((id) => counts[id] > 0),
+      ...providers.filter((id) => counts[id] === 0),
+    ];
+    return { providerCounts: counts, tabIds, pluginTabs: plugins };
+  }, [files, pluginSupported]);
+  const activeProvider = tabIds.includes(normalizedRequestedProvider)
+    ? normalizedRequestedProvider
+    : 'all';
+  const selectedPlugin = pluginTabs.has(activeProvider) ? activeProvider : undefined;
 
   const handleProviderChange = useCallback(
     (provider: string) => {
-      const nextProvider = QUOTA_TAB_IDS.includes(provider) ? (provider as QuotaTabId) : 'all';
-      setActiveProvider(nextProvider);
       const nextParams = new URLSearchParams(searchParams);
-      if (nextProvider === 'all') nextParams.delete('provider');
-      else nextParams.set('provider', nextProvider);
+      if (provider === 'all') nextParams.delete('provider');
+      else nextParams.set('provider', provider);
       setSearchParams(nextParams, { replace: true });
     },
     [searchParams, setSearchParams]
   );
-
-  const providerCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: 0 };
-    QUOTA_PROVIDERS.forEach(({ id, config }) => {
-      const count = id === 'plugin' && !pluginSupported ? 0 : files.filter((file) => config.filterFn(file)).length;
-      counts[id] = count;
-      counts.all += count;
-    });
-    return counts;
-  }, [files, pluginSupported]);
 
   const quotaByProvider = useMemo(
     () => ({
@@ -148,6 +156,7 @@ export function QuotaPage() {
     let attention = 0;
 
     QUOTA_PROVIDERS.forEach(({ id, config }) => {
+      if (id === 'plugin' && !pluginSupported) return;
       files.filter((file) => config.filterFn(file)).forEach((file) => {
         const status = quotaByProvider[id][file.name]?.status;
         if (status === 'success') loaded += 1;
@@ -156,7 +165,7 @@ export function QuotaPage() {
     });
 
     return { loadedCount: loaded, attentionCount: attention };
-  }, [files, quotaByProvider]);
+  }, [files, pluginSupported, quotaByProvider]);
 
   const displayLoadedCount = useCountUp(loadedCount);
   const empty = !loading && !error && !disableControls && providerCounts[activeProvider] === 0;
@@ -198,7 +207,7 @@ export function QuotaPage() {
 
       <div className={styles.providerTabs} data-reveal>
         <ProviderTabs
-          types={QUOTA_TAB_IDS}
+          types={tabIds}
           counts={providerCounts}
           active={activeProvider}
           onChange={handleProviderChange}
@@ -282,9 +291,18 @@ export function QuotaPage() {
           disabled={disableControls}
         />
       </div>
-      {pluginSupported && <div hidden={!showProvider('plugin')}>
-        <QuotaSection config={PLUGIN_CONFIG} files={files} loading={loading} disabled={disableControls}/>
-      </div>}
+      {pluginSupported && (
+        <div hidden={!selectedPlugin && !showProvider('plugin')}>
+          <QuotaSection
+            key={selectedPlugin ?? 'plugin'}
+            config={PLUGIN_CONFIG}
+            files={files}
+            loading={loading}
+            disabled={disableControls}
+            pluginProvider={selectedPlugin}
+          />
+        </div>
+      )}
       <div hidden={!showProvider('devin')}><QuotaSection config={DEVIN_CONFIG} files={files} loading={loading} disabled={disableControls} /></div>
       <div hidden={!showProvider('meta')}><QuotaSection config={META_CONFIG} files={files} loading={loading} disabled={disableControls} /></div>
       <div hidden={!showProvider('kimi')}>

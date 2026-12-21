@@ -138,6 +138,12 @@ export const resolveQuotaErrorMessage = (
 ): string => {
   if (status === 404) return t('common.quota_update_required');
   if (status === 403) return t('common.quota_check_credential');
+  // Core 将插件错误包装为 502。只翻译已知的只读 PAT 额度状态。
+  const patStatus =
+    /^(?:failed to fetch quota: )?(?:CodeBuddy|Qoder) quota: (no_personal_resources|no_active_packages|partial|unsupported|not_configured|auth_rejected|rate_limited|upstream_error)$/.exec(
+      fallback
+    );
+  if (patStatus) return t(`pat_accounts.status.${patStatus[1]}`);
   return fallback;
 };
 

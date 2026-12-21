@@ -311,6 +311,9 @@ test('exact decimals and zero survive, missing and failed quota are not turned i
   assert.equal(value.cached, true);
   const rejected = parsePatSummary(response({ status: 'auth_rejected' }), 'qoder', 'fixture-index');
   assert.equal(rejected.quota.remaining, '—');
+  const empty = parsePatSummary(response({ status: 'unsupported', code: 'no_active_packages' }), 'qoder', 'fixture-index');
+  assert.equal(empty.quota.status, 'no_active_packages');
+  assert.equal(empty.quota.remaining, '—');
 });
 
 test('summary cannot be attributed to a different credential or provider', () => {

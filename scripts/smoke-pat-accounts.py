@@ -24,6 +24,9 @@ def main():
     auths = {}
     plugin_enabled = True
     quota_rejected = False
+    standard_pat = False
+    quota_calls = []
+    summary_calls = []
     zcode_version = "0.6.0"
     zcode_upstream = "bigmodel"
     fail_auth_download = False
@@ -46,13 +49,35 @@ def main():
                 {"id": f"cpa-provider-{provider}", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
                  "enabled": plugin_enabled, "configured": True,
                  "supports_auth": provider == "ollama-cloud",
-                 "supports_quota": provider == "ollama-cloud",
-                 "quota_provider": "ollama-cloud" if provider == "ollama-cloud" else "",
+                 "supports_quota": standard_pat or provider == "ollama-cloud",
+                 "quota_provider": provider if standard_pat or provider == "ollama-cloud" else "",
+                 **({"runtime_generation": 2, "fused": False, "management_routes": [
+                       {"method": "GET", "path": f"/v0/management/plugins/{provider}/summary"}
+                    ]} if standard_pat else {}),
                  "metadata": {"name": f"cpa-provider-{provider}", "version": "0.1.0", "author": "Fixture"}}
                 for provider in ("codebuddy", "qoder", "ollama-cloud")
             ] + [{"id": "zcode-coding-plan", "registered": plugin_enabled, "effective_enabled": plugin_enabled,
                   "enabled": plugin_enabled, "configured": True,
                   "metadata": {"name": "zcode-coding-plan", "version": zcode_version, "author": "Fixture"}}]}
+        elif path in ("/plugins/cpa-provider-codebuddy/quota", "/plugins/cpa-provider-qoder/quota"):
+            provider = path.split("/")[2].removeprefix("cpa-provider-")
+            assert standard_pat and request.method == "POST"
+            assert request.post_data_json == {"auth_index": next(k for k, v in auths.items() if v["type"] == provider)}
+            quota_calls.append(provider)
+            if quota_rejected:
+                route.fulfill(status=502, json={"error": "failed to fetch quota: CodeBuddy quota: auth_rejected"},
+                              headers={"Access-Control-Allow-Origin": "*"})
+                return
+            remaining = 73.125 if provider == "codebuddy" else 0
+            result = {
+                "subscription": {"plan": provider + "-plan"},
+                "summary": [{"key": "pat_" + key, "label": key, "value": value, "unit": "credits"}
+                            for key, value in (("total", 100), ("used", 100 - remaining), ("remaining", remaining))],
+                "groups": [{"displayName": provider, "buckets": [{
+                    "window": "package-1", "description": "enterprise" if provider == "codebuddy" else "user_quota",
+                    "remainingFraction": remaining / 100,
+                }]}],
+            }
         elif path == "/plugins/zcode-coding-plan/config":
             result = {"upstream": zcode_upstream}
         elif path == "/plugins/cpa-provider-ollama-cloud/quota":
@@ -71,7 +96,11 @@ def main():
         elif path.startswith("/plugins/") and path.endswith("/config"):
             result = {"transport": "direct_openai", "openapi_endpoint": "https://openapi.qoder.com.cn"}
         elif path.endswith("/summary"):
-            provider = path.split("/")[2]
+            provider = path.split("/")[-2]
+            if standard_pat:
+                assert path == f"/plugin-routes/cpa-provider-{provider}/plugins/{provider}/summary"
+                assert request.headers["x-cpa-plugin-generation"] == "2"
+            summary_calls.append(provider)
             result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
                       "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
                       "quota": {"status": "auth_rejected"} if quota_rejected else
@@ -87,8 +116,8 @@ def main():
         elif path == "/auth-files":
             result = {"files": [{"name": name, "type": value["type"], "label": value.get("label", ""),
                                  "auth_index": name, "status": "active", "size": 200, "disabled": False,
-                                 **({"supports_quota": True, "quota_plugin_id": "cpa-provider-ollama-cloud", "quota_provider": "ollama-cloud"}
-                                    if value["type"] == "ollama-cloud" else {})}
+                                 **({"supports_quota": True, "quota_plugin_id": "cpa-provider-" + value["type"], "quota_provider": value["type"]}
+                                    if value["type"] == "ollama-cloud" or (standard_pat and value["type"] in ("codebuddy", "qoder")) else {})}
                                 for name, value in auths.items()]}
         elif path == "/auth-files/models":
             result = {"models": [
@@ -183,6 +212,50 @@ def main():
             assert len(auths) == 2
             qoder = next(value for value in auths.values() if value["type"] == "qoder")
             assert "transport" not in qoder and "region" not in qoder
+
+            # 同一份账号从旧版 Summary 升级到标准配额。筛选刷新不能影响其他供应商的缓存。
+            standard_pat = True
+            quota_rejected = False
+            summary_calls.clear()
+            page.goto(base + "#/quota?provider=codebuddy")
+            button = lambda label: page.get_by_role("button", name=label, exact=True)
+            button("Plugins 2").wait_for()
+            assert button("All 2").count() == 1
+            assert button("CodeBuddy 1").get_attribute("aria-pressed") == "true"
+            button("Refresh all credentials").click()
+            page.get_by_text("73.125", exact=True).wait_for()
+            assert quota_calls == ["codebuddy"] and not summary_calls
+            button("Qoder 1").click()
+            button("Click here to refresh quota").click()
+            page.get_by_text("0% remaining", exact=True).wait_for()
+            assert quota_calls == ["codebuddy", "qoder"] and not summary_calls
+            button("Plugins 2").click()
+            page.get_by_text("73.125", exact=True).wait_for()
+            page.get_by_text("0% remaining", exact=True).wait_for()
+            page.wait_for_function("document.querySelectorAll('.notification-container .notification').length === 0")
+            page.get_by_text("2 loaded", exact=True).wait_for()
+            for width in (1440, 390):
+                page.set_viewport_size({"width": width, "height": 960})
+                assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+                page.screenshot(path=str(output / f"pat-quota-{width}.png"), animations="disabled")
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            button("CodeBuddy 1").click()
+            quota_rejected = True
+            button("Refresh all credentials").click()
+            page.get_by_text(re.compile("Credential rejected; update PAT")).first.wait_for()
+            assert not page.get_by_text("73.125", exact=True).count()
+            assert quota_calls == ["codebuddy", "qoder", "codebuddy"]
+            quota_rejected = False
+            page.goto(base + "#/auth-files?provider=codebuddy")
+            button("View account details").click()
+            page.get_by_text("100.125 credits", exact=True).first.wait_for()
+            assert not button("View account and quota").count()
+            assert summary_calls == ["codebuddy"]
+            button("Hide account details").click()
+            standard_pat = False
+            page.goto(base + "#/auth-files?provider=qoder")
+            page.reload()
+            button("View account and quota").wait_for()
 
             page.get_by_role("button", name="Models", exact=True).last.click()
             models_dialog = page.get_by_role("dialog").filter(has_text="Supported models")

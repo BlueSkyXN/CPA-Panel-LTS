@@ -191,13 +191,17 @@ export function parsePatSummary(
   const account = record(source.account);
   const plan = record(source.plan);
   const quota = record(source.quota);
+  const values = quotaValues(quota);
+  if (quota.code === 'no_active_packages' || quota.code === 'no_personal_resources') {
+    values.status = quota.code;
+  }
   return {
     label: text(source.label),
     accountName: text(account.name) || text(account.email),
     accountStatus: text(account.status) || 'unknown',
     planName: text(plan.name) || text(plan.plan_tier),
     planStatus: text(plan.status) || 'unknown',
-    quota: quotaValues(quota),
+    quota: values,
     packages: Array.isArray(quota.packages) ? quota.packages.map(quotaValues) : [],
     updatedAt: text(source.updated_at),
     cached: source.cached === true,

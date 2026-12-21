@@ -18,6 +18,18 @@ const COPILOT_BUCKETS = new Map([
   ],
 ]);
 
+const PAT_METRICS = new Map([
+  ['pat_total', 'total'],
+  ['pat_used', 'used'],
+  ['pat_remaining', 'remaining'],
+]);
+const PAT_PACKAGES = new Set([
+  'enterprise',
+  'user_quota',
+  'add_on_quota',
+  'dedicated_resource_package',
+]);
+
 // Copilot 的不限量和数额目前由 description 承载，只拆解已知格式。
 const copilotBucketDetail = (bucket: AntigravityQuotaBucket) => {
   const definition = bucket.window ? COPILOT_BUCKETS.get(bucket.window) : undefined;
@@ -61,7 +73,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
     const plan =
       quota.subscription?.tierName || quota.subscription?.plan || quota.subscription?.tierId;
     const language = i18n.resolvedLanguage || i18n.language;
-    const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
+    const pat = quota.summary.some((metric) => PAT_METRICS.has(metric.key));
+    const number = new Intl.NumberFormat(
+      language,
+      pat ? { maximumSignificantDigits: 15 } : { maximumFractionDigits: 2 }
+    );
     const dateTime = new Intl.DateTimeFormat(language, {
       year: 'numeric',
       month: 'short',
@@ -88,8 +104,9 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
           </div>
         )}
         {quota.summary.length > 0 && (
-          <div className={styles.summary}>
+          <div className={pat ? styles.patSummary : styles.summary}>
             {quota.summary.map((metric) => {
+              const patMetric = PAT_METRICS.get(metric.key);
               const copilotMetric =
                 copilot && metric.key.endsWith('_remaining')
                   ? COPILOT_BUCKETS.get(metric.key.slice(0, -'_remaining'.length))
@@ -97,13 +114,15 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
               return (
                 <div key={metric.key} className={styles.metric}>
                   <span className={styles.metricLabel}>
-                    {copilotMetric
-                      ? t(`plugin_quota.copilot.${copilotMetric.labelKey}_remaining`)
-                      : metric.key.startsWith('ollama_')
-                        ? t(`plugin_quota.ollama.${metric.key.slice(7)}`, {
-                            defaultValue: metric.label,
-                          })
-                        : metric.label}
+                    {patMetric
+                      ? t(`pat_accounts.${patMetric}`)
+                      : copilotMetric
+                        ? t(`plugin_quota.copilot.${copilotMetric.labelKey}_remaining`)
+                        : metric.key.startsWith('ollama_')
+                          ? t(`plugin_quota.ollama.${metric.key.slice(7)}`, {
+                              defaultValue: metric.label,
+                            })
+                          : metric.label}
                   </span>
                   <span className={styles.metricAmount}>
                     <strong>
@@ -119,7 +138,8 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                     </strong>
                     {(metric.unit || copilotMetric?.labelKey === 'premium_interactions') && (
                       <span className={styles.metricUnit}>
-                        {copilotMetric?.labelKey === 'premium_interactions'
+                        {copilotMetric?.labelKey === 'premium_interactions' ||
+                        (patMetric && metric.unit === 'credits')
                           ? t('plugin_quota.copilot.credits_unit')
                           : metric.unit === 'requests'
                             ? t('plugin_quota.request_unit')
@@ -152,7 +172,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
           return (
             <div key={group.id} className={styles.group}>
               <div className={styles.groupTitle}>
-                {isCopilot ? t('plugin_quota.copilot.usage') : group.label}
+                {pat
+                  ? t('pat_accounts.packages', { count: group.buckets.length })
+                  : isCopilot
+                    ? t('plugin_quota.copilot.usage')
+                    : group.label}
               </div>
               {group.description && <p className={styles.description}>{group.description}</p>}
               {group.buckets.map((bucket) => {
@@ -160,13 +184,16 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                   isCopilot && bucket.window ? COPILOT_BUCKETS.get(bucket.window) : undefined;
                 const fallbackLabel =
                   bucket.label === bucket.id ? bucket.description || bucket.label : bucket.label;
-                const label = definition
-                  ? t(`plugin_quota.copilot.${definition.labelKey}`)
-                  : isOllama && bucket.window
-                    ? t(`plugin_quota.ollama.${bucket.window.toLowerCase()}`, {
-                        defaultValue: fallbackLabel,
-                      })
-                    : fallbackLabel;
+                const label =
+                  pat && PAT_PACKAGES.has(fallbackLabel)
+                    ? t(`pat_accounts.package_names.${fallbackLabel}`)
+                    : definition
+                      ? t(`plugin_quota.copilot.${definition.labelKey}`)
+                      : isOllama && bucket.window
+                        ? t(`plugin_quota.ollama.${bucket.window.toLowerCase()}`, {
+                            defaultValue: fallbackLabel,
+                          })
+                        : fallbackLabel;
                 const detail = isCopilot
                   ? copilotBucketDetail(bucket)
                   : { description: bucket.description, unlimited: false };
@@ -198,7 +225,7 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                       </div>
                     )}
                     {detail.description &&
-                      detail.description !== (isOllama ? fallbackLabel : label) &&
+                      detail.description !== (isOllama || pat ? fallbackLabel : label) &&
                       !detail.unlimited && (
                         <div className={styles.description}>{detail.description}</div>
                       )}

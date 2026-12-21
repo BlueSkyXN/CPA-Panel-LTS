@@ -83,3 +83,9 @@ export function isPluginQuotaFile(file: AuthFileItem): boolean {
     return false;
   return file.supportsQuota === true || file['supports_quota'] === true;
 }
+
+/** 标签按凭据的供应商分组。插件实例 ID 仅用于路由，不能用作显示身份。 */
+export function pluginQuotaProvider(file: AuthFileItem): string {
+  return resolveAuthProvider(file) ||
+    normalizeQuotaProviderKey(String(file.quotaProvider ?? file['quota_provider'] ?? ''));
+}

@@ -16,7 +16,8 @@ import {
   useQuotaStore,
 } from '@/stores';
 import type { AuthFileItem } from '@/types';
-import { getStatusFromError } from '@/utils/quota';
+import { getStatusFromError, pluginQuotaProvider } from '@/utils/quota';
+import { getTypeLabel, resolveQuotaErrorMessage } from '@/features/authFiles/constants';
 import { QuotaCard } from './QuotaCard';
 import type { QuotaStatusState } from './QuotaCard';
 import { useQuotaLoader } from './useQuotaLoader';
@@ -103,6 +104,7 @@ interface QuotaSectionProps<TState extends QuotaStatusState, TData> {
   files: AuthFileItem[];
   loading: boolean;
   disabled: boolean;
+  pluginProvider?: string;
 }
 
 export function QuotaSection<TState extends QuotaStatusState, TData>({
@@ -110,6 +112,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
   files,
   loading,
   disabled,
+  pluginProvider,
 }: QuotaSectionProps<TState, TData>) {
   const { t } = useTranslation();
   const showNotification = useNotificationStore((state) => state.showNotification);
@@ -124,9 +127,16 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
   const [showTooManyWarning, setShowTooManyWarning] = useState(false);
   const [resettingQuotaName, setResettingQuotaName] = useState<string | null>(null);
 
-  const filteredFiles = useMemo(
+  const eligibleFiles = useMemo(
     () => files.filter((file) => config.filterFn(file)),
     [files, config]
+  );
+  // 筛选仅影响可见卡片、分页和刷新目标；清理缓存始终按完整凭据列表。
+  const filteredFiles = useMemo(
+    () => pluginProvider
+      ? eligibleFiles.filter((file) => pluginQuotaProvider(file) === pluginProvider)
+      : eligibleFiles,
+    [eligibleFiles, pluginProvider]
   );
   const showAllAllowed = filteredFiles.length <= MAX_SHOW_ALL_THRESHOLD;
   const effectiveViewMode: ViewMode = viewMode === 'all' && !showAllAllowed ? 'paged' : viewMode;
@@ -198,13 +208,13 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
 
   useEffect(() => {
     if (loading) return;
-    if (filteredFiles.length === 0) {
+    if (eligibleFiles.length === 0) {
       setQuota({});
       return;
     }
     setQuota((prev) => {
       const nextState: Record<string, TState> = {};
-      filteredFiles.forEach((file) => {
+      eligibleFiles.forEach((file) => {
         const cached = prev[file.name];
         if (cached) {
           nextState[file.name] = cached;
@@ -212,7 +222,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
       });
       return nextState;
     });
-  }, [filteredFiles, loading, setQuota]);
+  }, [eligibleFiles, loading, setQuota]);
 
   const refreshQuotaForFile = useCallback(
     async (file: AuthFileItem) => {
@@ -247,7 +257,10 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
             [file.name]: config.buildErrorState(message, status),
           }));
           showNotification(
-            t('auth_files.quota_refresh_failed', { name: file.name, message }),
+            t('auth_files.quota_refresh_failed', {
+              name: file.name,
+              message: resolveQuotaErrorMessage(t, status, message),
+            }),
             'error'
           );
         });
@@ -303,7 +316,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
 
   const titleNode = (
     <div className={styles.titleWrapper}>
-      <span>{t(`${config.i18nPrefix}.title`)}</span>
+      <span>{pluginProvider ? getTypeLabel(t, pluginProvider) : t(`${config.i18nPrefix}.title`)}</span>
       {filteredFiles.length > 0 && (
         <span className={styles.countBadge}>{filteredFiles.length}</span>
       )}
