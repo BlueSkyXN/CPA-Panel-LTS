@@ -3566,6 +3566,7 @@
   },
   "plugin_quota": {
     "ollama": {
+      "details": "Лимиты и использование",
       "usage_unavailable": "Данные за семь дней временно недоступны.",
       "included_balance": "Остаток по тарифу",
       "included_allowance": "Месячный лимит",

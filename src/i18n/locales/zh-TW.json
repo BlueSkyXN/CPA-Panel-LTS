@@ -3559,6 +3559,7 @@
   },
   "plugin_quota": {
     "ollama": {
+      "details": "額度與用量詳情",
       "usage_unavailable": "暫時無法取得近 7 天用量。",
       "included_balance": "方案餘額",
       "included_allowance": "每月方案額度",
