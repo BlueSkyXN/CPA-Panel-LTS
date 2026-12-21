@@ -86,10 +86,12 @@ function SummaryLoader({
   file,
   provider,
   disabled,
+  detailsOnly,
 }: {
   file: AuthFileItem;
   provider: PatProvider;
   disabled: boolean;
+  detailsOnly: boolean;
 }) {
   const { t } = useTranslation();
   const [summary, setSummary] = useState<PatSummary>();
@@ -128,11 +130,17 @@ function SummaryLoader({
       <button
         type="button"
         className={`${pageStyles.quotaMessage} ${pageStyles.quotaMessageAction}`}
-        onClick={() => void refresh()}
+        aria-expanded={detailsOnly ? Boolean(summary) : undefined}
+        onClick={() => {
+          if (detailsOnly && summary) setSummary(undefined);
+          else void refresh();
+        }}
         disabled={disabled || loading}
       >
         {loading ? (
           <LoadingSpinner size={12} />
+        ) : detailsOnly ? (
+          t(summary ? 'pat_accounts.hide_details' : 'pat_accounts.view_details')
         ) : (
           t(summary ? 'pat_accounts.refresh' : 'pat_accounts.view_quota')
         )}
@@ -147,7 +155,15 @@ function SummaryLoader({
   );
 }
 
-export function PatAccountSummary({ file, disabled }: { file: AuthFileItem; disabled: boolean }) {
+export function PatAccountSummary({
+  file,
+  disabled,
+  detailsOnly,
+}: {
+  file: AuthFileItem;
+  disabled: boolean;
+  detailsOnly: boolean;
+}) {
   const provider = file.type ?? file.provider;
   const generation = useQuotaStore((s) => s.cacheGeneration);
   const base = useAuthStore((s) => s.apiBase);
@@ -155,10 +171,11 @@ export function PatAccountSummary({ file, disabled }: { file: AuthFileItem; disa
   if (!isPatProvider(provider)) return null;
   return (
     <SummaryLoader
-      key={`${base}:${generation}:${file.name}:${String(file.modtime ?? file.modified ?? '')}:${String(file.disabled)}`}
+      key={`${base}:${generation}:${file.name}:${provider}:${file.auth_index ?? file.authIndex}:${String(file.modtime ?? file.modified ?? '')}:${String(file.disabled)}:${detailsOnly}`}
       file={file}
       provider={provider}
       disabled={disabled || !supported}
+      detailsOnly={detailsOnly}
     />
   );
 }

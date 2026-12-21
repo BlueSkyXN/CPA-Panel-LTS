@@ -324,8 +324,12 @@ export function AuthFileCard(props: AuthFileCardProps) {
             )}
           </div>
 
-          {!isRuntimeOnly && !compact && patDetailActive && (
-            <PatAccountSummary file={file} disabled={disableControls} />
+          {!isRuntimeOnly && !compact && (patDetailActive || quotaType === 'plugin') && (
+            <PatAccountSummary
+              file={file}
+              disabled={disableControls}
+              detailsOnly={quotaType === 'plugin'}
+            />
           )}
 
           {grantOpen && <ClaudeGrantDialog file={file} onClose={() => setGrantOpen(false)} />}

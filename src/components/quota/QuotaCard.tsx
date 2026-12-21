@@ -9,7 +9,7 @@ import type { ReactElement, ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { Button } from '@/components/ui/Button';
 import { IconRefreshCw } from '@/components/ui/icons';
-import { getTypeLabel } from '@/features/authFiles/constants';
+import { getTypeLabel, resolveQuotaErrorMessage } from '@/features/authFiles/constants';
 import { ProviderIcon } from '@/features/authFiles/components/ProviderIcon';
 import type { AuthFileItem } from '@/types';
 import styles from '@/pages/QuotaPage.module.scss';
@@ -188,13 +188,3 @@ export function QuotaCard<TState extends QuotaStatusState>({
     </div>
   );
 }
-
-const resolveQuotaErrorMessage = (
-  t: TFunction,
-  status: number | undefined,
-  fallback: string
-): string => {
-  if (status === 404) return t('common.quota_update_required');
-  if (status === 403) return t('common.quota_check_credential');
-  return fallback;
-};

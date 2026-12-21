@@ -1,4 +1,18 @@
 {
+  "pat_accounts": {
+    "view_details": "Показать сведения об аккаунте",
+    "hide_details": "Скрыть сведения об аккаунте",
+    "status": {
+      "no_active_packages": "Нет активных пакетов кредитов",
+      "no_personal_resources": "Личные пакеты кредитов отсутствуют"
+    },
+    "package_names": {
+      "enterprise": "Лимит сотрудника",
+      "user_quota": "Кредиты по тарифу",
+      "add_on_quota": "Дополнительные кредиты",
+      "dedicated_resource_package": "Выделенный пакет"
+    }
+  },
   "execution": {
     "invalid_summary": "Неполная или некорректная сводка",
     "filters": "Фильтры типа запроса и транспорта",

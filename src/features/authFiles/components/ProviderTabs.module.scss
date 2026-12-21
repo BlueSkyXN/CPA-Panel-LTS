@@ -99,6 +99,13 @@
   line-height: 1.4;
 }
 
+@include mobile {
+  .tab {
+    padding-inline: 7px;
+    gap: 4px;
+  }
+}
+
 .tabCount {
   display: inline-grid;
   place-items: center;

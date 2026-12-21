@@ -1,4 +1,18 @@
 {
+  "pat_accounts": {
+    "view_details": "查看账号详情",
+    "hide_details": "收起账号详情",
+    "status": {
+      "no_active_packages": "暂无可用额度包",
+      "no_personal_resources": "暂无个人额度包"
+    },
+    "package_names": {
+      "enterprise": "企业成员额度",
+      "user_quota": "套餐额度",
+      "add_on_quota": "加购额度",
+      "dedicated_resource_package": "专属资源包"
+    }
+  },
   "execution": {
     "invalid_summary": "摘要不完整或格式无效",
     "filters": "请求类型与传输筛选",

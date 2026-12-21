@@ -268,6 +268,45 @@ test('Codex reset requires an explicit confirmed code and never clears unrelated
   } finally {apiCallApi.request=beforeRequest;apiClient.post=beforePost;}
 });
 
+test('PAT quotas use the host capability, preserve small balances and localize package and failure labels', async () => {
+  const { PLUGIN_CONFIG } = await load('components/quota/pluginQuota.tsx');
+  const { pluginQuotaProvider } = await load('utils/quota/validators.ts');
+  const { resolveQuotaErrorMessage } = await load('features/authFiles/constants.ts');
+  const { buildAntigravityQuotaGroups } = await load('utils/quota/builders.ts');
+  const { default: i18n } = await load('i18n/index.ts');
+  for (const provider of ['codebuddy', 'qoder', 'custom-provider']) {
+    const file = { name: 'synthetic.json', type: provider, quotaPluginId: 'renamed-instance' };
+    assert.equal(PLUGIN_CONFIG.filterFn(file), false);
+    assert.equal(PLUGIN_CONFIG.filterFn({ ...file, supports_quota: true }), true);
+    assert.equal(PLUGIN_CONFIG.filterFn({ ...file, supportsQuota: true, disabled: true }), false);
+    assert.equal(pluginQuotaProvider(file), provider);
+  }
+  const groups = buildAntigravityQuotaGroups({ groups: [{
+    displayName: 'CodeBuddy', buckets: [
+      { window: 'package-1', remainingFraction: 0.73125, description: 'enterprise' },
+      { window: 'package-2', remainingFraction: 0, description: 'Bonus' },
+    ],
+  }] });
+  for (const language of ['en', 'zh-CN', 'zh-TW', 'ru']) {
+    const t = i18n.getFixedT(language);
+    const markup = renderToStaticMarkup(PLUGIN_CONFIG.renderQuotaItems({
+      groups, subscription: null,
+      summary: [{ key: 'pat_remaining', label: 'fallback', value: 73.125, unit: 'credits' }],
+    }, t, { styles: {}, QuotaProgressBar: () => null }));
+    assert.match(markup, /73[.,]125/);
+    assert.ok(markup.includes(t('pat_accounts.remaining')));
+    assert.ok(markup.includes(t('pat_accounts.package_names.enterprise')));
+    assert.ok(markup.includes('aria-label="Bonus"'));
+    assert.ok(!markup.includes('>enterprise<'));
+    for (const status of ['no_active_packages', 'no_personal_resources', 'partial', 'auth_rejected', 'rate_limited']) {
+      const message = resolveQuotaErrorMessage(t, 502, 'failed to fetch quota: CodeBuddy quota: ' + status);
+      assert.equal(message, t('pat_accounts.status.' + status));
+      assert.ok(!message.includes('pat_accounts.'));
+    }
+    assert.equal(resolveQuotaErrorMessage(t, 502, 'unknown error'), 'unknown error');
+  }
+});
+
 test('Copilot quota retains zero, reset dates, and unlimited descriptions in the plugin card', async () => {
   const { PLUGIN_CONFIG } = await load('components/quota/pluginQuota.tsx');
   const { default: i18n } = await load('i18n/index.ts');

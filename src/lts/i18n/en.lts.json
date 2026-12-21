@@ -1,4 +1,18 @@
 {
+  "pat_accounts": {
+    "view_details": "View account details",
+    "hide_details": "Hide account details",
+    "status": {
+      "no_active_packages": "No active credit packages",
+      "no_personal_resources": "No personal credit packages available"
+    },
+    "package_names": {
+      "enterprise": "Enterprise member",
+      "user_quota": "Plan credits",
+      "add_on_quota": "Add-on credits",
+      "dedicated_resource_package": "Dedicated package"
+    }
+  },
   "execution": {
     "invalid_summary": "Incomplete or invalid summary",
     "filters": "Request type and transport filters",

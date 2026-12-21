@@ -127,7 +127,10 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
           [file.name]: config.buildErrorState(message, status),
         }));
         showNotification(
-          t('auth_files.quota_refresh_failed', { name: file.name, message }),
+          t('auth_files.quota_refresh_failed', {
+            name: file.name,
+            message: resolveQuotaErrorMessage(t, status, message),
+          }),
           'error'
         );
       });
@@ -237,6 +240,16 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
         }) as ReactNode)
       ) : (
         <div className={styles.quotaMessage}>{t(`${config.i18nPrefix}.idle`)}</div>
+      )}
+      {quotaType === 'plugin' && (quotaStatus === 'success' || quotaStatus === 'error') && (
+        <button
+          type="button"
+          className={`${styles.quotaMessage} ${styles.quotaMessageAction}`}
+          onClick={() => void refreshQuotaForFile()}
+          disabled={!canRefreshQuota}
+        >
+          {t('auth_files.quota_refresh_single')}
+        </button>
       )}
     </div>
   );
