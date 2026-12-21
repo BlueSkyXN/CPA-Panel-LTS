@@ -3448,19 +3448,23 @@ def run_usage_pricing_empty_catalog_smoke(context: Any, app_url: str) -> None:
         ):
             raise AssertionError("GLM-5.4 Official source does not point to the Z.AI pricing table")
 
-        # 与 AgentLedger 价格表同步的 tx- 路由名沿用对应 DeepSeek 官方价。
-        for model_name, expected_alias in [
-            ("deepseek-flash", "tx-deepseek-v4-1-flash"),
-            ("deepseek-v4-pro", "tx-deepseek-v4-pro"),
+        # 分别核对 V4、V4.1 的峰时价和别名归属。
+        for model_name, expected_alias, expected_rates in [
+            ("deepseek-flash", "tx-deepseek-v4-1-flash", ["$0.3", "$0.006", "$1.2"]),
+            ("deepseek-v4-flash", "deepseek-v4-flash-vision-exp", ["$0.44", "$0.014", "$1.32"]),
+            ("deepseek-v4-pro", "tx-deepseek-v4-pro", ["$1.32", "$0.044", "$3.96"]),
         ]:
-            deepseek_text = (
-                catalog.locator(
-                    f'[data-testid="preset-pricing-model"][data-model="{model_name}"]'
-                ).inner_text()
-                or ""
+            deepseek_model = catalog.locator(
+                f'[data-testid="preset-pricing-model"][data-model="{model_name}"]'
             )
-            if expected_alias not in deepseek_text:
+            if expected_alias not in deepseek_model.inner_text():
                 raise AssertionError(f"{model_name} catalog row is missing alias {expected_alias}")
+            actual_rates = [
+                deepseek_model.locator(f'td[data-label="{label}"] strong').inner_text()
+                for label in ("Input", "Cached input", "Output")
+            ]
+            if actual_rates != expected_rates:
+                raise AssertionError(f"{model_name} peak rates: {actual_rates} != {expected_rates}")
 
         anthropic_source = "https://platform.claude.com/docs/en/about-claude/pricing"
         anthropic_notes = (
