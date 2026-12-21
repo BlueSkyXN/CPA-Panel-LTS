@@ -77,13 +77,34 @@ def run():
             card.get_by_role('button',name=re.compile('More',re.I)).click()
             page.get_by_text('Bind SIWC',exact=True).click()
             return page.get_by_role('dialog')
+        def assert_control_spacing(dialog,label):
+            # Sibling controls that share a line need a real gap; an inline-level toggle and
+            # button with zero spacing clipped the toggle label before the dialog got its own layout.
+            tight=dialog.evaluate("""(node)=>{
+                const els=[...node.querySelectorAll('button,label,a,input')].filter((e)=>e.getBoundingClientRect().width>0);
+                const out=[];
+                for(let i=0;i<els.length;i++)for(let j=i+1;j<els.length;j++){
+                    if(els[i].contains(els[j])||els[j].contains(els[i]))continue;
+                    // List rows are deliberately contiguous (hairline dividers inside one container).
+                    const li=els[i].closest('[data-list-rows]'),lj=els[j].closest('[data-list-rows]');
+                    if(li&&li===lj)continue;
+                    const a=els[i].getBoundingClientRect(),b=els[j].getBoundingClientRect();
+                    const dx=Math.max(b.left-a.right,a.left-b.right),dy=Math.max(b.top-a.bottom,a.top-b.bottom);
+                    if((dy<0&&dx<3)||(dx<0&&dy<3))out.push([els[i].textContent.trim().slice(0,16),els[j].textContent.trim().slice(0,16),Math.round(dx),Math.round(dy)]);
+                }
+                return out;}""")
+            assert not tight,f'SIWC controls touch at {label}: {tight}'
         dialog=open_siwc()
+        # Picker: the credential the dialog was opened for arrives preselected, so the list can be switched without losing it.
+        assert dialog.locator('input[type=radio]:checked').evaluate('(node)=>node.value')=='siwc-ui.json'
+        assert_control_spacing(dialog,'idle pick')
         dialog.get_by_role('button',name='Start authorization',exact=True).click()
         expect(dialog.get_by_role('status')).to_contain_text('failed')
         for width in (1440,390):
             page.set_viewport_size({'width':width,'height':950})
             expect(dialog).to_be_visible()
             assert dialog.evaluate('(node) => node.getBoundingClientRect().width <= innerWidth'),f'SIWC overflow at {width}'
+            assert_control_spacing(dialog,f'failed {width}')
             shot=Path(tempfile.gettempdir())/f'cpa-v8-siwc-{width}.png'
             dialog.screenshot(path=str(shot))
             print('SCREENSHOT',shot)
@@ -99,12 +120,19 @@ def run():
         expect(dialog.get_by_role('status').first).to_contain_text('bound')
         dialog.get_by_role('button',name='Done',exact=True).click()
         dialog=open_siwc()
+        for width in (1440,390):
+            page.set_viewport_size({'width':width,'height':950})
+            assert_control_spacing(dialog,f'idle active {width}')
+        page.set_viewport_size({'width':1440,'height':950})
         dialog.get_by_text('Use SIWC',exact=True).click()
         expect(dialog.get_by_role('checkbox')).not_to_be_checked()
         assert files[0]['use_siwc'] is False
+        # Toggling off must keep the switch in the dialog instead of hiding it behind a stale prop snapshot.
+        expect(dialog.get_by_role('checkbox')).to_be_attached()
         dialog.get_by_role('button',name='Close',exact=True).last.click()
         mode['delay']=True;mode['callback']=False
-        dialog=open_siwc();dialog.get_by_role('button',name='Start authorization',exact=True).click()
+        # The credential is bound here, so the idle action is the secondary re-authorize button.
+        dialog=open_siwc();dialog.get_by_role('button',name='Re-authorize',exact=True).click()
         page.wait_for_function('() => document.querySelector("[role=dialog]")?.textContent.includes("Generating")')
         dialog.get_by_role('button',name='Close',exact=True).last.click()
         assert pending

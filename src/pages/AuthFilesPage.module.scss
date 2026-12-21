@@ -1017,6 +1017,63 @@
   gap: 3px 12px;
 }
 
+/* SIWC binding line: a tone-tinted mono pill plus the expiry, on its own row under the metadata. */
+.siwcRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 0 2px;
+}
+
+.siwcBadge {
+  --siwc-tone: var(--text-quaternary);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--siwc-tone) 26%, transparent);
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--siwc-tone) 9%, transparent);
+  font-family: $font-mono;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--text-secondary);
+
+  &[data-status='active'] {
+    --siwc-tone: var(--viz-success);
+    color: color-mix(in srgb, var(--viz-success) 78%, var(--text-primary));
+  }
+
+  &[data-status='invalid'] {
+    --siwc-tone: var(--error-color);
+    color: color-mix(in srgb, var(--error-color) 78%, var(--text-primary));
+  }
+
+  &[data-status='bound'] {
+    --siwc-tone: var(--amber-color);
+    color: color-mix(in srgb, var(--amber-color) 72%, var(--text-primary));
+  }
+}
+
+.siwcDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--siwc-tone);
+}
+
+.siwcExpires {
+  font-family: $font-mono;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+}
+
 .cardMetaCompact .metaLabel {
   font-size: 10px;
 }

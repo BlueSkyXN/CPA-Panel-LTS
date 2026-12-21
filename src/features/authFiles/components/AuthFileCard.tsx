@@ -22,7 +22,7 @@ import {
   CodexRemoteCloudConnectAuthFileSummary,
   type CodexRemoteCloudConnectEnvironmentSummary,
 } from '@/lts/codexRemoteCloudConnect';
-import { formatFileSize } from '@/utils/format';
+import { formatDateTimeValue, formatFileSize } from '@/utils/format';
 import { readCredentialWeight } from '@/utils/credentialWeight';
 import {
   QUOTA_PROVIDER_TYPES,
@@ -77,7 +77,7 @@ const resolveQuotaType = (file: AuthFileItem): QuotaProviderType | null => {
 };
 
 export function AuthFileCard(props: AuthFileCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [grantOpen, setGrantOpen] = useState(false);
   const {
     file,
@@ -165,6 +165,10 @@ export function AuthFileCard(props: AuthFileCardProps) {
       : hasStatusWarning
         ? styles.stateBadgeWarning
         : styles.stateBadgeActive;
+  const siwcStatus = supportsSiwcBinding(file) ? getSiwcBindingStatus(file) : 'unbound';
+  const siwcExpires = file.siwcExpiresAt
+    ? formatDateTimeValue(file.siwcExpiresAt, i18n.language)
+    : '';
 
   return (
     <div
@@ -201,7 +205,6 @@ export function AuthFileCard(props: AuthFileCardProps) {
                   {typeLabel}
                 </span>
                 <span className={`${styles.stateBadge} ${stateBadgeClass}`}>{stateLabel}</span>
-                {supportsSiwcBinding(file) && <span className={styles.stateBadge}>SIWC: {t(`siwc.${getSiwcBindingStatus(file)}`)}</span>}
               </div>
               <div className={styles.fileIdentity}>
                 <span className={styles.fileName} title={displayName}>
@@ -268,6 +271,23 @@ export function AuthFileCard(props: AuthFileCardProps) {
               </div>
             )}
           </div>
+
+          {/* Binding state sits on its own line under the metadata row (as upstream does), so the
+              header badge row never wraps and the status word stays readable. */}
+          {siwcStatus !== 'unbound' && (
+            <div className={styles.siwcRow}>
+              <span className={styles.siwcBadge} data-status={siwcStatus}>
+                <span className={styles.siwcDot} aria-hidden="true" />
+                <span>SIWC</span>
+                <span>{t(`siwc.${siwcStatus}`)}</span>
+              </span>
+              {siwcExpires && (
+                <span className={styles.siwcExpires} title={file.siwcExpiresAt}>
+                  {t('siwc.expires', { date: siwcExpires })}
+                </span>
+              )}
+            </div>
+          )}
 
           {rawStatusMessage && hasStatusWarning && (
             <div className={styles.healthStatusMessage} title={rawStatusMessage}>

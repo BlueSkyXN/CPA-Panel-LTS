@@ -3602,6 +3602,13 @@
   },
   "siwc": {
     "enable": "使用 SIWC",
+    "enable_hint": "開啟後，此憑證上非 Codex 用戶端的請求改走 Sign in with ChatGPT 通道，Codex 用戶端不受影響。",
+    "caption": "瀏覽器授權",
+    "section_auth": "授權",
+    "rebind": "重新授權",
+    "invalid": "已失效",
+    "bound_hint": "重新授權會取代目前的綁定，憑證本身和它的 Codex 登入不受影響。",
+    "copied": "已複製",
     "toggle_failed": "SIWC 更新失敗，請重新整理後重試。",
     "title": "綁定 SIWC",
     "bind": "綁定 SIWC",
