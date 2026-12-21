@@ -255,13 +255,9 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
           options={[
             { value: 'codebuddy', label: 'CodeBuddy' },
             { value: 'qoder', label: 'Qoder' },
-            {
-              value: 'ollama-cloud',
-              label: 'Ollama Cloud',
-              iconSrc: AUTH_FILE_ICONS['ollama-cloud'],
-            },
+            { value: 'ollama-cloud', label: 'Ollama Cloud' },
             { value: 'zcode-coding-plan', label: t('auth_files.filter_zcode-coding-plan') },
-          ]}
+          ].map((option) => ({ ...option, iconSrc: AUTH_FILE_ICONS[option.value] }))}
           ariaLabel={t('pat_accounts.provider')}
           disabled={Boolean(file) || saving}
           onChange={(value) => {
