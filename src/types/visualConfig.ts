@@ -233,6 +233,9 @@ export type VisualConfigValues = FlowControlValues & {
   codexHeaderBetaFeatures: string;
   codexCompaction: { profile: string; prompt: string; prefix: string };
   codexOptimizeMultiAgentV2: boolean;
+  codexRateLimitContinuityEnabled: boolean;
+  codexLunaReserveEnabled: boolean;
+  codexLunaReserveAutoFallback: boolean;
   codexIdentityConfuse: boolean;
   codexZcodeContextUsage: string;
   // Empty means the Core default; unknown values remain visible and untouched.
@@ -352,6 +355,9 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
   codexHeaderBetaFeatures: '',
   codexCompaction: { profile: 'codex', prompt: '', prefix: '' },
   codexOptimizeMultiAgentV2: false,
+  codexRateLimitContinuityEnabled: false,
+  codexLunaReserveEnabled: false,
+  codexLunaReserveAutoFallback: false,
   codexIdentityConfuse: false,
   codexZcodeContextUsage: '',
   codexCacheAffinityStrategy: '',

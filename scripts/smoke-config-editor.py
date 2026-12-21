@@ -371,6 +371,47 @@ def run_codex_outbound_smoke(page, state):
         load(original)
 
 
+def run_luna_reserve_smoke(page, state):
+    original = state.config_yaml
+
+    def load():
+        page.reload()
+        page.get_by_role('button', name='Visual Editor', exact=True).click()
+        locate(page, 'codexLunaReserveEnabled', 'codex.luna-reserve.enabled')
+
+    try:
+        load()
+        enabled = page.get_by_role('checkbox', name='Allow Luna Reserve', exact=True)
+        auto = page.get_by_role('checkbox', name='Fall back when ordinary quota runs out', exact=True)
+        assert page.locator('[data-testid="codex-draft-summary"]:visible').count() == 0
+        assert not enabled.is_checked() and auto.is_disabled()
+        enabled.focus()
+        enabled.press('Space')
+        assert enabled.is_checked() and auto.is_enabled()
+        auto.press('Space')
+        assert auto.is_checked()
+        for width in [1440, 390]:
+            page.set_viewport_size({'width': width, 'height': 900})
+            check_layout(page)
+            page.screenshot(path=str(OUTPUT / f'luna-reserve-{width}.png'))
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        before = len(state.config_yaml_puts)
+        page.locator('button[aria-label="Save"]').click()
+        page.get_by_role('button', name='Confirm Save', exact=True).click()
+        deadline = time.monotonic() + 15
+        while len(state.config_yaml_puts) == before and time.monotonic() < deadline:
+            page.wait_for_timeout(50)
+        assert len(state.config_yaml_puts) == before + 1
+        assert 'luna-reserve:' in state.config_yaml and 'auto-fallback: true' in state.config_yaml
+        load()
+        assert page.get_by_role('checkbox', name='Allow Luna Reserve', exact=True).is_checked()
+        assert page.get_by_role('checkbox', name='Fall back when ordinary quota runs out', exact=True).is_checked()
+    finally:
+        state.config_yaml = original
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        load()
+
+
 def run_zcode_context_usage_smoke(page, state):
     original = state.config_yaml
 
@@ -686,6 +727,7 @@ def run():
         run_session_affinity_smoke(page, state)
         run_cache_affinity_smoke(page, state)
         run_codex_outbound_smoke(page, state)
+        run_luna_reserve_smoke(page, state)
         run_zcode_context_usage_smoke(page, state)
 
         for width, height in [(1440,900),(1280,800),(1024,768),(768,1024),(390,844),(320,844)]:
@@ -733,6 +775,19 @@ def run():
                 check_contrast(page)
                 page.locator('#config-page-heading').evaluate("node => node.scrollIntoView({block:'start'})")
                 page.screenshot(path=str(OUTPUT / f'cache-affinity-{language}-{width}.png'))
+            locate(page, 'codexLunaReserveEnabled', 'codex.luna-reserve.enabled')
+            catalog = json.loads((ROOT / f'src/lts/i18n/{language}.lts.json').read_text(encoding='utf-8'))
+            labels = catalog['codex_luna_reserve']
+            for field in ('recovery', 'enable', 'auto'):
+                title = labels[field]['title']
+                page.get_by_role('checkbox', name=title, exact=True).wait_for(state='attached')
+                page.get_by_text(title, exact=True).wait_for()
+            for width in [1440, 320]:
+                page.set_viewport_size({'width': width, 'height': 900})
+                check_layout(page)
+                check_contrast(page)
+                page.locator('#config-page-heading').evaluate("node => node.scrollIntoView({block:'start'})")
+                page.screenshot(path=str(OUTPUT / f'luna-reserve-{language}-{width}.png'))
         page.set_viewport_size({'width':1440,'height':900})
         # Check every second-level page, not only the Codex examples (last language is Russian).
         visited_pages = []

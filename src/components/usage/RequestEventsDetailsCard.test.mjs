@@ -218,6 +218,29 @@ test('renders Core TTFB and derived output throughput metrics', async () => {
   assert.match(markup, /Weighted Output TPS/);
 });
 
+test('Reserve usage keeps the original request, billed route and upstream model visible', async () => {
+  await i18n.changeLanguage('en');
+  const usage = { apis: { 'POST /v1/responses': { models: {
+    'gpt-reserve': { details: [{
+      timestamp: '2026-09-16T00:00:00Z',
+      alias: 'gpt-5.6-sol',
+      upstream_model: 'gpt-5.6-luna',
+      tokens: { input_tokens: 1, output_tokens: 2, total_tokens: 3 },
+      failed: false,
+    }] },
+  } } } };
+  const markup = renderToStaticMarkup(createElement(RequestEventsDetailsCard, {
+    usage, loading: false, pageTimeRange: 'all',
+    referenceNowMs: Date.parse('2026-09-16T00:00:00Z'),
+    priceProfile: pricingModule.createDefaultPriceProfileV3(),
+    requestApiKeys: [], geminiKeys: [], claudeConfigs: [], codexConfigs: [],
+    vertexConfigs: [], openaiProviders: [],
+  }));
+  assert.match(markup, />gpt-reserve</);
+  assert.match(markup, /Requested model gpt-5\.6-sol/);
+  assert.match(markup, /data-upstream-model="gpt-5\.6-luna"/);
+});
+
 test('renders the upstream-reported model without changing the request model', async () => {
   await i18n.changeLanguage('en');
   const usage = {
@@ -560,7 +583,7 @@ test('previously selected filters survive a workspace remount via the session dr
       },
     },
   };
-  sessionStorage.setItem(
+  testWindow.sessionStorage.setItem(
     'cpa-request-event-filters-v1',
     JSON.stringify({ model: 'gpt-b', authIndex: 'missing-auth-index', serviceTier: '__service_tier_fast__' })
   );
@@ -586,7 +609,7 @@ test('previously selected filters survive a workspace remount via the session dr
     assert.match(markup, /FAST</);
     assert.equal((markup.match(/data-request-cost-status=/g) ?? []).length, 0);
   } finally {
-    sessionStorage.removeItem('cpa-request-event-filters-v1');
+    testWindow.sessionStorage.removeItem('cpa-request-event-filters-v1');
   }
 });
 
@@ -608,7 +631,7 @@ test('restored request key filter shows the remembered label, not the raw token'
       },
     },
   };
-  sessionStorage.setItem(
+  testWindow.sessionStorage.setItem(
     'cpa-request-event-filters-v1',
     JSON.stringify({
       requestKey: 'request-identity-9',
@@ -635,7 +658,7 @@ test('restored request key filter shows the remembered label, not the raw token'
     // The seeded label memory keeps the trigger readable before options resolve.
     assert.match(markup, /Configured key #4/);
   } finally {
-    sessionStorage.removeItem('cpa-request-event-filters-v1');
+    testWindow.sessionStorage.removeItem('cpa-request-event-filters-v1');
   }
 });
 

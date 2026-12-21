@@ -1522,6 +1522,10 @@ require_file_contains src/services/api/usageAnalytics.ts "isRequestSizeDistribut
 require_file_contains src/utils/usage/importPreflight.ts "upstream_request_bytes"
 # Core reauth_required on /auth-files.
 require_file_contains src/services/api/authFiles.ts "reauth_required"
+require_file_contains src/types/visualConfig.ts "codexLunaReserveEnabled"
+require_file_contains src/hooks/useVisualConfig.ts "codexLunaReserveAutoFallback"
+require_file_contains src/lts/codexQuota/reserve.ts "gpt-reserve"
+require_file_contains src/components/config/configNavigation.ts "codexRateLimitContinuityEnabled"
 require_file_contains src/types/visualConfig.ts "codexCacheAffinityStrategy"
 require_file_contains src/hooks/useVisualConfig.ts "['codex', 'cache-affinity', 'strategy']"
 require_file_contains src/components/config/configNavigation.ts "codex.cache-affinity.strategy"

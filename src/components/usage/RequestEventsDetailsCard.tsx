@@ -375,6 +375,7 @@ type RequestEventRow = {
   timestampMs: number;
   timestampLabel: string;
   model: string;
+  reserveSource: string | null;
   upstreamModel: string | null;
   requestIdentityToken: string;
   requestIdentityType: RequestIdentityType;
@@ -1511,6 +1512,10 @@ export function RequestEventsDetailsCard({
         timestampMs: Number.isNaN(timestampMs) ? 0 : timestampMs,
         get timestampLabel() { return Number.isNaN(timestampMs) ? timestamp || '-' : new Date(timestampMs).toLocaleString(i18n.language); },
         model,
+        reserveSource:
+          model === 'gpt-reserve' && typeof detail.alias === 'string' && detail.alias !== model
+            ? detail.alias.trim()
+            : null,
         upstreamModel,
         ...requestIdentity,
         sourceKey,
@@ -3489,6 +3494,11 @@ export function RequestEventsDetailsCard({
                       {columnVisibility.model && (
                         <td className={styles.modelCell}>
                           <span className={styles.requestModel}>{row.model}</span>
+                          {row.reserveSource && (
+                            <span className={styles.upstreamModel}>
+                              {t('codex_luna_reserve.requested', { model: row.reserveSource })}
+                            </span>
+                          )}
                           {/* Inline sub-label only when the dedicated column is hidden. */}
                           {!columnVisibility.upstreamModel &&
                             row.upstreamModel &&

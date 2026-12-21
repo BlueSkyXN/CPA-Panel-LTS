@@ -666,6 +666,7 @@
         "codex-policy": "Codex optimization"
       },
       "pages": {
+        "codex-policy_quota": "Quota and fallback",
         "codex-policy_cache": "Cache optimization",
         "codex-policy_outbound": "Outbound strategy",
         "codex-policy_context": "Context counting"
@@ -673,6 +674,7 @@
       "guidance": {
         "pages": {
           "codex-policy": {
+            "quota": "Requests already sent can finish when ordinary quota runs out. Each new request rechecks quota, including requests from a previously successful session.",
             "cache": "Help consecutive conversation turns reuse upstream cache with clients such as ZCode. Applies only to Codex connected through ChatGPT account sign-in; API key connections are unaffected.",
             "outbound": "Choose how Codex requests reach the upstream. Applies only to Codex connected through ChatGPT account sign-in; the transport switch also requires WebSocket to be enabled on the credential.",
             "context": "For Codex using GLM search through zcode-coding-plan. Observe count differences first, then enable correction based on the results."
@@ -763,6 +765,27 @@
         }
       }
     }
+  },
+  "codex_luna_reserve": {
+    "recovery": {
+      "title": "Try one request after cooldown",
+      "description": "Requires session affinity and a stable session ID. After cooldown, admit one request for this credential and model. Resume normal routing on success."
+    },
+    "enable": {
+      "title": "Allow Luna Reserve",
+      "description": "Allow direct requests for gpt-reserve on eligible personal Plus and Pro accounts. Core checks ordinary and Reserve quota at request time."
+    },
+    "auto": {
+      "title": "Fall back when ordinary quota runs out",
+      "description": "Try gpt-reserve last after all eligible credentials for the original model reach their usage limits and other fallback models fail to deliver. Streams stay on the same model after output starts."
+    },
+    "status": {
+      "standby": "Ordinary quota available",
+      "available": "Reserve available, subject to a check at dispatch",
+      "exhausted": "Reserve exhausted",
+      "unknown": "Availability unconfirmed"
+    },
+    "requested": "Requested model {{model}}"
   },
   "codex_zcode_context_usage": {
     "title": "GLM search context correction",

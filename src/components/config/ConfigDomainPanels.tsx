@@ -105,7 +105,7 @@ function PluginsPanel(props: Props) {
 function CodexPolicyPanel(props: Props) {
   const { t } = useTranslation();
   const action = props.values.codexAbnormalReasoningRetryAction;
-  const isDecisionPage = props.page.id === 'scope' || props.page.id === 'hedging' || props.page.id === 'cache' || props.page.id === 'context';
+  const isDecisionPage = ['scope', 'hedging', 'cache', 'context', 'quota'].includes(props.page.id);
   const hedgingNote = (
     <div className={styles.fieldCondition}>
       <p data-testid="config-hedging-condition" role="status">

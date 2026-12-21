@@ -254,6 +254,27 @@ export const CONFIG_FIELDS = {
     heading: false,
     aliases: ['cache', '缓存', 'ZCode', 'ChatGPT'],
   },
+  codexRateLimitContinuityEnabled: {
+    labelKey: 'codex_luna_reserve.recovery.title',
+    yamlKey: 'codex.rate-limit-continuity.enabled',
+    fullWidth: true,
+    heading: false,
+    aliases: ['429', 'quota', '额度', 'GPT-Reserve', 'Luna'],
+  },
+  codexLunaReserveEnabled: {
+    labelKey: 'codex_luna_reserve.enable.title',
+    yamlKey: 'codex.luna-reserve.enabled',
+    fullWidth: true,
+    heading: false,
+    aliases: ['429', 'quota', '额度', 'GPT-Reserve', 'Luna'],
+  },
+  codexLunaReserveAutoFallback: {
+    labelKey: 'codex_luna_reserve.auto.title',
+    yamlKey: 'codex.luna-reserve.auto-fallback',
+    fullWidth: true,
+    heading: false,
+    aliases: ['429', 'quota', '额度', 'GPT-Reserve', 'Luna'],
+  },
   codexZcodeContextUsage: {
     labelKey: 'codex_zcode_context_usage.title',
     yamlKey: 'codex.zcode-context-usage',
@@ -767,6 +788,14 @@ export const CONFIG_DOMAINS = [
     group: 'features',
     pages: [
       { id: 'cache', fields: ['codexCacheAffinityStrategy'] },
+      {
+        id: 'quota',
+        fields: [
+          'codexRateLimitContinuityEnabled',
+          'codexLunaReserveEnabled',
+          'codexLunaReserveAutoFallback',
+        ],
+      },
       { id: 'context', fields: ['codexZcodeContextUsage'] },
       {
         id: 'outbound',

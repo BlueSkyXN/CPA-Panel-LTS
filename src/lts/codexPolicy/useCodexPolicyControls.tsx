@@ -92,7 +92,11 @@ const ABNORMAL_RETRY_HEDGED_MODE_HINT_KEYS = {
 
 type CodexPolicyFieldId = Extract<
   ConfigFieldId,
-  `codexAbnormalReasoningRetry${string}` | 'codexCacheAffinityStrategy' | 'codexZcodeContextUsage' | `codexOutbound${string}`
+  `codexAbnormalReasoningRetry${string}`
+  | 'codexRateLimitContinuityEnabled'
+  | 'codexLunaReserveEnabled'
+  | 'codexLunaReserveAutoFallback'
+  | 'codexCacheAffinityStrategy' | 'codexZcodeContextUsage' | `codexOutbound${string}`
 >;
 export function useCodexPolicyControls({
   values,
@@ -305,6 +309,33 @@ export function useCodexPolicyControls({
   );
 
   return {
+    codexRateLimitContinuityEnabled: (
+      <ToggleRow
+        title={t('codex_luna_reserve.recovery.title')}
+        description={t('codex_luna_reserve.recovery.description')}
+        checked={values.codexRateLimitContinuityEnabled}
+        disabled={disabled}
+        onChange={(codexRateLimitContinuityEnabled) => onChange({ codexRateLimitContinuityEnabled })}
+      />
+    ),
+    codexLunaReserveEnabled: (
+      <ToggleRow
+        title={t('codex_luna_reserve.enable.title')}
+        description={t('codex_luna_reserve.enable.description')}
+        checked={values.codexLunaReserveEnabled}
+        disabled={disabled}
+        onChange={(codexLunaReserveEnabled) => onChange({ codexLunaReserveEnabled })}
+      />
+    ),
+    codexLunaReserveAutoFallback: (
+      <ToggleRow
+        title={t('codex_luna_reserve.auto.title')}
+        description={t('codex_luna_reserve.auto.description')}
+        checked={values.codexLunaReserveAutoFallback}
+        disabled={disabled || !values.codexLunaReserveEnabled}
+        onChange={(codexLunaReserveAutoFallback) => onChange({ codexLunaReserveAutoFallback })}
+      />
+    ),
     codexZcodeContextUsage: (
       <div data-testid="codex-zcode-context-usage-control">
         <ConfigChoiceGroup
