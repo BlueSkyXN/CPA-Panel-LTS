@@ -144,6 +144,7 @@ export interface CodexRateLimitResetCredits {
 }
 
 export interface CodexUsagePayload {
+  rate_limit_upsell?: { banner_type?: string } | null;
   credits?: { has_credits?: boolean; unlimited?: boolean; balance?: string | number | null } | null;
   user_id?: string;
   userId?: string;
@@ -468,7 +469,10 @@ export interface CodexAnalyticsState {
   fallbackReason?: string | null;
 }
 
+export type CodexReserveStatus = 'standby' | 'available' | 'exhausted' | 'unknown';
+
 export interface CodexQuotaState {
+  reserveStatus?: CodexReserveStatus | null;
   status: 'idle' | 'loading' | 'success' | 'error';
   windows: CodexQuotaWindow[];
   planType?: string | null;

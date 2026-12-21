@@ -934,6 +934,11 @@ def build_codex_quota_usage_payload() -> dict[str, Any]:
         "account_id": "acct-smoke",
         "email": "codex-smoke@example.test",
         "plan_type": "plus",
+        "additional_rate_limits": [{
+            "limit_name": "gpt-reserve",
+            "metered_feature": "base_model_inference",
+            "rate_limit": {"allowed": False, "limit_reached": False},
+        }],
         "rate_limit": {
             "allowed": True,
             "limit_reached": False,
@@ -988,6 +993,7 @@ def build_codex_quota_usage_payload() -> dict[str, Any]:
 
 def build_codex_team_quota_usage_payload() -> dict[str, Any]:
     payload = build_codex_quota_usage_payload()
+    payload.pop("additional_rate_limits")
     payload.update(
         {
             "user_id": "team-user-smoke",
@@ -2893,6 +2899,8 @@ def run_quota_runtime_smoke(page: Any, app_url: str, state: MockCoreState) -> No
     ):
         codex_card.get_by_role("button", name="Click here to refresh quota").click()
     codex_card.get_by_text("Plus", exact=True).wait_for()
+    codex_card.get_by_text("Luna Reserve", exact=True).wait_for()
+    codex_card.get_by_text("Ordinary quota available", exact=True).wait_for()
     codex_card.get_by_text("Manual resets", exact=False).wait_for()
     codex_card.get_by_text("2", exact=True).first.wait_for()
     codex_card.get_by_text("Reset expires", exact=False).wait_for()

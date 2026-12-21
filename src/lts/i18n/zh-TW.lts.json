@@ -680,6 +680,7 @@
         "codex-policy": "Codex 最佳化"
       },
       "pages": {
+        "codex-policy_quota": "額度與備援",
         "codex-policy_cache": "快取最佳化",
         "codex-policy_outbound": "出站策略",
         "codex-policy_context": "上下文計數"
@@ -687,6 +688,7 @@
       "guidance": {
         "pages": {
           "codex-policy": {
+            "quota": "一般額度用盡後，已送出的請求可繼續接收結果。後續請求會重新檢查額度，先前成功的工作階段也一樣。",
             "cache": "協助連續對話重用上游快取，適配 ZCode 等用戶端的請求方式。僅適用於透過 ChatGPT 帳號登入接入的 Codex；使用 API Key 接入的模型不受影響。",
             "outbound": "設定 Codex 請求以什麼方式送往上游。只對透過 ChatGPT 帳號登入接入的 Codex 生效；切換傳輸方式還要求憑據開啟 WebSocket。",
             "context": "適用於 Codex 透過 zcode-coding-plan 使用 GLM 搜尋的情境。先觀察計數差異，再依結果啟用校正。"
@@ -777,6 +779,27 @@
         }
       }
     }
+  },
+  "codex_luna_reserve": {
+    "recovery": {
+      "title": "冷卻後先試一次",
+      "description": "需要開啟工作階段親和性並提供穩定的工作階段 ID。冷卻結束後，同一憑證和模型先放行一個請求，成功後恢復正常調度。"
+    },
+    "enable": {
+      "title": "允許使用 Luna Reserve",
+      "description": "允許直接請求 gpt-reserve。僅限符合資格的個人 Plus 或 Pro 帳號。Core 會在請求時核對一般額度和獨立的備用額度。"
+    },
+    "auto": {
+      "title": "一般額度用盡後自動切換",
+      "description": "原模型的可用憑證都確認額度用盡，且其他備援模型未能傳回結果時，最後嘗試 gpt-reserve。已輸出內容的請求不會切換模型。"
+    },
+    "status": {
+      "standby": "一般額度可用",
+      "available": "備用額度可用，送出請求時複查",
+      "exhausted": "備用額度已用盡",
+      "unknown": "尚未確認可用"
+    },
+    "requested": "原請求模型 {{model}}"
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜尋上下文校正",

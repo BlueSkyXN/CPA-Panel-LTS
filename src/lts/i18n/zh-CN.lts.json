@@ -680,6 +680,7 @@
         "codex-policy": "Codex 优化"
       },
       "pages": {
+        "codex-policy_quota": "额度与回退",
         "codex-policy_cache": "缓存优化",
         "codex-policy_outbound": "出站策略",
         "codex-policy_context": "上下文计数"
@@ -687,6 +688,7 @@
       "guidance": {
         "pages": {
           "codex-policy": {
+            "quota": "常规额度耗尽后，已发出的请求可以继续接收结果。后续请求重新检查额度，之前成功过的会话也一样。",
             "cache": "帮助连续对话复用上游缓存，适配 ZCode 等客户端的请求方式。仅适用于通过 ChatGPT 账号登录接入的 Codex；使用 API Key 接入的模型不受影响。",
             "outbound": "设置 Codex 请求以什么方式发往上游。只对通过 ChatGPT 账号登录接入的 Codex 生效；切换传输方式还要求凭据开启 WebSocket。",
             "context": "用于 Codex 通过 zcode-coding-plan 使用 GLM 搜索的场景。先观察计数差异，再按结果启用校正。"
@@ -777,6 +779,27 @@
         }
       }
     }
+  },
+  "codex_luna_reserve": {
+    "recovery": {
+      "title": "冷却后先试一次",
+      "description": "需要开启会话亲和并提供稳定的会话 ID。冷却到期后，同一凭据和模型先放行一个请求，成功后恢复正常调度。"
+    },
+    "enable": {
+      "title": "允许使用 Luna Reserve",
+      "description": "允许直接请求 gpt-reserve。仅限符合条件的个人 Plus 或 Pro 账号。Core 会在请求时核对常规额度和独立的备用额度。"
+    },
+    "auto": {
+      "title": "常规额度用尽后自动回退",
+      "description": "原模型的可用凭据都确认额度用尽，且其他回退模型未能返回结果时，最后尝试 gpt-reserve。已输出内容的请求不会切换模型。"
+    },
+    "status": {
+      "standby": "常规额度可用",
+      "available": "备用额度可用，发起请求时复核",
+      "exhausted": "备用额度已用尽",
+      "unknown": "尚未确认可用"
+    },
+    "requested": "原请求模型 {{model}}"
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜索上下文校正",

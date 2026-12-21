@@ -84,6 +84,48 @@ features:
       - npm run test:api-client
       - npm run check:lts
 
+  - id: codex-luna-reserve
+    status: lts-maintained
+    reason: Operators opt into Reserve separately from quota recovery and can inspect the reported meter and original request model.
+    routes:
+      - /config
+      - /usage
+      - /quota
+    panel_files:
+      - src/services/api/configFile.ts
+      - src/services/api/apiCall.ts
+      - src/lts/codexPolicy/useCodexPolicyControls.tsx
+      - src/lts/codexPolicy/lunaReserve.test.mjs
+      - src/lts/codexQuota/config.ts
+      - src/lts/codexQuota/reserve.ts
+      - src/lts/i18n/
+      - src/hooks/useVisualConfig.ts
+      - src/types/visualConfig.ts
+      - src/types/quota.ts
+      - src/utils/v8VisualProjection.ts
+      - src/components/config/ConfigDomainPanels.tsx
+      - scripts/smoke-lts-panel.py
+      - src/components/config/configNavigation.ts
+      - src/components/usage/RequestEventsDetailsCard.tsx
+      - src/utils/usage.ts
+      - scripts/smoke-config-editor.py
+    core_endpoints:
+      - /v8/management/config.yaml
+      - /v8/management/requests/api-call
+    required_markers:
+      - codexLunaReserveEnabled
+      - codexLunaReserveAutoFallback
+      - codexRateLimitContinuityEnabled
+      - codex-policy_quota
+      - codexReserveStatus
+      - gpt-reserve
+    validation:
+      - npm run test:config
+      - npm run test:quota
+      - npm run test:usage
+      - npm run smoke:config
+      - npm run check:lts
+
   - id: codex-zcode-context-usage-config
     status: experimental
     reason: Optional native context counting for Codex clients using zcode search keeps client compaction totals separate from full provider usage accounting.

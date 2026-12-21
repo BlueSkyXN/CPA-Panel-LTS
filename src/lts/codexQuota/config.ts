@@ -1,3 +1,4 @@
+import { codexReserveStatus } from './reserve';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { isRecord } from '@/utils/helpers';
 import React from 'react';
@@ -1219,6 +1220,7 @@ const fetchCodexQuota = async (
   rateLimitResetCreditExpiresAt: string | number | null;
   rateLimitResetCredits: CodexRateLimitResetCredit[];
   windows: CodexQuotaWindow[];
+  reserveStatus: CodexQuotaState['reserveStatus'];
   analytics: CodexAnalyticsState | null;
   analyticsError: string | null;
 }> => {
@@ -1307,6 +1309,7 @@ const fetchCodexQuota = async (
 
   return {
     planType: resolvedPlanType,
+    reserveStatus: codexReserveStatus(payload),
     accountEmail,
     subscriptionActiveUntil,
     creditBalance: accountCredits.balance,
@@ -1380,6 +1383,7 @@ const resetCodexQuota = async (
   rateLimitResetCreditExpiresAt: string | number | null;
   rateLimitResetCredits: CodexRateLimitResetCredit[];
   windows: CodexQuotaWindow[];
+  reserveStatus: CodexQuotaState['reserveStatus'];
   analytics: CodexAnalyticsState | null;
   analyticsError: string | null;
 }> => {
@@ -1513,6 +1517,7 @@ const renderCodexItems = (
 
   if (
     planLabel ||
+    quota.reserveStatus ||
     expiryLabel ||
     creditBalance !== null ||
     creditsUnlimited ||
@@ -1530,6 +1535,20 @@ const renderCodexItems = (
           'plan',
           h('span', { className: styleMap.codexPlanLabel }, t('codex_quota.plan_label')),
           h('span', { className: valueClass }, planLabel)
+        )
+      );
+    }
+
+    if (quota.reserveStatus) {
+      planNodes.push(
+        renderCodexPlanItem(
+          'luna-reserve',
+          h('span', { className: styleMap.codexPlanLabel }, 'Luna Reserve'),
+          h(
+            'span',
+            { className: styleMap.codexPlanValue },
+            t(`codex_luna_reserve.status.${quota.reserveStatus}`)
+          )
         )
       );
     }
@@ -1844,6 +1863,7 @@ export const CODEX_CONFIG: QuotaConfig<
     rateLimitResetCreditExpiresAt: string | number | null;
     rateLimitResetCredits: CodexRateLimitResetCredit[];
     windows: CodexQuotaWindow[];
+    reserveStatus: CodexQuotaState['reserveStatus'];
     analytics: CodexAnalyticsState | null;
     analyticsError: string | null;
   }
@@ -1869,6 +1889,7 @@ export const CODEX_CONFIG: QuotaConfig<
   buildSuccessState: (data) => ({
     status: 'success',
     windows: data.windows,
+    reserveStatus: data.reserveStatus,
     planType: data.planType,
     accountEmail: data.accountEmail,
     subscriptionActiveUntil: data.subscriptionActiveUntil,

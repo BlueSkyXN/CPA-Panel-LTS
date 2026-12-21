@@ -190,6 +190,7 @@ const paths: [string, string][] = [
     'desktop-tool-overlay',
     'model-fallback',
     'rate-limit-continuity',
+    'luna-reserve',
     'abnormal-reasoning-retry',
   ].map((key): [string, string] => [`codex.${key}`, `upstream.codex.${key}`]),
   ['codex.compaction', 'client.codex.compaction'],

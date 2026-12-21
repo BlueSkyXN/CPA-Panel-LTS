@@ -354,6 +354,12 @@ function snapshotPayloadSections(
   ) as Record<PayloadDirtyField, string>;
 }
 
+const CODEX_QUOTA_FIELDS = [
+  ['codexRateLimitContinuityEnabled', 'rate-limit-continuity', 'enabled'],
+  ['codexLunaReserveEnabled', 'luna-reserve', 'enabled'],
+  ['codexLunaReserveAutoFallback', 'luna-reserve', 'auto-fallback'],
+] as const;
+
 // codex.outbound visual fields: [field, YAML key under codex.outbound, accepted-value check].
 const CODEX_OUTBOUND_FIELDS: ReadonlyArray<
   readonly [
@@ -1923,6 +1929,7 @@ function getNextDirtyFields(
       'codexHeaderUserAgent',
       'codexHeaderBetaFeatures',
       'codexOptimizeMultiAgentV2',
+      ...CODEX_QUOTA_FIELDS.map(([field]) => field),
       'codexIdentityConfuse',
       'codexZcodeContextUsage',
       'codexCacheAffinityStrategy',
@@ -2413,6 +2420,15 @@ export function useVisualConfig() {
           prefix: compactText('summary-prefix'),
         },
         codexOptimizeMultiAgentV2: readConfigBoolean(codex?.['optimize-multi-agent-v2']),
+        codexRateLimitContinuityEnabled: readConfigBoolean(
+          asRecord(codex?.['rate-limit-continuity'])?.['enabled']
+        ),
+        codexLunaReserveEnabled: readConfigBoolean(
+          asRecord(codex?.['luna-reserve'])?.['enabled']
+        ),
+        codexLunaReserveAutoFallback: readConfigBoolean(
+          asRecord(codex?.['luna-reserve'])?.['auto-fallback']
+        ),
         codexIdentityConfuse: readConfigBoolean(codex?.['identity-confuse']),
         codexZcodeContextUsage: readZcodeContextUsage(codex?.['zcode-context-usage']),
         codexCacheAffinityStrategy: readCodexCacheAffinity(codex?.['cache-affinity']),
@@ -2924,17 +2940,19 @@ export function useVisualConfig() {
 
         const abnormalReasoningRetryDirty = hasCodexAbnormalReasoningRetryDirtyFields(dirtyFields);
         const outboundDirty = CODEX_OUTBOUND_FIELDS.some(([field]) => dirtyFields.has(field));
+        const quotaChanges = CODEX_QUOTA_FIELDS.filter(([field]) => dirtyFields.has(field));
         const contextUsageDirty = dirtyFields.has('codexZcodeContextUsage');
         const codexDirty =
           dirtyFields.has('codexCompaction') ||
           dirtyFields.has('codexOptimizeMultiAgentV2') ||
           dirtyFields.has('codexIdentityConfuse') ||
           dirtyFields.has('codexCacheAffinityStrategy') ||
+          quotaChanges.length > 0 ||
           contextUsageDirty ||
           outboundDirty ||
           abnormalReasoningRetryDirty;
         if (codexDirty) {
-          if (contextUsageDirty) {
+          if (contextUsageDirty || quotaChanges.length > 0) {
             const codexNode = doc.getIn(['codex'], true);
             if (
               codexNode &&
@@ -2958,6 +2976,14 @@ export function useVisualConfig() {
             throw new VisualConfigApplyError('visual_apply_failed');
           }
           ensureMapInDoc(doc, ['codex']);
+          for (const [field, parent, key] of quotaChanges) {
+            const node = doc.getIn(['codex', parent], true);
+            if (node && !isMap(node) && !(isScalar(node) && node.value == null)) {
+              throw new VisualConfigApplyError('visual_apply_failed');
+            }
+            ensureMapInDoc(doc, ['codex', parent]);
+            setBooleanInDoc(doc, ['codex', parent, key], values[field]);
+          }
           if (contextUsageDirty) {
             if (!isZcodeContextUsageMode(values.codexZcodeContextUsage)) {
               throw new VisualConfigApplyError('visual_apply_failed');
