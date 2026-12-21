@@ -3561,6 +3561,7 @@
   },
   "plugin_quota": {
     "ollama": {
+      "details": "Quota and usage details",
       "usage_unavailable": "Seven-day usage is temporarily unavailable.",
       "included_balance": "Included balance",
       "included_allowance": "Monthly allowance",

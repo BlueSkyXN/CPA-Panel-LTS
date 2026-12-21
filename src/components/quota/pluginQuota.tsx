@@ -1,4 +1,5 @@
 import type { AntigravityQuotaBucket, PluginQuotaState } from '@/types';
+import { IconChevronDown, IconInfo } from '@/components/ui/icons';
 import type { QuotaConfig } from './quotaConfigs';
 import { fetchPluginQuota, type PluginQuotaData } from '@/services/api/pluginQuota';
 import { isPluginQuotaFile, isDisabledAuthFile } from '@/utils/quota';
@@ -70,7 +71,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
       minute: '2-digit',
     });
     const copilot = quota.groups.some((group) => group.id === 'copilot-usage');
-    const ollama = quota.summary.some((metric) => metric.key === 'ollama_purchased_balance');
+    const ollama = quota.summary.some((metric) => metric.key.startsWith('ollama_'));
+    const balance =
+      quota.summary.find((metric) => metric.key === 'ollama_included_balance') ??
+      quota.summary.find((metric) => metric.key === 'ollama_purchased_balance');
+    const details = ollama ? quota.summary.filter((metric) => metric !== balance) : [];
     const missingOllamaUsage =
       ollama && !quota.summary.some((metric) => metric.key === 'ollama_requests_7d');
     const renderReset = (date: Date) => (
@@ -79,17 +84,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
       </time>
     );
 
-    return (
-      <div className={styles.content}>
-        {plan && (
-          <div className={styles.plan}>
-            <span>{t('plugin_quota.plan_label')}</span>
-            <span className={styles.planValue}>{plan}</span>
-          </div>
-        )}
-        {quota.summary.length > 0 && (
+    const renderSummary = (metrics: PluginQuotaState['summary']) => {
+      return (
+        metrics.length > 0 && (
           <div className={styles.summary}>
-            {quota.summary.map((metric) => {
+            {metrics.map((metric) => {
               const copilotMetric =
                 copilot && metric.key.endsWith('_remaining')
                   ? COPILOT_BUCKETS.get(metric.key.slice(0, -'_remaining'.length))
@@ -131,10 +130,19 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
               );
             })}
           </div>
+        )
+      );
+    };
+
+    return (
+      <div className={ollama ? `${styles.content} ${styles.ollama}` : styles.content}>
+        {plan && (
+          <div className={styles.plan}>
+            <span>{t('plugin_quota.plan_label')}</span>
+            <span className={styles.planValue}>{plan}</span>
+          </div>
         )}
-        {missingOllamaUsage && (
-          <div className={styles.empty}>{t('plugin_quota.ollama.usage_unavailable')}</div>
-        )}
+        {ollama ? balance && renderSummary([balance]) : renderSummary(quota.summary)}
         {!plan && !quota.summary.length && !quota.groups.length && (
           <div className={styles.empty}>{t('plugin_quota.empty_data')}</div>
         )}
@@ -151,9 +159,11 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
               : null;
           return (
             <div key={group.id} className={styles.group}>
-              <div className={styles.groupTitle}>
-                {isCopilot ? t('plugin_quota.copilot.usage') : group.label}
-              </div>
+              {(!isOllama || group.label !== 'Ollama Cloud') && (
+                <div className={styles.groupTitle}>
+                  {isCopilot ? t('plugin_quota.copilot.usage') : group.label}
+                </div>
+              )}
               {group.description && <p className={styles.description}>{group.description}</p>}
               {group.buckets.map((bucket) => {
                 const definition =
@@ -210,6 +220,19 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
             </div>
           );
         })}
+        {(details.length > 0 || missingOllamaUsage) && (
+          <details className={styles.usageDetails}>
+            <summary>
+              <IconInfo size={13} aria-hidden="true" />
+              {t('plugin_quota.ollama.details')}
+              <IconChevronDown size={14} className={styles.chevron} aria-hidden="true" />
+            </summary>
+            {renderSummary(details)}
+            {missingOllamaUsage && (
+              <div className={styles.empty}>{t('plugin_quota.ollama.usage_unavailable')}</div>
+            )}
+          </details>
+        )}
       </div>
     );
   },
