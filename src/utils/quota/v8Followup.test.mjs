@@ -431,6 +431,24 @@ test('Ollama quota keeps balances without usage and shows small dollar amounts a
     {key: 'ollama_usage_usd_7d', label: 'Usage', value: 0.0001234, format: 'currency', currency: 'USD'}]);
   assert.ok(complete.includes('0.0001234'));
   assert.ok(!complete.includes(t('plugin_quota.ollama.usage_unavailable')));
+  const withPlan = render([
+    balance,
+    { ...balance, key: 'ollama_included_balance', value: 12.5 },
+    { ...balance, key: 'ollama_included_allowance', value: 30 },
+    { key: 'ollama_requests_7d', label: 'Requests', value: 42 },
+    { key: 'ollama_input_tokens_7d', label: 'Input', value: 123 },
+  ]);
+  const [visible, disclosure] = withPlan.split('<details');
+  assert.ok(visible.includes(t('plugin_quota.ollama.included_balance')));
+  assert.ok(visible.includes('role="meter"'));
+  assert.ok(!visible.includes('Ollama Cloud'));
+  assert.doesNotMatch(disclosure.split('>')[0], /\bopen\b/);
+  assert.ok(disclosure.includes(t('plugin_quota.ollama.details')));
+  for (const key of ['included_allowance', 'purchased_balance', 'requests_7d', 'input_tokens_7d']) {
+    const label = t(`plugin_quota.ollama.${key}`);
+    assert.ok(!visible.includes(label));
+    assert.ok(disclosure.includes(label));
+  }
 });
 
 test('Google AI Ultra parses proto3 zero quotas, normalizes client version, and keeps built-in quota priority', async () => {

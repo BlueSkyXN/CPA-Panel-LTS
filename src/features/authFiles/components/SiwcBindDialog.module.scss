@@ -1,0 +1,940 @@
+// Layout, sizing and rhythm follow upstream's OAuthFlowDialog shell (the provider-gallery
+// redesign behind its SIWC dialog). Colors stay on LTS theme tokens: upstream's navy is a
+// sponsor accent, not a primary, so nothing here hardcodes it.
+@use '../../../styles/mixins' as *;
+
+$mono: $font-mono;
+
+/* ---------- shell: local overrides of the shared modal ---------- */
+.dialog {
+  // Neutral surface tints. Upstream separates blocks through its paper palette; LTS themes
+  // are flat white or flat dark, so the tints are derived from text color and stay visible
+  // in every theme instead of depending on --bg-secondary.
+  --siwc-block: color-mix(in srgb, var(--text-primary) 6%, var(--bg-primary));
+  --siwc-block-strong: color-mix(in srgb, var(--text-primary) 9%, var(--bg-primary));
+  --siwc-footer: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary));
+
+  border-radius: 18px;
+  transform-origin: 50% 45%;
+
+  :global(.modal-header) {
+    padding: 22px 64px 6px 24px;
+    border-bottom: 0;
+  }
+
+  :global(.modal-body) {
+    padding: 14px 24px 24px;
+    max-height: 70vh;
+  }
+
+  :global(.modal-footer) {
+    display: block;
+    padding: 0;
+    border-top: 1px solid var(--border-color);
+    background: var(--siwc-footer);
+  }
+
+  // The shared modal stretches footer buttons on mobile; the status bar keeps its own shape.
+  :global(.modal-footer .btn) {
+    width: auto;
+  }
+
+  /* Pills: a solid primary, an outlined secondary on a tinted block, and a quiet ghost. */
+  :global(.btn) {
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: $radius-full;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
+      background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
+      border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
+      box-shadow var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
+      color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+    &:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  :global(.btn-primary) {
+    border-color: transparent;
+    background: var(--primary-button-bg);
+    color: var(--primary-contrast);
+  }
+
+  :global(.btn-secondary) {
+    border-color: var(--border-primary);
+    background: var(--siwc-block);
+    color: var(--text-primary);
+  }
+
+  :global(.btn-ghost) {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+}
+
+.dialog:global(.modal-entering) {
+  animation: siwc-dialog-in 280ms var(--ease-out-strong, ease-out) both;
+}
+
+.dialog:global(.modal-closing) {
+  animation: siwc-dialog-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dialog :global(.btn-primary:hover:not(:disabled)) {
+    border-color: transparent;
+    background: var(--primary-button-bg-hover);
+    box-shadow: 0 10px 22px -10px color-mix(in srgb, var(--primary-button-bg) 45%, transparent);
+  }
+
+  .dialog :global(.btn-secondary:hover:not(:disabled)) {
+    border-color: var(--border-hover);
+    background: var(--siwc-block-strong);
+    color: var(--text-primary);
+  }
+
+  .dialog :global(.btn-ghost:hover:not(:disabled)) {
+    background: var(--siwc-block-strong);
+    color: var(--text-primary);
+  }
+}
+
+@keyframes siwc-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes siwc-dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* ---------- brand heading ---------- */
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.headingText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.headingTitle {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headingCaption {
+  font-family: $mono;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-tertiary);
+}
+
+/* ---------- view / stacks ---------- */
+.view {
+  animation: siwc-view-in 220ms var(--ease-out-strong, ease-out) 60ms backwards;
+}
+
+@keyframes siwc-view-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.alert {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--viz-failure) 28%, transparent);
+  background: color-mix(in srgb, var(--viz-failure) 8%, transparent);
+  color: color-mix(in srgb, var(--viz-failure) 82%, var(--text-primary));
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- credential picker: native radios styled as tappable rows ---------- */
+.picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-family: $mono;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+// Rows share one rounded container with hairline dividers: quieter than a stack of cards.
+.options {
+  display: flex;
+  flex-direction: column;
+  max-height: 264px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-primary);
+  overscroll-behavior: contain;
+}
+
+.option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition: background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+  & + & {
+    border-top: 1px solid var(--border-color);
+  }
+
+  &[data-checked] {
+    background: var(--siwc-block);
+  }
+
+  &:has(.radioInput:focus-visible) {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+    border-radius: 12px;
+  }
+}
+
+// Visually hidden, but keeps the native radio's keyboard and screen-reader semantics.
+.radioInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.radio {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-primary);
+  border-radius: $radius-full;
+  background: var(--bg-primary);
+  transition: border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: $radius-full;
+    background: var(--primary-color);
+    opacity: 0;
+    transform: scale(0.5);
+    transition:
+      opacity var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
+      transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
+  }
+}
+
+.option[data-checked] .radio {
+  border-color: var(--primary-color);
+
+  &::after {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionName {
+  font-family: $mono;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--text-primary);
+  @include text-ellipsis;
+}
+
+.optionMeta {
+  font-family: $mono;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-tertiary);
+  @include text-ellipsis;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .option:not([data-checked]):hover {
+    background: color-mix(in srgb, var(--siwc-block) 60%, var(--bg-primary));
+  }
+
+  .option:hover .radio {
+    border-color: var(--border-hover);
+  }
+
+  .option[data-checked]:hover .radio {
+    border-color: var(--primary-color);
+  }
+}
+
+.skeletonRow {
+  display: block;
+  height: 52px;
+  background:
+    linear-gradient(
+      90deg,
+      var(--bg-primary) 0%,
+      color-mix(in srgb, var(--siwc-block) 50%, var(--bg-primary)) 50%,
+      var(--bg-primary) 100%
+    );
+  background-size: 200% 100%;
+  animation: siwc-skeleton 1.2s linear infinite;
+
+  & + & {
+    border-top: 1px solid var(--border-color);
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 16px;
+  border: 1px dashed var(--border-color);
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+/* ---------- locked target summary ---------- */
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--siwc-block);
+}
+
+.summaryLabel {
+  flex-shrink: 0;
+  font-family: $mono;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.summaryName {
+  flex: 1;
+  min-width: 0;
+  font-family: $mono;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  @include text-ellipsis;
+}
+
+.summaryMeta {
+  flex-shrink: 0;
+  font-family: $mono;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.badge {
+  --siwc-tone: var(--text-quaternary);
+
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--siwc-tone) 26%, transparent);
+  border-radius: $radius-full;
+  background: color-mix(in srgb, var(--siwc-tone) 9%, transparent);
+  font-family: $mono;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--text-secondary);
+
+  &[data-status='active'] {
+    --siwc-tone: var(--viz-success);
+    color: color-mix(in srgb, var(--viz-success) 78%, var(--text-primary));
+  }
+
+  &[data-status='invalid'] {
+    --siwc-tone: var(--error-color);
+    color: color-mix(in srgb, var(--error-color) 78%, var(--text-primary));
+  }
+
+  &[data-status='bound'] {
+    --siwc-tone: var(--amber-color);
+    color: color-mix(in srgb, var(--amber-color) 72%, var(--text-primary));
+  }
+
+  &[data-status='unbound'] {
+    color: var(--text-tertiary);
+  }
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--siwc-tone);
+}
+
+/* ---------- LTS-only: the enable switch ---------- */
+.setting {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--siwc-block);
+}
+
+.settingText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settingLabel {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.settingHint {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-tertiary);
+}
+
+/* ---------- steps with a rail ---------- */
+.steps {
+  counter-reset: siwc-step;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  counter-increment: siwc-step;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 20px;
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 10.5px;
+    top: 28px;
+    bottom: 6px;
+    width: 1px;
+    background: var(--border-color);
+  }
+}
+
+.stepIndex {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-primary);
+  border-radius: $radius-full;
+  background: var(--bg-primary);
+  font-family: $mono;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-secondary);
+
+  &::before {
+    content: counter(siwc-step);
+  }
+}
+
+.stepBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.stepHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.stepTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.stepHint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- authorization link field ---------- */
+.urlField {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  min-width: 0;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--siwc-block);
+}
+
+.urlText {
+  flex: 1;
+  min-width: 0;
+  font-family: $mono;
+  font-size: 12px;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.urlHost {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.urlRest {
+  color: var(--text-tertiary);
+}
+
+.urlSkeleton {
+  flex: 1;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: $radius-full;
+  background:
+    linear-gradient(
+      90deg,
+      var(--siwc-block) 0%,
+      color-mix(in srgb, var(--siwc-block-strong) 40%, var(--bg-primary)) 50%,
+      var(--siwc-block) 100%
+    );
+  background-size: 200% 100%;
+  animation: siwc-skeleton 1.2s linear infinite;
+}
+
+@keyframes siwc-skeleton {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.copyButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: $radius-md;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
+    background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
+    color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &[data-copied='true'] {
+    color: var(--viz-success);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .copyButton:hover {
+    background: var(--siwc-block-strong);
+    color: var(--text-primary);
+  }
+
+  .copyButton[data-copied='true']:hover {
+    color: var(--viz-success);
+  }
+}
+
+// Copy and check glyphs are stacked; the active one fades in with a slight scale.
+.copyGlyphs {
+  position: relative;
+  display: grid;
+  width: 14px;
+  height: 14px;
+
+  > svg {
+    grid-area: 1 / 1;
+    transition:
+      opacity var(--dur-press, 160ms) var(--ease-out-strong, ease-out),
+      transform var(--dur-press, 160ms) var(--ease-out-strong, ease-out);
+  }
+}
+
+.checkGlyph {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.copyButton[data-copied='true'] .copyGlyph {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+.copyButton[data-copied='true'] .checkGlyph {
+  opacity: 1;
+  transform: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- callback ---------- */
+.callbackRow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+
+  .btn {
+    flex-shrink: 0;
+  }
+}
+
+.callbackInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-family: $mono;
+  font-size: 12px;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
+.feedbackError,
+.feedbackSuccess {
+  margin: -2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.feedbackError {
+  color: var(--viz-failure);
+}
+
+.feedbackSuccess {
+  color: var(--viz-success);
+}
+
+/* ---------- live status bar (modal footer) ---------- */
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px 8px 24px;
+}
+
+.statusText {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  font-family: $mono;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+.statusLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.statusDot {
+  position: relative;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+
+  // A breathing ring while polling: the system is waiting, not stuck.
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    opacity: 0;
+    animation: siwc-ring 1.8s var(--ease-out-strong, ease-out) infinite;
+  }
+}
+
+@keyframes siwc-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.5);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.spinning {
+  flex-shrink: 0;
+  animation: siwc-spin 0.8s linear infinite;
+}
+
+@keyframes siwc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- success ---------- */
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0 2px;
+  text-align: center;
+}
+
+.successMark {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 8px;
+  overflow: visible;
+}
+
+.successRing {
+  fill: color-mix(in srgb, var(--viz-success) 12%, transparent);
+  stroke: color-mix(in srgb, var(--viz-success) 55%, transparent);
+  stroke-width: 1.5;
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: siwc-ring-in 320ms var(--ease-out-strong, ease-out) backwards;
+}
+
+.successCheck {
+  fill: none;
+  stroke: var(--viz-success);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 34;
+  stroke-dashoffset: 0;
+  animation: siwc-check-draw 360ms var(--ease-out-strong, ease-out) 160ms backwards;
+}
+
+@keyframes siwc-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes siwc-check-draw {
+  from {
+    stroke-dashoffset: 34;
+  }
+}
+
+.resultTitle {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.resultHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@media (max-width: $breakpoint-mobile) {
+  .callbackRow {
+    flex-direction: column;
+
+    .btn {
+      width: 100%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view,
+  .successRing,
+  .successCheck,
+  .urlSkeleton,
+  .skeletonRow,
+  .statusDot::after {
+    animation: none;
+  }
+
+  .option,
+  .radio,
+  .radio::after {
+    transition: none;
+  }
+
+  .spinning {
+    animation-duration: 1.6s;
+  }
+}

@@ -3561,6 +3561,7 @@
   },
   "plugin_quota": {
     "ollama": {
+      "details": "Quota and usage details",
       "usage_unavailable": "Seven-day usage is temporarily unavailable.",
       "included_balance": "Included balance",
       "included_allowance": "Monthly allowance",
@@ -3604,6 +3605,13 @@
   },
   "siwc": {
     "enable": "Use SIWC",
+    "enable_hint": "When on, requests from non-Codex clients on this credential use the Sign in with ChatGPT channel. Codex clients are unaffected.",
+    "caption": "Browser authorization",
+    "section_auth": "Authorization",
+    "rebind": "Re-authorize",
+    "invalid": "Invalid",
+    "bound_hint": "Re-authorizing replaces the current binding. The credential and its Codex sign-in stay unchanged.",
+    "copied": "Copied",
     "toggle_failed": "Could not update SIWC. Refresh and try again.",
     "title": "Bind SIWC",
     "bind": "Bind SIWC",

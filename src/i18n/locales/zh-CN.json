@@ -3559,6 +3559,7 @@
   },
   "plugin_quota": {
     "ollama": {
+      "details": "额度与用量详情",
       "usage_unavailable": "近 7 天用量暂时无法获取。",
       "included_balance": "套餐余额",
       "included_allowance": "每月套餐额度",
@@ -3602,6 +3603,13 @@
   },
   "siwc": {
     "enable": "使用 SIWC",
+    "enable_hint": "开启后，此凭证上非 Codex 客户端的请求改走 Sign in with ChatGPT 通道，Codex 客户端不受影响。",
+    "caption": "浏览器授权",
+    "section_auth": "授权",
+    "rebind": "重新授权",
+    "invalid": "已失效",
+    "bound_hint": "重新授权会替换当前绑定，凭证本身和它的 Codex 登录不受影响。",
+    "copied": "已复制",
     "toggle_failed": "SIWC 更新失败，请刷新后重试。",
     "title": "绑定 SIWC",
     "bind": "绑定 SIWC",
