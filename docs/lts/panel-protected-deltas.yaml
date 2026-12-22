@@ -6,6 +6,12 @@ maintenance_model:
   release_asset: management.html
 
 protected_deltas:
+  - id: live-requests
+    reason: Keep local in-flight observation independent of historical usage and Flow admission controls.
+    must_keep:
+      - /analytics/live-requests with visible-instance polling, pause, retry and unsupported states
+      - one row per Manager operation and separate active attempt counts per account
+      - distinct stream delivery, reasoning and answer timings with missing observations preserved
   - id: resource-diagnostics
     reason: Keep local eligibility and Flow observations distinct from live dispatch and credential policy edits.
     must_keep:

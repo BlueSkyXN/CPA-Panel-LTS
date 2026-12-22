@@ -57,6 +57,77 @@
     "placeholder": "留空时使用模板内容",
     "reset": "恢复默认"
   },
+  "live_requests": {
+    "title": "实时请求",
+    "description": "查看当前实例中尚未结束的请求。暂停只停止刷新页面，不影响请求执行。",
+    "pause": "暂停",
+    "resume": "继续刷新",
+    "refresh": "刷新",
+    "sampled": "采样时间",
+    "status": {
+      "live": "约每 2 秒刷新",
+      "loading": "正在读取请求…",
+      "paused": "已暂停刷新",
+      "hidden": "页面不可见，已暂停刷新",
+      "offline": "实例连接已断开",
+      "stopped": "自动刷新已停止"
+    },
+    "scope": "统计口径",
+    "measurements": "每行跟踪一次 Core 操作，尝试次数按执行器调用计。首包耗时从操作开始算到 Core 转发首个非空流式数据块，字节数按转发的数据块累计。TTFT 和 TTFA 从本次上游尝试开始计时，分别记录首次推理内容和首次可见回答。只显示已测得的时间。",
+    "reasoning": "首次推理内容",
+    "answer": "首次可见回答",
+    "error": {
+      "unsupported": "此实例未提供实时请求。请检查 Core 版本和运行模式后刷新。",
+      "failed": "读取实时请求失败。请检查连接后刷新。",
+      "invalid": "无法读取这份快照。请检查 Core 与面板版本是否兼容，然后刷新。"
+    },
+    "metrics": {
+      "total": "进行中",
+      "queued": "排队中",
+      "streaming": "流式输出中",
+      "retrying": "重试中",
+      "active_accounts": "活跃账号"
+    },
+    "partial": "汇总涵盖全部请求。列表显示耗时最长的 {{rows}} / {{total}} 个请求和并发最高的 {{accounts}} / {{active}} 个账号。",
+    "empty": "当前没有进行中的请求。",
+    "requests": "请求进度",
+    "concurrency": "账号并发",
+    "concurrency_hint": "只统计已分配给账号、正在等待响应或接收流式输出的执行尝试。",
+    "no_accounts": "当前无账号占用。",
+    "columns": {
+      "route": "请求模型与上游目标",
+      "stage": "阶段与总耗时",
+      "account": "账号与尝试",
+      "output": "输出与计时"
+    },
+    "operation": {
+      "execute": "非流式",
+      "stream": "流式",
+      "count": "计数"
+    },
+    "stage": {
+      "selecting": "选择账号",
+      "queued": "排队中",
+      "waiting": "等待响应",
+      "streaming": "流式输出中",
+      "retrying": "重试中"
+    },
+    "start": "开始",
+    "attempts": "尝试次数",
+    "account_changed": "已切换账号",
+    "model_changed": "已切换模型",
+    "model_fallback": "已回退到备用模型",
+    "unassigned": "尚未分配账号",
+    "first_byte": "首包耗时",
+    "last_activity": "距上次输出",
+    "observation": {
+      "long": "总耗时较长",
+      "quiet": "较长时间无输出",
+      "hint": "当前未处于流式输出阶段的请求总耗时达到 {{seconds}} 秒，或流式输出间隔达到该时长时会显示提示。提示仅依据当前采样，不能据此判定故障。"
+    },
+    "unknown": "未知",
+    "diagnostics": "查看诊断"
+  },
   "resource_diagnostics": {
     "view": {
       "title": "资源与路由",

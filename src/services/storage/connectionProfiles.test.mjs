@@ -170,7 +170,7 @@ test('top-level page routes survive session path restoration', async () => {
       .filter((path) => path && path !== '/')
   );
   assert.ok(pages.has('/usage'), [...pages]);
-  for (const path of ['/flow-control', '/analytics', '/analytics/observability', '/analytics/resources', '/analytics/flow', '/analytics/flow/config']) {
+  for (const path of ['/flow-control', '/analytics', '/analytics/observability', '/analytics/live-requests', '/analytics/resources', '/analytics/flow', '/analytics/flow/config']) {
     assert.equal(lifecycle.safeSessionPath(path), path, `${path} is not restorable`);
   }
   for (const path of pages) {
