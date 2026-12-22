@@ -89,6 +89,7 @@ test('read-only usage POST queries neither block a switch nor become frozen writ
     '/usage/query/analytics',
     '/usage/query/export',
     '/cache-diagnostics/session',
+    '/resource-diagnostics',
     '/flow-control/preview',
     '/flow-control/migration-preview',
     '/proxy-url/test',

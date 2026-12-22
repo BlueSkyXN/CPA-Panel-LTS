@@ -6,6 +6,13 @@ maintenance_model:
   release_asset: management.html
 
 protected_deltas:
+  - id: resource-diagnostics
+    reason: Keep local eligibility and Flow observations distinct from live dispatch and credential policy edits.
+    must_keep:
+      - /analytics/resources with separate model and account views and an explicit unsupported state
+      - read-only /v0/management/resource-diagnostics with opaque caller references
+      - revision-bound /v8/management/config/access/resource-allowlists writes and readback
+      - explicit distinction between shared resources, allowlists and deny-all lists
   - id: cache-request-diagnostics
     reason: Cache evidence must keep field presence, instance ownership and attempt identity across updates.
     must_keep:

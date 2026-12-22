@@ -27,6 +27,7 @@ re-reads before every write. Panel never writes configuration through `/v0/manag
 | Source / visual YAML editor, Flow page | `GET` / `PUT /config.yaml` | ETag of the reviewed `GET /config.yaml`. After 412/428, keep the draft and review a new diff before issuing another PUT. |
 | Client API keys | `GET` / `PUT /config/access/api-keys` | ETag of the same node read |
 | OAuth channel model policy | `GET` / `PUT /config.yaml` (`oauth.model-policy` subtree after probing `/v0/management/oauth-model-policy`) | ETag of the `GET /config.yaml` snapshot; policy changes and moving excluded rules use one PUT |
+| Client resource access | `GET` / `PUT /config/access/resource-allowlists` | Strong ETag of the same node read, including a missing node with a revision. Re-read after saving. |
 | OAuth excluded models / model alias | `GET` / `PUT /config/oauth/excluded-models`, `/config/oauth/model-alias` | ETag of the same node read (writes serialized per map) |
 | Ampcode (LTS) | `GET` / `PUT /config/ampcode` (single PUT of the whole node) | ETag of the editor's node read |
 | Plugin enabled / plugin config | `PUT /config/plugins/configs/{id}/enabled`, `GET` / `PUT /config/plugins/configs/{id}` | node read (config) / fresh revision (independent scalar) |
@@ -87,6 +88,7 @@ or identifies the missing source when there is no prior snapshot.
 | Full usage statistics | `/usage`, `/usage/export`, `/usage/import` | LTS protected; no v8 route |
 | Usage query workspace | `/usage/query/capabilities`, `/summary`, `/details`, `/pricing`, `/analytics`, `/export` | no v8 route |
 | Cache & request diagnostics | `GET /cache-diagnostics/capabilities`, `GET /cache-diagnostics/traces`, `GET /cache-diagnostics/requests/:id`, `POST /cache-diagnostics/session` | LTS-only bounded diagnostics and session affinity lookup; no v8 route |
+| Resource diagnostics | `POST /resource-diagnostics` | Read-only local eligibility, model and credential health, applied Flow rules and opaque client Key references. The editor sends `{"view":"directory"}` with the reviewed v8 node's `If-Match` and verifies the returned ETag. No upstream calls. |
 | Old-Core usage probe | `GET /usage-statistics-enabled` (read only) | probe only; no write |
 | Flow control V3 | `/flow-control` and its `/events`, `/summary`, `/details`, `/preview`, `/migration-preview` subroutes | The Panel reads SSE events with `fetch` via `computeLtsExtensionApiUrl` and requests rule explanations through `/preview`. Core also exposes `GET /flow-control/explain` for other clients. |
 | Plugin readiness | `GET /plugins/:id/readiness` | no v8 route |
@@ -97,7 +99,7 @@ or identifies the missing source when there is no prior snapshot.
 | Home runtime probe | `GET /nodes` | Home control-plane, not a Core v8 route |
 | Legacy-backend diagnosis | `GET /v0/management/config` via a bare axios call | only after v8 `/config.yaml` returns 404; never used as data |
 
-Read-only `POST` endpoints in `src/services/api/client.ts` (`READ_ONLY_USAGE_POSTS`: `/usage/query/{summary,details,pricing,analytics,export}`, `/cache-diagnostics/session`, `/flow-control/{preview,migration-preview}`, `/proxy-url/test`) do not count as active mutations during instance switching.
+Read-only `POST` endpoints in `src/services/api/client.ts` (`READ_ONLY_USAGE_POSTS`: `/usage/query/{summary,details,pricing,analytics,export}`, `/cache-diagnostics/session`, `/resource-diagnostics`, `/flow-control/{preview,migration-preview}`, `/proxy-url/test`) do not count as active mutations during instance switching.
 
 ## Known gaps / risks
 
