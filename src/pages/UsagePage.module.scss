@@ -2790,3 +2790,347 @@
 .cacheStateGroups > div {
   flex: 1 1 100%;
 }
+
+.eventHeading,
+.eventTableBar,
+.eventTableTools,
+.eventAnalysisButtons,
+.eventCounts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.eventHeading .pageTitle {
+  font-size: 22px;
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--border-color);
+}
+
+.eventMenu {
+  position: relative;
+}
+
+.eventMenuPanel {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 41;
+  display: grid;
+  width: min(260px, calc(100vw - 64px));
+  gap: 4px;
+  padding: 8px;
+  background: var(--table-sticky-bg);
+  border: 1px solid var(--border-color);
+  border-radius: $radius-md;
+  box-shadow: var(--shadow-lg);
+
+  > span {
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  :global(.btn) {
+    justify-content: flex-start;
+    text-align: start;
+    white-space: normal;
+  }
+}
+
+.eventTableTools {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.eventFilterActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.eventQuickFilters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+
+  .eventFilterActions > :global(.btn) {
+    height: 34px;
+    min-height: 34px;
+  }
+
+  .requestEventsSelect button {
+    height: 34px;
+  }
+}
+
+.eventAdvanced {
+  padding: 12px 0 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--border-color);
+
+  > strong {
+    display: block;
+    margin-top: 16px;
+    font-size: 13px;
+  }
+}
+
+.eventTableBar {
+  margin-block: 12px 10px;
+  justify-content: space-between;
+}
+
+.eventCounts {
+  margin-right: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+}
+
+.eventAnalysisButtons {
+  gap: 0;
+  :global(.btn[aria-expanded='true']) {
+    background: var(--bg-tertiary);
+    color: var(--primary-color);
+  }
+}
+
+.eventViewSelect {
+  width: 135px;
+}
+
+.metricHint {
+  order: 1;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.requestEventsWorkspace {
+  gap: 12px;
+
+  :global(.card) {
+    padding: 14px 16px;
+    min-width: 0;
+  }
+
+  :global(.btn > span) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .eventDisclosures {
+    margin-top: 8px;
+  }
+
+  .eventFilterTag {
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    max-width: 100%;
+  }
+
+  .eventAnalysisButtons,
+  .eventQuickFilters {
+    :global(.btn[aria-expanded='true']) svg {
+      transform: rotate(180deg);
+    }
+  }
+
+  .requestEventsTable {
+    th,
+    td {
+      padding: 6px 10px;
+    }
+
+    th {
+      height: 34px;
+      color: var(--text-secondary);
+    }
+
+    .durationCell {
+      text-align: right;
+    }
+
+    .modelCell {
+      min-width: 92px;
+    }
+
+    .requestModel {
+      max-width: 175px;
+    }
+
+    .requestEventsSourceCell {
+      min-width: 178px;
+      max-width: 240px;
+    }
+
+    .requestEventsTokenHeader,
+    .requestEventsTokenCell,
+    .requestEventsCostCell,
+    .requestEventsCostHeader {
+      min-width: 86px;
+    }
+
+    td.requestEventsCostCell[data-request-cost-tone] {
+      color: var(--text-primary);
+      font-weight: 400;
+    }
+
+    td.requestEventsCostCell:is([data-request-cost-tone='inactive'], [data-request-cost-tone='unavailable']) {
+      color: var(--text-secondary);
+    }
+
+    td[data-cache-rate-tone] {
+      background: transparent;
+      color: var(--text-primary);
+
+      small {
+        color: var(--request-events-token-color);
+        font-weight: 600;
+      }
+    }
+
+    .requestEventsTokenValue {
+      font-weight: 400;
+      &[data-zero='true'] {
+        color: var(--text-tertiary);
+      }
+    }
+
+    .requestEventsEffortMax,
+    .requestEventsEffortUltra {
+      color: var(--text-primary);
+      background: var(--bg-tertiary);
+      border-color: var(--border-color);
+    }
+
+    tr[data-request-row-expanded] {
+      cursor: pointer;
+
+      &:hover > td,
+      &[data-request-row-expanded='true'] > td {
+        background-color: var(--bg-tertiary);
+      }
+
+      &[data-failed='true'] > td {
+        background-color: color-mix(in srgb, var(--failure-badge-text) 6%, var(--table-sticky-bg));
+      }
+
+      &[data-failed='true']:hover > td {
+        background-color: color-mix(in srgb, var(--failure-badge-text) 11%, var(--table-sticky-bg));
+      }
+    }
+
+    .requestEventsResultSuccess {
+      background: transparent;
+      border-color: transparent;
+      font-weight: 500;
+    }
+
+    .requestEventsTimeButton {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-variant-numeric: tabular-nums;
+
+      svg {
+        color: var(--text-secondary);
+      }
+      &[aria-expanded='false'] svg {
+        transform: rotate(-90deg);
+      }
+    }
+
+    .eventExpandCell {
+      width: 34px;
+    }
+
+    .requestEventsDetailRow > td {
+      padding: 14px;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    .eventQuickFilters,
+    .requestEventsToolbar {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .eventFilterActions {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @include mobile {
+    .headerActions,
+    .eventTableTools {
+      width: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .headerActions > :first-child,
+    .eventViewSelect {
+      margin-right: auto;
+      min-width: 0;
+      flex: 1 1 95px;
+    }
+
+    .eventHeading .pageTitle {
+      font-size: 18px;
+    }
+
+    .eventQuickFilters {
+      gap: 6px;
+    }
+
+    .eventTableBar {
+      gap: 4px;
+    }
+
+    .eventCounts {
+      font-size: 12px;
+    }
+
+    .requestEventsTable {
+      .requestEventsTimestamp,
+      .modelCell {
+        min-width: 0;
+      }
+
+      .requestModel,
+      .upstreamModel,
+      .requestEventsFailureReason {
+        max-width: 108px;
+      }
+
+      th,
+      td {
+        padding-inline: 7px;
+      }
+    }
+
+    .eventMobileTime {
+      display: grid;
+      gap: 2px;
+      font-size: 12px;
+
+      small {
+        color: var(--text-secondary);
+      }
+    }
+
+    .eventAnalysisButtons {
+      margin-left: auto;
+    }
+  }
+}

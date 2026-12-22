@@ -162,12 +162,13 @@ def run(app_url, api_url, state):
                 return region
 
             def export(format="JSON"):
+                page.get_by_test_id("events-export").click()
                 page.get_by_role("button", name=f"Export filtered {format}", exact=True).click()
 
             def selected(model):
                 page.get_by_role("button", name="Model", exact=True).click()
                 page.get_by_role("option", name=model, exact=True).click()
-                expect(page.get_by_role("button", name="Export filtered JSON", exact=True)).to_be_enabled()
+                expect(page.get_by_test_id("events-export")).to_be_enabled()
 
             region = workspace("page-failure")
             before = region.locator("tbody tr").first.inner_text()
@@ -211,6 +212,7 @@ def run(app_url, api_url, state):
             assert len(rows) == 250 and all(row["model"] == "export-model-a" for row in rows)
             assert len({row["trace_id"] for row in rows}) == 250
             assert all(q.get("filter", {}).get("model") == "export-model-a" for q in state.calls if q["limit"] == 200)
+            page.get_by_role("button", name="Pricing and backups", exact=True).click()
             backup = page.get_by_role("button", name="Export usage backup", exact=True)
             assert "regardless of the current filters" in backup.get_attribute("title")
             with page.expect_download() as pending:
@@ -220,6 +222,7 @@ def run(app_url, api_url, state):
             checks.append("filtered CSV includes all 250 matching records; full backup keeps its separate API")
 
             state.scenario = "pruned-backup"
+            page.get_by_role("button", name="Pricing and backups", exact=True).click()
             with page.expect_download() as pending:
                 backup.click()
             assert json.loads(Path(pending.value.path()).read_text())["evicted_details"] == 3
@@ -267,9 +270,13 @@ def run(app_url, api_url, state):
             mock.expand_header_toolbar(page)
             page.locator(".language-menu > button").click()
             page.get_by_role("menuitemradio", name="中文", exact=True).click()
+            page.get_by_role("button", name="价格与备份", exact=True).click()
             page.get_by_role("button", name="导出用量备份", exact=True).wait_for()
+            page.keyboard.press("Escape")
+            page.get_by_test_id("events-export").click()
             page.get_by_role("button", name="导出筛选结果 JSON", exact=True).wait_for()
             page.get_by_text("CSV / JSON 导出当前时间范围和筛选条件下的全部 250 条匹配记录。", exact=True).wait_for()
+            page.keyboard.press("Escape")
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(700)
             if page.locator(".sidebar.open").count():
