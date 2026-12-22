@@ -1,5 +1,5 @@
 // yaml.v3 accepts these YAML 1.1 strings when decoding a typed bool field.
-export function readConfigBoolean(value: unknown, fallback = false): boolean {
+export function parseConfigBoolean(value: unknown): boolean | undefined {
   if (typeof value === 'boolean') return value;
   switch (value) {
     case 'y':
@@ -21,6 +21,10 @@ export function readConfigBoolean(value: unknown, fallback = false): boolean {
     case 'OFF':
       return false;
     default:
-      return fallback;
+      return undefined;
   }
+}
+
+export function readConfigBoolean(value: unknown, fallback = false): boolean {
+  return parseConfigBoolean(value) ?? fallback;
 }

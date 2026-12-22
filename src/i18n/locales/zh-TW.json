@@ -3385,6 +3385,9 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "允許 Vertex 思考簽章",
+      "streamArgs": "串流函式呼叫參數增量",
+      "streamArgsHint": "僅適用於已宣告函式的原生 Gemini 和 OpenAI Responses 串流請求。",
+      "streamArgsPreserve": "保留無法辨識的原值",
       "allow": "允許",
       "deny": "關閉",
       "title": "進階執行策略",

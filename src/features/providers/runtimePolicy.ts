@@ -1,4 +1,5 @@
 import type { GeminiKeyConfig, OpenAIProviderConfig, ProviderKeyConfig } from '@/types/provider';
+import { parseConfigBoolean } from '@/utils/configBoolean';
 import {
   buildErrorRules,
   readErrorRules,
@@ -8,6 +9,7 @@ import {
 
 export interface RuntimePolicyDraft {
   vertexSignatures?: 'inherit' | 'enabled' | 'disabled';
+  streamArgs?: 'inherit' | 'enabled' | 'disabled' | 'preserve';
   cooling: 'inherit' | 'enabled' | 'disabled';
   retry: string;
   errorsMode: 'inherit' | 'override';
@@ -16,15 +18,23 @@ export interface RuntimePolicyDraft {
 
 type RuntimePolicy = Pick<
   ProviderKeyConfig,
-  'allowVertexSignatures' | 'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
+  'allowVertexSignatures' | 'streamFunctionCallArguments' | 'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
 >;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+function readStreamArgs(value: unknown): RuntimePolicyDraft['streamArgs'] {
+  if (value == null) return 'inherit';
+  const enabled = parseConfigBoolean(value);
+  if (enabled === undefined) return 'preserve';
+  return enabled ? 'enabled' : 'disabled';
+}
+
 export function readRuntimePolicy(
   config?: ProviderKeyConfig | GeminiKeyConfig | OpenAIProviderConfig,
-  supportsVertexSignatures = false
+  supportsVertexSignatures = false,
+  supportsStreamArgs = false
 ): RuntimePolicyDraft {
   const source = config?.source;
   // A key inherits missing/null fields from its group. OpenAI policies live on the group itself.
@@ -37,12 +47,14 @@ export function readRuntimePolicy(
         : {}
     : undefined;
   const vertex = raw ? raw['allow-vertex-signatures'] : config?.allowVertexSignatures;
+  const streamArgs = raw ? raw['stream-function-call-arguments'] : config?.streamFunctionCallArguments;
   const cooling = raw ? raw['disable-cooling'] : config?.disableCooling;
   const retry = raw ? raw['request-retry'] : config?.requestRetry;
   const errors = raw ? raw['request-scoped-errors'] : config?.requestScopedErrors;
 
   return {
     ...(supportsVertexSignatures ? { vertexSignatures: vertex === true ? 'enabled' as const : vertex === false ? 'disabled' as const : 'inherit' as const } : {}),
+    ...(supportsStreamArgs ? { streamArgs: readStreamArgs(streamArgs) } : {}),
     cooling: typeof cooling === 'boolean' ? (cooling ? 'disabled' : 'enabled') : 'inherit',
     retry: typeof retry === 'number' ? String(retry) : '',
     errorsMode: errors == null ? 'inherit' : 'override',
@@ -82,6 +94,10 @@ export function buildRuntimePolicy(
   };
   if (draft.vertexSignatures === 'inherit') result.inheritFields!.push('allow-vertex-signatures');
   else if (draft.vertexSignatures) result.allowVertexSignatures = draft.vertexSignatures === 'enabled';
+  if (draft.streamArgs === 'inherit') result.inheritFields!.push('stream-function-call-arguments');
+  else if (draft.streamArgs === 'enabled' || draft.streamArgs === 'disabled') {
+    result.streamFunctionCallArguments = draft.streamArgs === 'enabled';
+  }
   if (draft.cooling === 'inherit') result.inheritFields!.push('disable-cooling');
   else result.disableCooling = draft.cooling === 'disabled';
   if (!draft.retry.trim()) result.inheritFields!.push('request-retry');

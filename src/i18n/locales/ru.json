@@ -3392,6 +3392,9 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "Разрешить подписи рассуждений Vertex",
+      "streamArgs": "Дельты аргументов функций в потоке",
+      "streamArgsHint": "Только для потоковых запросов к нативному API Gemini и OpenAI Responses с объявлениями функций.",
+      "streamArgsPreserve": "Сохранить нераспознанное значение",
       "allow": "Разрешить",
       "deny": "Запретить",
       "title": "Расширенная политика выполнения",

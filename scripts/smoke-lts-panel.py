@@ -98,6 +98,7 @@ class MockCoreState:
         # v8 config revision: every accepted config write advances it (Core: sha256 ETag).
         self.config_revision = 1
         self.config_write_checks: list[tuple[str, str, str, int]] = []
+        self.vertex_groups: list[dict[str, Any]] | None = None
         self.plugin_config: dict[str, Any] = {
             "priority": 7,
             "label": "original-label",
@@ -293,6 +294,7 @@ def build_config_payload(
             {
                 "api-key": "vertex-key-1",
                 "base-url": "https://vertex.example.test",
+                "stream-function-call-arguments": "off",
                 "models": [{"name": "vertex-model", "alias": "vertex-alias"}],
             }
         ],
@@ -1232,6 +1234,8 @@ class MockCoreHandler(BaseHTTPRequestHandler):
         payload["plugins"]["configs"] = {
             "mock-plugin": {"enabled": self.state.plugin_enabled, **self.state.plugin_config}
         }
+        if self.state.vertex_groups is not None:
+            payload["api-keys"]["vertex"] = self.state.vertex_groups
         return payload
 
     def do_GET(self) -> None:
@@ -1550,6 +1554,8 @@ class MockCoreHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == f"{V8_MANAGEMENT}/config.yaml":
             self.state.save_config_yaml(body)
+        elif parsed.path == f"{V8_MANAGEMENT}/config/api-keys/vertex":
+            self.state.vertex_groups = json.loads(body)
         elif parsed.path.startswith(f"{V8_MANAGEMENT}/config/plugins/configs/mock-plugin"):
             try:
                 payload = json.loads(body) if body.strip() else None
@@ -2448,6 +2454,53 @@ def assert_config_yaml_roundtrip(state: MockCoreState) -> None:
             "Visual config save did not persist the validated Redis retention value:\n"
             f"{visual_payload}"
         )
+
+
+def run_vertex_stream_args_smoke(page: Any, state: MockCoreState) -> None:
+    from playwright.sync_api import expect
+
+    path = "/v8/management/config/api-keys/vertex"
+    field = "stream-function-call-arguments"
+    page.get_by_role("button", name=re.compile(r"^Vertex\b")).click()
+    page.get_by_role("heading", name="Vertex", exact=True).wait_for()
+
+    def reject_write(route: Any) -> None:
+        if route.request.method != "PUT":
+            route.continue_()
+            return
+        route.fulfill(status=412, json={"error": "config_revision_conflict"})
+
+    for group, initial, choice in [(False, "Disallow", "Inherit"), (True, "Inherit", "Allow")]:
+        page.get_by_role("button", name="Edit", exact=True).first.click()
+        if group:
+            page.get_by_role("button", name="Edit configuration group", exact=True).click()
+        sheet = page.get_by_role("dialog").last
+        sheet.locator("summary", has_text="Advanced runtime policy").click()
+        control = sheet.get_by_role("button", name="Stream function call argument deltas")
+        expect(control).to_have_text(initial)
+        control.click()
+        page.get_by_role("option", name=choice, exact=True).click()
+
+        def save() -> None:
+            sheet.get_by_role("button", name="Save", exact=True).click()
+            if group:
+                page.get_by_role("dialog", name="Apply group-wide changes?").get_by_role(
+                    "button", name="Save"
+                ).click()
+
+        page.route(f"**{path}", reject_write)
+        try:
+            save()
+            sheet.get_by_text("config_revision_conflict", exact=True).wait_for()
+            expect(control).to_have_text(choice)
+        finally:
+            page.unroute(f"**{path}", reject_write)
+        save()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        if not state.vertex_groups or field in state.vertex_groups[0]["keys"][0]:
+            raise AssertionError("Vertex key did not resume inheritance after retry")
+        if state.vertex_groups[0].get(field) is not (True if group else None):
+            raise AssertionError("Vertex group default changed at the wrong scope")
 
 
 def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
@@ -7081,11 +7134,14 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
                 page.get_by_label("Disable").first.evaluate("(element) => element.click()")
             page.wait_for_timeout(500)
 
+            run_vertex_stream_args_smoke(page, state)
             page.get_by_role("button", name=re.compile(r"Codex", re.I)).click()
             page.get_by_role("heading", name="Codex").wait_for()
             page.get_by_role("button", name=re.compile(r"^New$", re.I)).first.click()
             sheet = page.get_by_role("dialog").last
             sheet.get_by_role("textbox", name="API key").fill("codex-smoke-new")
+            if sheet.locator('[id$="-stream-args"]').count():
+                raise AssertionError("Codex form exposed the Vertex streaming option")
             animation = sheet.evaluate("node => getComputedStyle(node).animationName")
             if 'sheet-slide-in' not in animation:
                 raise AssertionError(f'Sheet entrance animation is missing: {animation}')
@@ -7613,6 +7669,7 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
         raise AssertionError("No v8 config writes were observed")
     for provider_path in [
         "/v8/management/config/api-keys/gemini",
+        "/v8/management/config/api-keys/vertex",
         "/v8/management/config/api-keys/codex",
         "/v8/management/config/api-keys/xai",
         "/v8/management/config/api-keys/claude",

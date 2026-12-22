@@ -3385,6 +3385,9 @@
     },
     "runtimePolicy": {
       "vertexSignatures": "允许 Vertex 思考签名",
+      "streamArgs": "流式函数调用参数增量",
+      "streamArgsHint": "仅适用于声明了函数的原生 Gemini 和 OpenAI Responses 流式请求。",
+      "streamArgsPreserve": "保留未识别的原值",
       "allow": "允许",
       "deny": "关闭",
       "title": "高级运行策略",

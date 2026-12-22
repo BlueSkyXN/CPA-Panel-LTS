@@ -1,4 +1,4 @@
-export type ProviderPolicyField = 'disable-cooling' | 'request-retry' | 'request-scoped-errors' | 'allow-vertex-signatures';
+export type ProviderPolicyField = 'disable-cooling' | 'request-retry' | 'request-scoped-errors' | 'allow-vertex-signatures' | 'stream-function-call-arguments';
 
 export interface RequestScopedErrorRule {
   status?: number;
@@ -16,6 +16,8 @@ export interface ProviderBehaviorOptions {
 
 export interface ProviderRuntimePolicy {
   allowVertexSignatures?: boolean;
+  /** Vertex-only opt-in to argument deltas on native streams; group default with per-key override. */
+  streamFunctionCallArguments?: boolean;
   requestRetry?: number;
   requestScopedErrors?: RequestScopedErrorRule[];
   /** Explicit form intent: remove the local override, preserving an untouched null. */
