@@ -474,6 +474,8 @@ def build_usage_payload() -> dict[str, Any]:
             "ttft_ms": 80,
             "ttfa_ms": 95,
             "trace_id": "smoke-trace-1",
+            "alias": "requested-fixture",
+            "upstream_model": "upstream-fixture",
             "size_version": 1,
             "upstream_transport": "websocket",
             "upstream_request_bytes": 900000,
@@ -937,7 +939,7 @@ def build_codex_quota_usage_payload() -> dict[str, Any]:
         "additional_rate_limits": [{
             "limit_name": "gpt-reserve",
             "metered_feature": "base_model_inference",
-            "rate_limit": {"allowed": False, "limit_reached": False},
+            "rate_limit": {"allowed": True, "limit_reached": False, "primary_window": {"reset_at": 1}},
         }],
         "rate_limit": {
             "allowed": True,
@@ -2900,7 +2902,8 @@ def run_quota_runtime_smoke(page: Any, app_url: str, state: MockCoreState) -> No
         codex_card.get_by_role("button", name="Click here to refresh quota").click()
     codex_card.get_by_text("Plus", exact=True).wait_for()
     codex_card.get_by_text("Luna Reserve", exact=True).wait_for()
-    codex_card.get_by_text("Ordinary quota available", exact=True).wait_for()
+    codex_card.get_by_text("Quota window expired. Refresh quota.", exact=True).wait_for()
+    codex_card.locator("time[datetime]").filter(has_text="Quota snapshot").wait_for()
     codex_card.get_by_text("Manual resets", exact=False).wait_for()
     codex_card.get_by_text("2", exact=True).first.wait_for()
     codex_card.get_by_text("Reset expires", exact=False).wait_for()
@@ -5052,6 +5055,9 @@ def run_usage_service_tier_smoke(page: Any) -> None:
         csv_rows = list(csv.DictReader(csv_file))
     if any(column.startswith("thinking_") for column in csv_rows[0]):
         raise AssertionError("Request-event CSV must not export legacy thinking fields")
+    assert csv_rows[0]["requested_model"] == "requested-fixture"
+    assert csv_rows[0]["upstream_model"] == "upstream-fixture"
+    assert csv_rows[1]["requested_model"] == ""
     required_timing_columns = {
         "timing_version",
         "first_content_ms",
@@ -5159,6 +5165,10 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     json_rows = json.loads(Path(json_path).read_text(encoding="utf-8"))
     if any("thinking" in row for row in json_rows):
         raise AssertionError("Request-event JSON must not export legacy thinking data")
+    assert json_rows[0]["requested_model"] == "requested-fixture"
+    assert json_rows[0]["upstream_model"] == "upstream-fixture"
+    assert json_rows[0]["model"] == csv_rows[0]["model"]
+    assert json_rows[1]["requested_model"] is None
     if not required_timing_columns.issubset(json_rows[0]):
         raise AssertionError(
             "Request-event JSON did not export canonical timing/performance columns: "

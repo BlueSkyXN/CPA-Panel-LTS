@@ -1,4 +1,5 @@
-import { codexReserveStatus } from './reserve';
+import { codexReserveSnapshot, PREMIUM_CODEX_PLAN_TYPES } from './reserve';
+import { ReserveQuotaLabel } from './ReserveQuotaLabel';
 import { guardConfigConnection } from '@/services/api/configValue';
 import { isRecord } from '@/utils/helpers';
 import React from 'react';
@@ -33,6 +34,7 @@ import {
   CODEX_USAGE_URL,
   CODEX_REQUEST_HEADERS,
   CODEX_USD_PER_CREDIT,
+  normalizeCodexEpochMs,
   normalizeNumberValue,
   normalizePlanType,
   normalizeStringValue,
@@ -41,6 +43,7 @@ import {
   parseCodexUsageLeaderboardPayload,
   parseCodexUsagePayload,
   resolveCodexChatgptAccountId,
+  resolveCodexChatgptUserId,
   resolveCodexPlanType,
   resolveCodexSubscriptionActiveUntil,
   formatCodexResetLabel,
@@ -148,7 +151,7 @@ const pickCodexClassifiedWindows = (
   return { fiveHourWindow, weeklyWindow };
 };
 
-const buildCodexQuotaWindows = (payload: CodexUsagePayload, t: TFunction): CodexQuotaWindow[] => {
+const buildCodexQuotaWindows = (payload: CodexUsagePayload, t: TFunction, snapshotAt: number): CodexQuotaWindow[] => {
   const WINDOW_META = {
     codeFiveHour: { id: 'five-hour', labelKey: 'codex_quota.primary_window' },
     codeWeekly: { id: 'weekly', labelKey: 'codex_quota.secondary_window' },
@@ -182,8 +185,8 @@ const buildCodexQuotaWindows = (payload: CodexUsagePayload, t: TFunction): Codex
     limitReached?: boolean,
     allowed?: boolean
   ) => {
-    if (!window) return;
-    const resetLabel = formatCodexResetLabel(window);
+    if (!isRecord(window)) return;
+    const resetLabel = formatCodexResetLabel(window, snapshotAt);
     const usedPercentRaw = normalizeNumberValue(window.used_percent ?? window.usedPercent);
     const isLimitReached = Boolean(limitReached) || allowed === false;
     const usedPercent = usedPercentRaw ?? (isLimitReached && resetLabel !== '-' ? 100 : null);
@@ -339,8 +342,6 @@ const codexFirstDayOfMonthUtc = (ms: number): string => {
 
 const formatCodexUtcDateTime = (ms: number): string =>
   new Date(ms).toISOString().replace('T', ' ').replace('.000Z', ' UTC');
-
-const normalizeCodexEpochMs = (value: number): number => (value > 1e12 ? value : value * 1000);
 
 const getCodexWindowTiming = (
   window?: CodexUsageWindow | null
@@ -1207,10 +1208,9 @@ const fetchCodexTeamAnalyticsWithFallback = async (
   }
 };
 
-const fetchCodexQuota = async (
-  file: AuthFileItem,
-  t: TFunction
-): Promise<{
+interface CodexQuotaData {
+  snapshotAt: number;
+  reserveExpiresAt?: number;
   planType: string | null;
   accountEmail: string | null;
   subscriptionActiveUntil: string | number | null;
@@ -1223,7 +1223,9 @@ const fetchCodexQuota = async (
   reserveStatus: CodexQuotaState['reserveStatus'];
   analytics: CodexAnalyticsState | null;
   analyticsError: string | null;
-}> => {
+}
+
+const fetchCodexQuota = async (file: AuthFileItem, t: TFunction): Promise<CodexQuotaData> => {
   const rawAuthIndex = file['auth_index'] ?? file.authIndex;
   const authIndex = normalizeAuthIndex(rawAuthIndex);
   if (!authIndex) {
@@ -1241,8 +1243,9 @@ const fetchCodexQuota = async (
     requestHeader['Chatgpt-Account-Id'] = accountId;
   }
 
-  const [result, liveSubscriptionActiveUntil] = await Promise.all([
-    apiCallApi.request({ authIndex, method: 'GET', url: CODEX_USAGE_URL, header: requestHeader }),
+  const [{ result, snapshotAt }, liveSubscriptionActiveUntil] = await Promise.all([
+    apiCallApi.request({ authIndex, method: 'GET', url: CODEX_USAGE_URL, header: requestHeader })
+      .then((result) => ({ result, snapshotAt: Date.now() })),
     fetchCodexSubscriptionActiveUntil(authIndex, accountId, requestHeader),
   ]);
   const subscriptionActiveUntil = liveSubscriptionActiveUntil ?? subscriptionActiveUntilFromFile;
@@ -1284,7 +1287,7 @@ const fetchCodexQuota = async (
   const accountEmail = normalizeStringValue(payload.email);
   const teamAccountId = normalizeStringValue(payload.account_id ?? payload.accountId) ?? accountId;
   const resolvedPlanType = planTypeFromUsage ?? planTypeFromFile;
-  const windows = buildCodexQuotaWindows(payload, t);
+  const windows = buildCodexQuotaWindows(payload, t, snapshotAt);
   let analytics: CodexAnalyticsState | null = null;
   let analyticsError: string | null = null;
 
@@ -1309,7 +1312,12 @@ const fetchCodexQuota = async (
 
   return {
     planType: resolvedPlanType,
-    reserveStatus: codexReserveStatus(payload),
+    snapshotAt,
+    ...codexReserveSnapshot(payload, snapshotAt, {
+      planType: planTypeFromFile,
+      accountId,
+      userId: resolveCodexChatgptUserId(file),
+    }),
     accountEmail,
     subscriptionActiveUntil,
     creditBalance: accountCredits.balance,
@@ -1373,20 +1381,7 @@ const consumeCodexRateLimitResetCredit = async (
 const resetCodexQuota = async (
   file: AuthFileItem,
   t: TFunction
-): Promise<{
-  planType: string | null;
-  accountEmail: string | null;
-  subscriptionActiveUntil: string | number | null;
-  creditBalance: string | null;
-  creditsUnlimited: boolean;
-  rateLimitResetCreditsAvailableCount: number | null;
-  rateLimitResetCreditExpiresAt: string | number | null;
-  rateLimitResetCredits: CodexRateLimitResetCredit[];
-  windows: CodexQuotaWindow[];
-  reserveStatus: CodexQuotaState['reserveStatus'];
-  analytics: CodexAnalyticsState | null;
-  analyticsError: string | null;
-}> => {
+): Promise<CodexQuotaData> => {
   const assertConnection = guardConfigConnection();
   await consumeCodexRateLimitResetCredit(file, t);
   assertConnection();
@@ -1394,7 +1389,6 @@ const resetCodexQuota = async (
   return fetchCodexQuota(file, t);
 };
 
-const PREMIUM_CODEX_PLAN_TYPES = new Set(['pro', 'prolite', 'pro-lite', 'pro_lite']);
 const CODEX_STANDARD_NUMBER_FORMATTER = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
 });
@@ -1517,6 +1511,7 @@ const renderCodexItems = (
 
   if (
     planLabel ||
+    quota.snapshotAt ||
     quota.reserveStatus ||
     expiryLabel ||
     creditBalance !== null ||
@@ -1541,16 +1536,19 @@ const renderCodexItems = (
 
     if (quota.reserveStatus) {
       planNodes.push(
-        renderCodexPlanItem(
-          'luna-reserve',
-          h('span', { className: styleMap.codexPlanLabel }, 'Luna Reserve'),
-          h(
-            'span',
-            { className: styleMap.codexPlanValue },
-            t(`codex_luna_reserve.status.${quota.reserveStatus}`)
-          )
-        )
+        h(ReserveQuotaLabel, {
+          key: 'luna-reserve',
+          status: quota.reserveStatus,
+          expiresAt: quota.reserveExpiresAt,
+        })
       );
+    }
+
+    if (quota.snapshotAt) {
+      planNodes.push(h('time', {
+        key: 'snapshot', dateTime: new Date(quota.snapshotAt).toISOString(),
+        className: styleMap.codexPlanLabel,
+      }, t('codex_luna_reserve.snapshot', { time: formatUnixTimestamp(quota.snapshotAt) })));
     }
 
     if (expiryLabel) {
@@ -1851,23 +1849,7 @@ const renderCodexItems = (
   return h(Fragment, null, ...nodes);
 };
 
-export const CODEX_CONFIG: QuotaConfig<
-  CodexQuotaState,
-  {
-    planType: string | null;
-    accountEmail: string | null;
-    subscriptionActiveUntil: string | number | null;
-    creditBalance: string | null;
-    creditsUnlimited: boolean;
-    rateLimitResetCreditsAvailableCount: number | null;
-    rateLimitResetCreditExpiresAt: string | number | null;
-    rateLimitResetCredits: CodexRateLimitResetCredit[];
-    windows: CodexQuotaWindow[];
-    reserveStatus: CodexQuotaState['reserveStatus'];
-    analytics: CodexAnalyticsState | null;
-    analyticsError: string | null;
-  }
-> = {
+export const CODEX_CONFIG: QuotaConfig<CodexQuotaState, CodexQuotaData> = {
   type: 'codex',
   i18nPrefix: 'codex_quota',
   cardIdleMessageKey: 'quota_management.card_idle_hint',
@@ -1890,6 +1872,8 @@ export const CODEX_CONFIG: QuotaConfig<
     status: 'success',
     windows: data.windows,
     reserveStatus: data.reserveStatus,
+    reserveExpiresAt: data.reserveExpiresAt,
+    snapshotAt: data.snapshotAt,
     planType: data.planType,
     accountEmail: data.accountEmail,
     subscriptionActiveUntil: data.subscriptionActiveUntil,

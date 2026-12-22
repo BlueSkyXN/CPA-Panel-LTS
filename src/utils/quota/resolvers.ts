@@ -60,6 +60,18 @@ export function resolveCodexChatgptAccountId(file: AuthFileItem): string | null 
   return null;
 }
 
+export function resolveCodexChatgptUserId(file: AuthFileItem): string | null {
+  for (const source of [file, toRecord(file.metadata), toRecord(file.attributes)]) {
+    if (!source) continue;
+    const user = normalizeStringValue(source.chatgpt_user_id ?? source.chatgptUserId ?? source.user_id);
+    if (user) return user;
+    const claims = resolveCodexAuthInfo(source.id_token);
+    const claim = normalizeStringValue(claims?.chatgpt_user_id ?? claims?.chatgptUserId);
+    if (claim) return claim;
+  }
+  return null;
+}
+
 export function resolveCodexPlanType(file: AuthFileItem): string | null {
   const metadata =
     file && typeof file.metadata === 'object' && file.metadata !== null

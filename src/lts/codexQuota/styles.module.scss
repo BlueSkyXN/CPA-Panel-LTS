@@ -60,6 +60,15 @@
   white-space: nowrap;
 }
 
+.reserve {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .codexPlanLabel {
   color: var(--text-tertiary);
 }

@@ -783,23 +783,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "冷却后先试一次",
-      "description": "需要开启会话亲和并提供稳定的会话 ID。冷却到期后，同一凭据和模型先放行一个请求，成功后恢复正常调度。"
+      "description": "这项恢复策略独立于 Luna Reserve。开启会话亲和并提供稳定的会话 ID 后，冷却到期时先在原凭据和模型上放行一次请求，成功后恢复正常调度。"
     },
     "enable": {
       "title": "允许使用 Luna Reserve",
-      "description": "允许直接请求 gpt-reserve。仅限符合条件的个人 Plus 或 Pro 账号。Core 会在请求时核对常规额度和独立的备用额度。"
+      "description": "可直接请求 gpt-reserve。仅支持本地个人 Plus 或 Pro 的 ChatGPT OAuth 凭据。Home 调度、上游 API Key、SIWC 和自定义上游地址均不适用。Core 在派发前复核账号和额度。"
     },
     "auto": {
       "title": "常规额度用尽后自动回退",
-      "description": "原模型的可用凭据都确认额度用尽，且其他回退模型未能返回结果时，最后尝试 gpt-reserve。已输出内容的请求不会切换模型。"
+      "description": "原模型的所有适用凭据都因常规额度用尽而处于冷却期时，Core 在其他重试和回退之后尝试 gpt-reserve。此选项不依赖 model-fallback.enabled。请求开始输出后不再切换模型。"
     },
     "status": {
       "standby": "常规额度可用",
       "available": "备用额度可用，发起请求时复核",
       "exhausted": "备用额度已用尽",
-      "unknown": "尚未确认可用"
+      "unknown": "无法确认备用额度",
+      "expired": "额度窗口已过期，请刷新额度"
     },
-    "requested": "原请求模型 {{model}}"
+    "requested": "原请求模型 {{model}}",
+    "mode": {
+      "off": "当前设置为关闭",
+      "manual": "当前设置为仅手动请求",
+      "auto": "当前设置为手动请求和自动回退",
+      "retained": "已保留自动回退设置，重新允许使用 Luna Reserve 后才会生效。"
+    },
+    "snapshot": "额度快照 {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve 判定",
+      "hint": "额度检查不计入推理用量。实际派发情况请查看出站尝试。",
+      "elapsed": "本次耗时 {{ms}} 毫秒",
+      "probe_status": "额度探测 HTTP {{status}}",
+      "mode": {
+        "manual": "手动请求",
+        "auto": "自动回退"
+      },
+      "source": {
+        "probe": "本次探测",
+        "cache": "复用缓存结果",
+        "shared": "等待并复用其他请求的探测",
+        "local": "本地判定"
+      },
+      "result": {
+        "eligible": "通过检查",
+        "ineligible": "不符合使用条件",
+        "probe_error": "探测失败，资格未知",
+        "inconclusive": "无法确认资格",
+        "blocked": "本地已阻止"
+      },
+      "reason": {
+        "invalid_response": "额度响应无效",
+        "missing_identity": "缺少账号或用户标识",
+        "identity_mismatch": "账号或用户不匹配",
+        "missing_plan": "未返回套餐",
+        "plan": "套餐不符合条件",
+        "missing_ordinary_limit": "缺少常规额度状态",
+        "ordinary_conflict": "常规额度信息冲突",
+        "ordinary_available": "常规额度仍可用",
+        "missing_offer": "未返回备用额度资格信息",
+        "no_offer": "账号未获提供 Luna Reserve",
+        "missing_limits": "未返回额外额度列表",
+        "reserve_conflict": "备用额度信息冲突",
+        "no_reserve_bucket": "没有独立的备用额度项",
+        "missing_reserve_limit": "缺少备用额度状态",
+        "expired_window": "额度窗口已过期",
+        "reserve_exhausted": "备用额度已用尽",
+        "executor_policy": "执行器策略不允许探测",
+        "response_too_large": "探测响应过大",
+        "timeout": "额度探测超时",
+        "http_status": "额度服务返回异常状态",
+        "transport": "无法连接额度服务或读取响应",
+        "policy": "当前配置不允许使用",
+        "credential_changed": "凭据已变更或不再适用",
+        "cooldown": "该凭据的备用模型不可用",
+        "canceled": "请求已取消",
+        "invalidated": "检查结果已失效",
+        "request_policy": "请求策略不允许探测",
+        "auth_not_found": "未找到匹配的凭据",
+        "auth_unavailable": "没有可用凭据",
+        "model_cooldown": "模型仍处于冷却期",
+        "resource_access_denied": "当前 API Key 无权使用回退目标",
+        "continuity_observation_pending": "正在等待额度恢复检查",
+        "trigger_not_matched": "原请求的错误不触发备用额度回退",
+        "pool_not_exhausted": "尚未确认所有适用凭据的常规额度均已用尽",
+        "reasoning_continuity": "当前会话或推理状态不允许切换模型",
+        "probe_budget": "自动回退的额度检查已达时间上限",
+        "probe_capacity": "等待额度检查名额超时"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜索上下文校正",

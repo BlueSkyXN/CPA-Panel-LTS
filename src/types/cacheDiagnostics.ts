@@ -32,6 +32,12 @@ export interface CacheDecision {
   result: string;
   reason?: string;
   auth_index?: string;
+  source_model?: string;
+  target_model?: string;
+  mode?: string;
+  check_source?: string;
+  http_status?: number;
+  duration_ms?: number;
   object_hash?: string;
   identity_hash?: string;
   prefix_length?: number;

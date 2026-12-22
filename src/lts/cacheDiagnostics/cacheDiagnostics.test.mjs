@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 const vite = await createServer({ appType: 'custom', logLevel: 'silent', server: {middlewareMode:true} });
 const {
@@ -58,6 +60,60 @@ test('decoding retains instance, decision, execution and per-attempt absence ind
  assert.equal(decodeCacheTrace({...raw,events:Array(130).fill(raw.events[0])}).truncated,true);
  assert.equal(decodeCacheTrace({...raw,attempts:[{request:body({input:{digest:'bad'}})}]}).attempts[0].request.known,false);
 });
+test('Reserve decisions retain zero duration and original probe status without inventing attempts', () => {
+  const event = { layer: 'account', method: 'luna_reserve', mode: 'auto', source_model: 'model-a', target_model: 'gpt-reserve' };
+  const trace = decodeCacheTrace({ version: 1, id: 'a'.repeat(64), attempts: [], events: [
+    { ...event, sequence: 1, decision_id: 'pick-a', result: 'probe_error', reason: 'http_status', auth_index: 'A', check_source: 'cache', duration_ms: 0, http_status: 503 },
+    { ...event, sequence: 2, decision_id: 'pick-b', result: 'blocked', reason: 'auth_not_found', check_source: 'local' },
+    { ...event, sequence: 3, result: 'inconclusive', check_source: 'shared', duration_ms: -1, http_status: 900 },
+  ] });
+  const [cached, blocked, invalid] = trace.events;
+  assert.equal(cached.duration_ms, 0);
+  assert.equal(cached.http_status, 503);
+  assert.equal(cached.source_model, 'model-a');
+  assert.equal(cached.target_model, 'gpt-reserve');
+  assert.equal(cached.check_source, 'cache');
+  assert.equal(cached.mode, 'auto');
+  assert.equal(blocked.decision_id, 'pick-b');
+  assert.equal(blocked.duration_ms, undefined);
+  assert.equal(blocked.http_status, undefined);
+  assert.ok(!blocked.auth_index);
+  assert.equal(invalid.duration_ms, undefined);
+  assert.equal(invalid.http_status, undefined);
+  assert.deepEqual(trace.attempts, []);
+});
+
+test('Reserve checks are request-level even when no inference was dispatched', async () => {
+  const { ReserveDecisions } = await vite.ssrLoadModule('/src/lts/cacheDiagnostics/ReserveDecisions.tsx');
+  const { default: i18n } = await vite.ssrLoadModule('/src/i18n/index.ts');
+  const common = { layer: 'account', method: 'luna_reserve', mode: 'manual', target_model: 'gpt-reserve' };
+  const render = (events) => renderToStaticMarkup(createElement(ReserveDecisions, { events }));
+  assert.equal(render([]), '');
+  assert.equal(render([{ ...common, layer: 'transport' }, { ...common, method: 'session_binding' }]), '');
+  const events = [
+    { result: 'eligible', check_source: 'probe', duration_ms: 9 },
+    { result: 'ineligible', check_source: 'shared', reason: 'ordinary_available' },
+    { result: 'probe_error', check_source: 'cache', duration_ms: 0, reason: 'http_status', http_status: 503 },
+    { result: 'inconclusive', check_source: 'probe', reason: 'expired_window' },
+    ...['auth_not_found', 'resource_access_denied', 'continuity_observation_pending', 'trigger_not_matched',
+      'pool_not_exhausted', 'reasoning_continuity', 'probe_budget', 'probe_capacity'].map((reason) =>
+      ({ result: 'blocked', check_source: 'local', reason })),
+  ].map((event, sequence) => ({ ...common, ...event, sequence }));
+  for (const lang of ['en', 'zh-CN', 'zh-TW', 'ru']) {
+    await i18n.changeLanguage(lang);
+    const markup = render(events);
+    const labels = i18n.getResourceBundle(lang, 'translation').codex_luna_reserve.diagnostics;
+    for (const { result, check_source, reason } of events) {
+      assert.ok(markup.includes(labels.result[result]));
+      assert.ok(markup.includes(labels.source[check_source]));
+      if (reason) assert.ok(markup.includes(labels.reason[reason]));
+    }
+    assert.ok(markup.includes(labels.elapsed.replace('{{ms}}', '0')));
+    assert.ok(markup.includes(labels.probe_status.replace('{{status}}', '503')));
+    assert.equal(markup.match(/data-reserve-result/g).length, events.length);
+  }
+});
+
 test('current OAuth snapshot stays separate from historical decision evidence', () => {
  const result=decodeCacheSession({instance_id:'instance-A',status:'bound',bindings:[],oauth:{status:'available',rows:[{kind:'oauth_trajectory',group_hash:'g',expired:true}]}});
  assert.equal(result.instance_id,'instance-A');

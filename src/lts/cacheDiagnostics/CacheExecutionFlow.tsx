@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { captureCacheDiagnosticsClient } from '@/services/api/cacheDiagnostics';
 import type { CacheAttempt, CacheRouteKey, CacheSessionSnapshot, CacheTrace, CacheTraceLocation } from '@/types/cacheDiagnostics';
-import { cacheAttemptFailed, cacheAttemptTransport, cacheFieldText, diffCachePayloads } from './cacheDiagnostics';
+import { cacheAttemptFailed, cacheAttemptTransport, cacheFieldText, diffCachePayloads, isReserveDecision } from './cacheDiagnostics';
+import { ReserveDecisions } from './ReserveDecisions';
 import { CacheRouteLinks } from './CacheRouteLinks';
 import styles from './CacheAnalysisPage.module.scss';
 
@@ -57,7 +58,7 @@ function AttemptStages({ attempt, trace, onFilter, activeKey }: {
   const decisions = trace.events.filter((event) =>
     (event.execution_id === attempt.execution_id && Boolean(event.execution_id) ||
      !event.execution_id && Boolean(attempt.decision_id) && event.decision_id === attempt.decision_id) &&
-    (event.layer === 'account' || event.layer === 'oauth_group')
+    (event.layer === 'account' || event.layer === 'oauth_group') && !isReserveDecision(event)
   );
   const transforms = trace.events.filter((event) =>
     event.layer === 'transform' && event.execution_id === attempt.execution_id
@@ -257,6 +258,7 @@ export function CacheExecutionFlow({ trace, selected, onFilter, activeKey }: {
     <>
       <h3>{t('cache_analysis.execution_path')}</h3>
       {trace.truncated && <p role="status">{t('cache_diagnostics.truncated')}</p>}
+      <ReserveDecisions events={trace.events} />
       {trace.attempts.length === 0 && <p>{t('cache_analysis.no_sends')}</p>}
       <ol className={styles.attempts} role="list">
         {trace.attempts.map((attempt) => {

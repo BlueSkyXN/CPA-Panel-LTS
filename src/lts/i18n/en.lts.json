@@ -783,23 +783,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "Try one request after cooldown",
-      "description": "Requires session affinity and a stable session ID. After cooldown, admit one request for this credential and model. Resume normal routing on success."
+      "description": "This recovery policy works independently of Luna Reserve. With session affinity and a stable session ID, Core tries one request on the same credential and model after cooldown. Success restores normal routing."
     },
     "enable": {
       "title": "Allow Luna Reserve",
-      "description": "Allow direct requests for gpt-reserve on eligible personal Plus and Pro accounts. Core checks ordinary and Reserve quota at request time."
+      "description": "Request gpt-reserve directly with local ChatGPT OAuth credentials for personal Plus or Pro accounts. Home dispatch, upstream API keys, SIWC and custom upstream URLs are excluded. Core checks the account and quota before dispatch."
     },
     "auto": {
       "title": "Fall back when ordinary quota runs out",
-      "description": "Try gpt-reserve last after all eligible credentials for the original model reach their usage limits and other fallback models fail to deliver. Streams stay on the same model after output starts."
+      "description": "When all eligible credentials for the original model are cooling down because ordinary quota ran out, Core tries gpt-reserve after other retries and fallbacks. This works independently of model-fallback.enabled. Switching stops once output begins."
     },
     "status": {
       "standby": "Ordinary quota available",
       "available": "Reserve available, subject to a check at dispatch",
       "exhausted": "Reserve exhausted",
-      "unknown": "Availability unconfirmed"
+      "unknown": "Reserve availability unconfirmed",
+      "expired": "Quota window expired. Refresh quota."
     },
-    "requested": "Requested model {{model}}"
+    "requested": "Requested model {{model}}",
+    "mode": {
+      "off": "Configured mode is off",
+      "manual": "Manual requests only",
+      "auto": "Manual requests and automatic fallback",
+      "retained": "The automatic fallback setting is retained and stays inactive until you enable Luna Reserve again."
+    },
+    "snapshot": "Quota snapshot {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve checks",
+      "hint": "Quota checks do not count as inference usage. Check outbound attempts to confirm dispatch.",
+      "elapsed": "Check time {{ms}} ms",
+      "probe_status": "Quota probe HTTP {{status}}",
+      "mode": {
+        "manual": "Manual request",
+        "auto": "Automatic fallback"
+      },
+      "source": {
+        "probe": "New probe",
+        "cache": "Cached result",
+        "shared": "Waited for a shared probe",
+        "local": "Local decision"
+      },
+      "result": {
+        "eligible": "Eligible",
+        "ineligible": "Ineligible",
+        "probe_error": "Probe failed, eligibility unknown",
+        "inconclusive": "Inconclusive",
+        "blocked": "Blocked locally"
+      },
+      "reason": {
+        "invalid_response": "Invalid quota response",
+        "missing_identity": "Missing account or user ID",
+        "identity_mismatch": "Account or user mismatch",
+        "missing_plan": "Plan not reported",
+        "plan": "Unsupported plan",
+        "missing_ordinary_limit": "Ordinary quota status missing",
+        "ordinary_conflict": "Conflicting ordinary quota data",
+        "ordinary_available": "Ordinary quota still available",
+        "missing_offer": "Reserve offer information missing",
+        "no_offer": "Luna Reserve not offered",
+        "missing_limits": "Additional quota list missing",
+        "reserve_conflict": "Conflicting Reserve quota data",
+        "no_reserve_bucket": "No separate Reserve quota",
+        "missing_reserve_limit": "Reserve quota status missing",
+        "expired_window": "Quota window expired",
+        "reserve_exhausted": "Reserve exhausted",
+        "executor_policy": "Executor policy prevented the probe",
+        "response_too_large": "Probe response too large",
+        "timeout": "Quota probe timed out",
+        "http_status": "Unexpected quota service status",
+        "transport": "Could not reach the quota service or read its response",
+        "policy": "Disabled by current policy",
+        "credential_changed": "Credential changed or no longer eligible",
+        "cooldown": "Reserve unavailable for this credential",
+        "canceled": "Request cancelled",
+        "invalidated": "Check result invalidated",
+        "request_policy": "Request policy prevented the probe",
+        "auth_not_found": "No matching credential",
+        "auth_unavailable": "No available credential",
+        "model_cooldown": "Model still in cooldown",
+        "resource_access_denied": "This API key cannot use the fallback target",
+        "continuity_observation_pending": "Waiting for a quota recovery check",
+        "trigger_not_matched": "The original failure does not trigger Reserve",
+        "pool_not_exhausted": "Ordinary quota exhaustion is unconfirmed for the eligible credentials",
+        "reasoning_continuity": "Session or reasoning state prevents switching models",
+        "probe_budget": "The automatic Reserve check reached its time limit",
+        "probe_capacity": "No quota check slot became available in time"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM search context correction",
