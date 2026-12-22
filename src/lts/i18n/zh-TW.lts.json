@@ -57,6 +57,77 @@
     "placeholder": "留空時使用範本內容",
     "reset": "還原預設值"
   },
+  "live_requests": {
+    "title": "即時請求",
+    "description": "查看目前執行個體中尚未結束的請求。暫停只會停止更新畫面，不影響請求執行。",
+    "pause": "暫停",
+    "resume": "繼續更新",
+    "refresh": "重新整理",
+    "sampled": "取樣時間",
+    "status": {
+      "live": "約每 2 秒更新",
+      "loading": "正在讀取請求…",
+      "paused": "已暫停更新",
+      "hidden": "頁面隱藏，已暫停更新",
+      "offline": "執行個體連線已中斷",
+      "stopped": "已停止自動更新"
+    },
+    "scope": "統計方式",
+    "measurements": "每列追蹤一次 Core 操作，嘗試次數按執行器呼叫計算。首包時間從操作開始算到 Core 轉送首個非空串流資料區塊，位元組數按轉送的資料區塊累計。TTFT 和 TTFA 從本次上游嘗試開始計時，分別記錄首次推理內容和首次可見回答。只顯示已測得的時間。",
+    "reasoning": "首次推理內容",
+    "answer": "首次可見回答",
+    "error": {
+      "unsupported": "此執行個體未提供即時請求。請檢查 Core 版本和執行模式後重新整理。",
+      "failed": "無法讀取即時請求。請檢查連線後重新整理。",
+      "invalid": "無法讀取這份快照。請檢查 Core 與面板版本是否相容，再重新整理。"
+    },
+    "metrics": {
+      "total": "進行中",
+      "queued": "排隊中",
+      "streaming": "串流輸出中",
+      "retrying": "重試中",
+      "active_accounts": "使用中的帳號"
+    },
+    "partial": "摘要涵蓋所有請求。清單顯示耗時最長的 {{rows}} / {{total}} 個請求和並行數最高的 {{accounts}} / {{active}} 個帳號。",
+    "empty": "目前沒有進行中的請求。",
+    "requests": "請求進度",
+    "concurrency": "帳號並行數",
+    "concurrency_hint": "只計算已分配給帳號、正在等候回應或接收串流輸出的執行嘗試。",
+    "no_accounts": "目前沒有使用中的帳號。",
+    "columns": {
+      "route": "請求模型與上游目標",
+      "stage": "階段與總耗時",
+      "account": "帳號與嘗試",
+      "output": "輸出與計時"
+    },
+    "operation": {
+      "execute": "非串流",
+      "stream": "串流",
+      "count": "計數"
+    },
+    "stage": {
+      "selecting": "選取帳號",
+      "queued": "排隊中",
+      "waiting": "等候回應",
+      "streaming": "串流輸出中",
+      "retrying": "重試中"
+    },
+    "start": "開始",
+    "attempts": "嘗試次數",
+    "account_changed": "已切換帳號",
+    "model_changed": "已切換模型",
+    "model_fallback": "已切換至備用模型",
+    "unassigned": "尚未分配帳號",
+    "first_byte": "首包耗時",
+    "last_activity": "距上次輸出",
+    "observation": {
+      "long": "總耗時較長",
+      "quiet": "較長時間無輸出",
+      "hint": "目前未處於串流輸出階段的請求總耗時達到 {{seconds}} 秒，或串流輸出間隔達到該時長時會顯示提示。提示僅依目前取樣，無法據此判定故障。"
+    },
+    "unknown": "未知",
+    "diagnostics": "檢視診斷"
+  },
   "resource_diagnostics": {
     "view": {
       "title": "資源與路由",

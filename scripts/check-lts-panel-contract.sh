@@ -1537,6 +1537,14 @@ for locale in en zh-CN zh-TW ru; do
   require_file_contains "src/lts/i18n/$locale.lts.json" '"legacy"'
 done
 
+require_path src/lts/liveRequests
+require_path scripts/smoke-live-requests.py
+require_file_contains src/components/layout/MainLayout.tsx "path: '/analytics/live-requests'"
+require_file_contains src/pages/AnalyticsLayout.tsx "path: '/analytics/live-requests'"
+require_file_contains src/services/connectionSession.ts "'/analytics/live-requests'"
+require_file_contains src/services/api/liveRequests.ts "'/live-requests'"
+require_file_contains docs/lts/panel-protected-deltas.yaml "live-requests"
+
 # Resource diagnostics shares the management connection and its navigation history.
 require_path src/lts/resourceDiagnostics
 require_file_contains src/components/layout/MainLayout.tsx "path: '/analytics/resources'"
@@ -1614,6 +1622,7 @@ require_file_contains package.json "src/lts/cacheDiagnostics/cacheDiagnostics.te
 for locale in en zh-CN zh-TW ru; do
   require_file_contains "src/lts/i18n/$locale.lts.json" '"cache_analysis"'
   require_file_contains "src/lts/i18n/$locale.lts.json" '"resource_diagnostics"'
+  require_file_contains "src/lts/i18n/$locale.lts.json" '"live_requests"'
   require_file_contains "src/lts/i18n/$locale.lts.json" '"cache_diagnostics"'
   require_file_not_contains "src/i18n/locales/$locale.json" '"cache_analysis"'
   require_file_not_contains "src/i18n/locales/$locale.json" '"cache_diagnostics"'

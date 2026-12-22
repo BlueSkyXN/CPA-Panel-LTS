@@ -57,6 +57,77 @@
     "placeholder": "Leave blank to use the template",
     "reset": "Restore defaults"
   },
+  "live_requests": {
+    "title": "Live requests",
+    "description": "See requests still running on this instance. Pausing stops page updates and leaves requests running.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "refresh": "Refresh",
+    "sampled": "Sampled",
+    "status": {
+      "live": "Updating every 2 seconds",
+      "loading": "Loading requests…",
+      "paused": "Updates paused",
+      "hidden": "Updates paused while hidden",
+      "offline": "Disconnected",
+      "stopped": "Automatic updates stopped"
+    },
+    "scope": "How to read this view",
+    "measurements": "Each row tracks one Core operation across executor attempts. First byte measures time from operation start to the first nonempty stream chunk forwarded by Core. Bytes count forwarded payloads. TTFT and TTFA measure time from the current upstream attempt to the first reasoning and visible answer events respectively. Unobserved times are omitted.",
+    "reasoning": "Time to first reasoning content",
+    "answer": "Time to first visible answer",
+    "error": {
+      "unsupported": "Live requests are unavailable on this instance. Check the Core version and operating mode, then refresh.",
+      "failed": "Could not load live requests. Check the connection and refresh.",
+      "invalid": "Cannot read the snapshot. Check that Core and Panel versions are compatible and refresh."
+    },
+    "metrics": {
+      "total": "In flight",
+      "queued": "Queued",
+      "streaming": "Streaming",
+      "retrying": "Retrying",
+      "active_accounts": "Active accounts"
+    },
+    "partial": "Totals cover all requests. Showing the {{rows}} longest-running requests out of {{total}} and the {{accounts}} busiest accounts out of {{active}}.",
+    "empty": "No requests in flight.",
+    "requests": "Request progress",
+    "concurrency": "Account concurrency",
+    "concurrency_hint": "Counts assigned attempts waiting for a response or receiving stream data.",
+    "no_accounts": "No active assignments.",
+    "columns": {
+      "route": "Model and target",
+      "stage": "Stage and elapsed time",
+      "account": "Account and attempts",
+      "output": "Output and timing"
+    },
+    "operation": {
+      "execute": "Non-streaming",
+      "stream": "Stream",
+      "count": "Count"
+    },
+    "stage": {
+      "selecting": "Selecting account",
+      "queued": "Queued",
+      "waiting": "Waiting for response",
+      "streaming": "Streaming",
+      "retrying": "Retrying"
+    },
+    "start": "Started",
+    "attempts": "Attempts",
+    "account_changed": "Account changed",
+    "model_changed": "Model changed",
+    "model_fallback": "Fallback model used",
+    "unassigned": "No account assigned",
+    "first_byte": "First byte",
+    "last_activity": "Since last output",
+    "observation": {
+      "long": "Long-running request",
+      "quiet": "Long gap in output",
+      "hint": "A note appears when a request has run for at least {{seconds}} seconds and is not currently streaming, or when a stream has gone that long without output. These observations use the current sample and do not establish a fault."
+    },
+    "unknown": "Unknown",
+    "diagnostics": "View diagnostics"
+  },
   "resource_diagnostics": {
     "view": {
       "title": "Resources and routing",

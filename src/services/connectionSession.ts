@@ -47,6 +47,7 @@ export function safeSessionPath(path: string): string {
     '/flow-control',
     '/analytics',
     '/analytics/observability',
+    '/analytics/live-requests',
     '/analytics/cache',
     '/analytics/resources',
     '/analytics/flow',
