@@ -361,12 +361,37 @@ for (const family of ['vertex', 'codex']) {
   }
 }
 
-test('configuration group sheets expose Vertex and Codex error-rule controls', async () => {
+test('Vertex group updates keep the default when only the name changes', async () => {
+  for (const value of [true, false, 'on', 'future']) {
+    const group = { name: 'original', 'stream-function-call-arguments': value, keys: [{ 'api-key': 'fixture' }] };
+    core = installFakeV8Core(apiClient, { 'api-keys': { vertex: [group] } });
+    const [key] = (await loadConfig()).vertexApiKeys;
+    await providersApi.updateGroup('vertex', key.source, { name: 'renamed', baseUrl: '' });
+    assert.deepEqual(core.writes[0].data, [{ ...group, name: 'renamed' }]);
+    core.restore();
+  }
+});
+
+test('Vertex key updates without stream policy intent keep inherited, null and explicit values', async () => {
+  const field = 'stream-function-call-arguments';
+  const group = {
+    name: 'group', [field]: true,
+    keys: [{ 'api-key': 'a', [field]: false }, { 'api-key': 'b' }, { 'api-key': 'c', [field]: null }],
+  };
+  core = installFakeV8Core(apiClient, { 'api-keys': { vertex: [group] } });
+  for (let i = 0; i < group.keys.length; i++) {
+    const { apiKey, source } = (await loadConfig()).vertexApiKeys[i];
+    await providersApi.updateVertexConfig(apiKey, undefined, { apiKey, source, priority: 4 });
+  }
+  assert.deepEqual(core.doc['api-keys'].vertex[0].keys, group.keys.map((key) => ({ ...key, priority: 4 })));
+});
+
+test('configuration group sheets limit argument streaming to Vertex and expose error rules', async () => {
   const { Children, createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { ConfigGroupSheet } = await vite.ssrLoadModule('/src/features/providers/sheets/ConfigGroupSheet.tsx');
   const { RuntimePolicyEditor } = await vite.ssrLoadModule('/src/features/providers/sheets/forms/RuntimePolicyEditor.tsx');
-  for (const family of ['vertex', 'codex']) {
+  for (const family of ['vertex', 'codex', 'gemini', 'interactions']) {
     let editorProps;
     function Harness() {
       const tree = ConfigGroupSheet({
@@ -384,6 +409,8 @@ test('configuration group sheets expose Vertex and Codex error-rule controls', a
     renderToStaticMarkup(createElement(Harness));
     assert.ok(editorProps);
     assert.equal(editorProps.supportsErrors ?? true, true);
+    assert.equal(editorProps.value.streamArgs, family === 'vertex' ? 'inherit' : undefined);
+    assert.equal(editorProps.value.vertexSignatures, ['gemini', 'interactions'].includes(family) ? 'inherit' : undefined);
   }
 });
 

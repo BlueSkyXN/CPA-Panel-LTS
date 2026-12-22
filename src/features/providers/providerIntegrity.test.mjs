@@ -683,6 +683,71 @@ test('vertex keeps inherited and explicit stream function call argument settings
   assert.equal(doc().keys[0]['stream-function-call-arguments'], true);
 });
 
+const streamField = 'stream-function-call-arguments';
+
+test('Vertex reads the same boolean spellings as Core without treating unknown values as inherit', async () => {
+  const { readRuntimePolicy, buildRuntimePolicy } = await vite.ssrLoadModule('/src/features/providers/runtimePolicy.ts');
+  for (const [expected, values] of [
+    [true, [true, 'y', 'Y', 'yes', 'Yes', 'YES', 'on', 'On', 'ON']],
+    [false, [false, 'n', 'N', 'no', 'No', 'NO', 'off', 'Off', 'OFF']],
+  ]) {
+    for (const value of values) {
+      const [key] = transformers.normalizeProviderGroups([{ keys: [{ 'api-key': 'fixture', [streamField]: value }] }]);
+      assert.equal(key.streamFunctionCallArguments, expected, String(value));
+      assert.equal(readRuntimePolicy(key, false, true).streamArgs, expected ? 'enabled' : 'disabled');
+    }
+  }
+  for (const value of ['true', 'false', 'oN', 'future', 1]) {
+    const [key] = transformers.normalizeProviderGroups([{ keys: [{ 'api-key': 'fixture', [streamField]: value }] }]);
+    const draft = readRuntimePolicy(key, false, true);
+    assert.equal(draft.streamArgs, 'preserve');
+    const policy = buildRuntimePolicy(draft);
+    assert.equal(policy.streamFunctionCallArguments, undefined);
+    assert.ok(!policy.inheritFields.includes(streamField));
+  }
+});
+
+test('Vertex form edits preserve raw group and key settings until the user changes them', async () => {
+  const { readRuntimePolicy, buildRuntimePolicy } = await vite.ssrLoadModule('/src/features/providers/runtimePolicy.ts');
+  const initial = {
+    name: 'group', [streamField]: 'on',
+    keys: [
+      { 'api-key': 'a', [streamField]: 'off', openapi: false },
+      { 'api-key': 'b', [streamField]: null },
+      { 'api-key': 'c', [streamField]: 'future' },
+    ],
+  };
+  core = installFakeV8Core(client.apiClient, { 'api-keys': { vertex: [initial] } });
+  const keys = async () => (await readConfig()).vertexApiKeys;
+  const group = () => core.doc['api-keys'].vertex[0];
+  for (const index of [0, 1, 2]) {
+    const { apiKey, source } = (await keys())[index];
+    const draft = readRuntimePolicy({ apiKey, source }, false, true);
+    await providers.providersApi.updateVertexConfig(apiKey, undefined, {
+      apiKey, source, priority: 3, ...buildRuntimePolicy(draft),
+    });
+  }
+  const [a, b] = await keys();
+  const groupDraft = readRuntimePolicy({ apiKey: '', source: { ...a.source, keyIndex: undefined } }, false, true);
+  await providers.providersApi.updateGroup('vertex', a.source, {
+    name: 'renamed', baseUrl: '', ...buildRuntimePolicy(groupDraft),
+  });
+  assert.deepEqual(group(), { ...initial, name: 'renamed', keys: initial.keys.map((key) => ({ ...key, priority: 3 })) });
+  assert.equal(a.streamFunctionCallArguments, false);
+  assert.equal(b.streamFunctionCallArguments, true);
+  const [current] = await keys();
+  await providers.providersApi.updateVertexConfig(current.apiKey, undefined, {
+    ...current, ...buildRuntimePolicy({ ...readRuntimePolicy(current, false, true), streamArgs: 'inherit' }),
+  });
+  assert.ok(!(streamField in group().keys[0]));
+  assert.equal((await keys())[0].streamFunctionCallArguments, true);
+  await providers.providersApi.updateGroup('vertex', (await keys())[0].source, {
+    name: 'renamed', baseUrl: '', streamFunctionCallArguments: false,
+  });
+  assert.equal(group()[streamField], false);
+  assert.equal((await keys())[0].streamFunctionCallArguments, false);
+});
+
 test('Claude key cache TTL preserves unrecognized cloak settings and clears the override', async () => {
   core = installFakeV8Core(client.apiClient, { 'api-keys': { claude: [
     { name: 'claude', keys: [{ 'api-key': 'fixture', cloak: { 'cache-ttl': '1h', future: 7 } }] },

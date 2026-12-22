@@ -44,14 +44,21 @@ export function RuntimePolicyEditor({
           <div className={styles.field}>
             <label className={styles.label} htmlFor={`${id}-stream-args`}>{t(`${key}.streamArgs`)}</label>
             <Select id={`${id}-stream-args`} ariaLabel={t(`${key}.streamArgs`)}
+              ariaDescribedBy={`${id}-stream-args-hint`}
               value={value.streamArgs} disabled={disabled}
               options={[
+                ...(value.streamArgs === 'preserve'
+                  ? [{ value: 'preserve', label: t(`${key}.streamArgsPreserve`) }]
+                  : []),
                 { value: 'inherit', label: t(`${key}.inherit`) },
                 { value: 'enabled', label: t(`${key}.allow`) },
                 { value: 'disabled', label: t(`${key}.deny`) },
               ]}
               onChange={(mode) => onChange({ ...value, streamArgs: mode as RuntimePolicyDraft['streamArgs'] })}
             />
+            <span id={`${id}-stream-args-hint`} className={styles.labelHint}>
+              {t(`${key}.streamArgsHint`)}
+            </span>
           </div>
         )}
         <p id={`${id}-description`} className={styles.sectionDesc}>
