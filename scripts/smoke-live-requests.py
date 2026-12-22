@@ -177,8 +177,9 @@ def check_workspace(page, api, streams, artifacts):
     with ExitStack() as stack:
         a = start_stream(stack, api)
         first.wait()
-        refresh.click()
+        refresh.press("Enter")
         totals(1, 1, 0)
+        expect(refresh).to_be_focused()
         expect(rows).to_have_attribute("data-stage", "waiting")
         expect(rows).to_have_attribute("data-attempts", "1")
         expect(rows).to_have_attribute("data-bytes", "0")
@@ -225,6 +226,9 @@ def check_workspace(page, api, streams, artifacts):
         if any(value in json.dumps(sample) for value in (PROMPT, OUTPUT, REASONING, core.CLIENT_API_KEY)):
             raise AssertionError("Live request API exposed private data")
         capture("streaming-and-queued")
+        links = rows.get_by_role("link")
+        expect(links).to_have_count(3)
+        assert len(set(links.evaluate_all("items => items.map(a => a.getAttribute('aria-label'))"))) == 3
 
         # Follow the request's real diagnostic record while its stream is still open.
         diagnostic = sample["requests"][0]["diagnostics_id"]
@@ -247,6 +251,8 @@ def check_workspace(page, api, streams, artifacts):
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_function("document.getElementById('main-sidebar')?.getBoundingClientRect().right <= 1")
         capture("live-mobile")
+        for target in (toggle, refresh, rows.first.get_by_role("link")):
+            assert target.evaluate("el => el.offsetHeight >= 44")
         rows.first.scroll_into_view_if_needed()
         expect(rows.first).to_be_in_viewport()
         if artifacts:
@@ -311,7 +317,7 @@ def main():
         with core.run_static_server(port), sync_playwright() as pw:
             browser = launch_chromium(pw, headless=True)
             try:
-                context = browser.new_context(locale="en-US", viewport={"width": 1440, "height": 960})
+                context = browser.new_context(locale="en-US", has_touch=True, viewport={"width": 1440, "height": 960})
                 context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(
                     (api + "/", f"http://127.0.0.1:{port}/")) else route.abort())
                 context.add_init_script("""if (!localStorage.getItem('cli-proxy-language')) localStorage.setItem('cli-proxy-language',

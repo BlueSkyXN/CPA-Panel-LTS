@@ -8,6 +8,7 @@ import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { apiClient } from '@/services/api/client';
 import { isConfigRevisionConflict } from '@/services/api/configRevision';
+import { loadResourceModels } from '@/services/api/resourceDiagnostics';
 import {
   loadResourceAccess,
   normalized,
@@ -24,7 +25,7 @@ import { draftRules, draftValue, keyChoices, type RuleDraft } from './resourceAc
 import styles from './ResourceAccessEditor.module.scss';
 
 interface Props {
-  models: string[];
+  active: boolean;
   onRulesChanged: () => void;
 }
 
@@ -137,12 +138,16 @@ export function ResourceAccessEditor(props: Props) {
   return <Editor key={generation} {...props} generation={generation} />;
 }
 
-function Editor({ models, onRulesChanged, generation }: Props & { generation: number }) {
+function Editor({ active, onRulesChanged, generation }: Props & { generation: number }) {
   const { t } = useTranslation();
   const inputId = useId();
   const currentLayer = usePageTransitionLayer()?.isCurrentLayer ?? true;
   const connected = useAuthStore((state) => state.connectionStatus === 'connected');
   const confirm = useNotificationStore((state) => state.showConfirmation);
+  const confirming = useNotificationStore((state) => state.confirmation.isOpen);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const focusAfterSave = useRef(false);
+  const [models, setModels] = useState<{ names: string[]; partial: boolean }>();
   const [snapshot, setSnapshot] = useState<ResourceSnapshot>();
   const keys = snapshot?.keys ?? [];
   const credentialIds = snapshot?.credentialIds ?? [];
@@ -171,6 +176,25 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
     dialog,
   });
   useEffect(() => registerSessionBusyCheck(() => busy === 'save'), [busy]);
+
+  useEffect(() => {
+    if (!active || !currentLayer || !connected || !snapshot || kind !== 'models') return;
+    const controller = new AbortController();
+    void loadResourceModels(controller.signal)
+      .then((result) => {
+        if (result && !controller.signal.aborted) setModels(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setModels({ names: [], partial: true });
+      });
+    return () => controller.abort();
+  }, [active, connected, currentLayer, kind, snapshot]);
+
+  useEffect(() => {
+    if (confirming || busy || !focusAfterSave.current) return;
+    focusAfterSave.current = false;
+    if (active && currentLayer && document.activeElement === document.body) noticeRef.current?.focus();
+  }, [active, busy, confirming, currentLayer, notice]);
 
   const restore = useCallback((source: ResourceSnapshot) => {
     setSnapshot(source);
@@ -210,6 +234,7 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
 
   const save = async () => {
     if (!snapshot || !value || !dirty || disabled || blocked) return;
+    focusAfterSave.current = true;
     const id = ++request.current;
     setBusy('save');
     try {
@@ -277,7 +302,8 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
     (rule) => rule.kind === kind && normalized(rule.name) === normalized(name)
   );
   const valid = validResourceName(kind, name);
-  const options = kind === 'models' ? models : kind === 'upstream-api-keys' ? credentialIds : [];
+  const options =
+    kind === 'models' ? (models?.names ?? []) : kind === 'upstream-api-keys' ? credentialIds : [];
   const add = () => {
     if (!valid || exists) return;
     update([{ kind, name: name.trim(), refs: [], mode: 'allow' }, ...draft]);
@@ -319,6 +345,7 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
         {!snapshot && busy && <div role="status">{t('common.loading')}</div>}
         {snapshot && (
           <fieldset className={styles.controls} disabled={disabled}>
+            <legend className={styles.legend}>{t(prefix + 'title')}</legend>
             <div className={styles.actions}>
               {resourceKinds.map((type) => (
                 <Button
@@ -346,6 +373,7 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
                 onChange={setName}
                 disabled={disabled}
                 placeholder={t(prefix + kind + '_placeholder')}
+                hint={kind === 'models' && models?.partial ? t(prefix + 'models_partial') : undefined}
                 error={
                   exists
                     ? t(prefix + 'duplicate')
@@ -383,6 +411,8 @@ function Editor({ models, onRulesChanged, generation }: Props & { generation: nu
         )}
         {notice && (
           <div
+            ref={noticeRef}
+            tabIndex={-1}
             role={notice === 'saved' ? 'status' : 'alert'}
             className={notice === 'saved' ? styles.hint : styles.warning}
           >

@@ -177,6 +177,10 @@ function decodeReport(raw: unknown, query: ResourceQuery) {
 export type ResourceReport = ReturnType<typeof decodeReport>;
 
 export async function queryResourceDiagnostics(query: ResourceQuery, signal: AbortSignal) {
+  return readReport(query, signal, 25);
+}
+
+async function readReport(query: ResourceQuery, signal: AbortSignal, limit: number) {
   requireField(!(query.view === 'accounts' && query.model));
   const generation = ltsExtensionClient.getConnectionGeneration();
   const client = ltsExtensionClient.captureConnection();
@@ -190,7 +194,7 @@ export async function queryResourceDiagnostics(query: ResourceQuery, signal: Abo
         ...(query.model && { model: query.model }),
         ...(query.protocol !== 'any' && { protocol: query.protocol }),
         ...(query.offset && { offset: query.offset }),
-        limit: 25,
+        limit,
       },
       { signal }
     );
@@ -199,4 +203,25 @@ export async function queryResourceDiagnostics(query: ResourceQuery, signal: Abo
     if (current()) throw error;
     return null;
   }
+}
+
+// 权限规则针对整个实例。独立读取全局目录，不继承诊断页的筛选、分页或账号视图。
+export async function loadResourceModels(signal: AbortSignal) {
+  const names = new Set<string>();
+  const generation = ltsExtensionClient.getConnectionGeneration();
+  let offset = 0;
+  let partial = false;
+  // Core 最多索引 8192 个模型，每次最多返回 200 项。
+  while (offset < 8192) {
+    if (signal.aborted || !ltsExtensionClient.isCurrentConnection(generation)) return null;
+    const page = await readReport({ key_ref: '', protocol: 'any', model: '', offset }, signal, 200);
+    if (!page) return null;
+    for (const { model } of page.models) names.add(model);
+    partial ||= page.partial;
+    offset += page.models.length;
+    if (offset >= page.total || page.models.length < page.limit) {
+      return { names: [...names], partial: partial || names.size !== page.total };
+    }
+  }
+  return { names: [...names], partial: true };
 }

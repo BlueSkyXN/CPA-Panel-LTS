@@ -117,9 +117,21 @@
     display: grid;
   }
   a {
+    min-height: 24px;
     color: var(--text-primary);
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .workspace button,
+  .table td > a {
+    min-height: 44px;
+  }
+  .table td > a {
+    display: flex;
+    align-items: center;
   }
 }
 

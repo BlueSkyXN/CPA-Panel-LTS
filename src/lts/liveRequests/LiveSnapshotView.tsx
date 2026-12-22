@@ -50,7 +50,10 @@ function RequestRow({ row }: { row: LiveRequest }) {
           <code title={row.id}>{row.id.slice(0, 8)}</code>
         </span>
         {row.diagnostics_id && (
-          <Link to={`/analytics/cache?diagnostics=${row.diagnostics_id}`}>
+          <Link
+            to={`/analytics/cache?diagnostics=${row.diagnostics_id}`}
+            aria-label={`${t('live_requests.diagnostics')} · ${row.model || t('live_requests.unknown')} · ${row.id.slice(0, 8)}`}
+          >
             {t('live_requests.diagnostics')}
           </Link>
         )}

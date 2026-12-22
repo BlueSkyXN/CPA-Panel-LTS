@@ -159,6 +159,7 @@ test('one operation remains one row across attempts, with independent account co
       row.model,
       row.upstream_model,
       '/analytics/cache?diagnostics=' + row.diagnostics_id,
+      `aria-label="${i18n.t('live_requests.diagnostics')} · ${row.model} · ${row.id.slice(0, 8)}"`,
       i18n.t('live_requests.account_changed'),
       i18n.t('live_requests.model_changed'),
       i18n.t('live_requests.observation.quiet'),

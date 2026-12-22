@@ -228,6 +228,7 @@
       "auth-files": "驗證檔案",
       "upstream-api-keys": "上游憑證",
       "models_placeholder": "公開名稱或上游實際模型 ID",
+      "models_partial": "模型候選可能不完整，可直接輸入確切的模型 ID。",
       "auth-files_placeholder": "只輸入檔名，例如 team.json",
       "upstream-api-keys_placeholder": "只輸入 credential-id，請勿貼上金鑰",
       "models_invalid": "請輸入完整模型名稱，不可包含萬用字元或控制字元。",

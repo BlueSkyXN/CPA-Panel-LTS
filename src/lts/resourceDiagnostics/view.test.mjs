@@ -125,6 +125,45 @@ test('scoped read sends only query fields and keeps eligibility independent from
   }
 });
 
+test('the permission picker pages through the global inventory and stops on incomplete or aborted reads', async () => {
+  const controller = new AbortController();
+  const calls = [];
+  const models = Array.from({ length: 203 }, (_, index) => ({ ...summary, model: `m-${index}` }));
+  const page = (offset) => ({
+    ...fixture,
+    key_ref: '',
+    protocol: 'any',
+    model: '',
+    accounts: [],
+    offset,
+    total: models.length,
+    limit: 200,
+    models: models.slice(offset, offset + 200),
+  });
+  client.captureConnection = () => ({
+    post: async (path, body, { signal }) => {
+      assert.equal(path, '/resource-diagnostics');
+      assert.equal(signal, controller.signal);
+      calls.push(body);
+      return page(body.offset ?? 0);
+    },
+  });
+  assert.deepEqual(await api.loadResourceModels(controller.signal), {
+    names: models.map(({ model }) => model),
+    partial: false,
+  });
+  assert.deepEqual(calls, [{ limit: 200 }, { limit: 200, offset: 200 }]);
+  client.captureConnection = () => ({ post: async () => ({ ...page(0), models: [] }) });
+  assert.deepEqual(await api.loadResourceModels(controller.signal), { names: [], partial: true });
+  client.captureConnection = () => ({
+    post: async () => {
+      controller.abort();
+      return page(0);
+    },
+  });
+  assert.equal(await api.loadResourceModels(controller.signal), null);
+});
+
 test('a denied or unresolved detail never becomes a global query', async () => {
   const report = await request({
     ...fixture,

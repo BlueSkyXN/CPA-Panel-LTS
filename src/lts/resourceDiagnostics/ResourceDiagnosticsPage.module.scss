@@ -190,6 +190,16 @@
   justify-content: center;
 }
 
+@media (any-pointer: coarse) {
+  .tabs button,
+  .filters button,
+  .pager button,
+  .inspect {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
 @media (max-width: 1040px) {
   .filters .tabs {
     grid-column: 1 / -1;
