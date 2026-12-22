@@ -10,6 +10,7 @@ export function AnalyticsLayout({ children }: { children: ReactNode }) {
   const pages = [
     { path: '/analytics/observability', label: 'analytics.observability' },
     { path: '/analytics/cache', label: 'cache_analysis.title' },
+    { path: '/analytics/resources', label: 'analytics.resources' },
     ...(supported
       ? [
           { path: '/analytics/flow', label: 'analytics.flow_dashboard' },

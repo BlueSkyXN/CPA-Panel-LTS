@@ -17,6 +17,8 @@ export type UnsavedChangesDialog = {
 export type UseUnsavedChangesGuardOptions = {
   enabled?: boolean;
   shouldBlock: boolean | BlockerFunction;
+  /** 保存期间仍拦截导航，但不允许用丢弃确认替换正在处理的对话框。 */
+  discardDisabled?: boolean;
   dialog: UnsavedChangesDialog;
 };
 
@@ -48,9 +50,25 @@ export function guardDocumentExit(
   return () => target.removeEventListener('beforeunload', confirmExit);
 }
 
+export function handleBlockedNavigation(
+  blocker: Extract<ReturnType<typeof useBlocker>, { state: 'blocked' }>,
+  dialog: UnsavedChangesDialog,
+  discardDisabled = false
+) {
+  if (discardDisabled) {
+    blocker.reset();
+    return;
+  }
+  useNotificationStore.getState().showConfirmation({
+    ...dialog,
+    variant: dialog.variant ?? 'danger',
+    onConfirm: () => blocker.proceed(),
+    onCancel: () => blocker.reset(),
+  });
+}
+
 export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
-  const { enabled = true, shouldBlock, dialog } = options;
-  const { showConfirmation } = useNotificationStore();
+  const { enabled = true, shouldBlock, dialog, discardDisabled = false } = options;
   const lastBlockedRef = useRef<string>('');
   const allowNextNavigationUntilRef = useRef(0);
   const allowNextNavigationKeyRef = useRef('');
@@ -121,18 +139,9 @@ export function useUnsavedChangesGuard(options: UseUnsavedChangesGuardOptions) {
     if (!blockedKey || lastBlockedRef.current === blockedKey) {
       return;
     }
-    lastBlockedRef.current = blockedKey;
-
-    showConfirmation({
-      title: dialog.title,
-      message: dialog.message,
-      confirmText: dialog.confirmText,
-      cancelText: dialog.cancelText,
-      variant: dialog.variant ?? 'danger',
-      onConfirm: () => blocker.proceed(),
-      onCancel: () => blocker.reset(),
-    });
-  }, [blockedKey, blocker, dialog, showConfirmation]);
+    lastBlockedRef.current = discardDisabled ? '' : blockedKey;
+    handleBlockedNavigation(blocker, dialog, discardDisabled);
+  }, [blockedKey, blocker, dialog, discardDisabled]);
 
   return { allowNextNavigation, allowNavigationTo };
 }

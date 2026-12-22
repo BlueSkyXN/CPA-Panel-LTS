@@ -1575,6 +1575,36 @@ features:
       - supportsSiwcBinding
       - use_siwc
 
+  - id: resource-diagnostics
+    status: lts-maintained
+    reason: Administrators can inspect eligibility without running inference and edit native resource allowlists using the revision of the configuration they reviewed.
+    panel_files:
+      - src/lts/resourceDiagnostics/
+      - src/lts/resourceDiagnostics/ResourceDiagnosticsPage.tsx
+      - src/lts/resourceDiagnostics/ResourceAccessEditor.tsx
+      - src/lts/resourceDiagnostics/ResourceReportView.tsx
+      - src/services/api/resourceDiagnostics.ts
+      - src/services/api/resourceAccess.ts
+      - src/hooks/useUnsavedChangesGuard.ts
+      - scripts/smoke-resource-diagnostics.py
+      - src/lts/i18n/
+      - src/router/MainRoutes.tsx
+      - docs/lts/advanced-analytics.md
+    routes:
+      - /analytics/resources
+    core_endpoints:
+      - /v0/management/resource-diagnostics
+      - /v8/management/config/access/resource-allowlists
+    required_markers:
+      - resource_diagnostics
+      - reauth_required
+      - upstream-api-keys
+      - request_flow
+    validation:
+      - npm run test:resource-diagnostics
+      - npm run check:lts
+      - python3 scripts/smoke-resource-diagnostics.py
+
   - id: cache-request-diagnostics
     status: lts-maintained
     reason: Existing request details distinguish upstream cache reporting from compatibility defaults and expose actual attempts plus bounded current session snapshots.
