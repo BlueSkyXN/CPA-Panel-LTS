@@ -783,23 +783,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "冷卻後先試一次",
-      "description": "需要開啟工作階段親和性並提供穩定的工作階段 ID。冷卻結束後，同一憑證和模型先放行一個請求，成功後恢復正常調度。"
+      "description": "此復原策略獨立於 Luna Reserve。開啟工作階段親和性並提供穩定的工作階段 ID 後，冷卻結束時先用原憑證和模型嘗試一次請求，成功後恢復正常調度。"
     },
     "enable": {
       "title": "允許使用 Luna Reserve",
-      "description": "允許直接請求 gpt-reserve。僅限符合資格的個人 Plus 或 Pro 帳號。Core 會在請求時核對一般額度和獨立的備用額度。"
+      "description": "可直接請求 gpt-reserve。僅支援本機個人 Plus 或 Pro 的 ChatGPT OAuth 憑證。Home 調度、上游 API Key、SIWC 和自訂上游網址均不適用。Core 會在送出前複查帳號和額度。"
     },
     "auto": {
       "title": "一般額度用盡後自動切換",
-      "description": "原模型的可用憑證都確認額度用盡，且其他備援模型未能傳回結果時，最後嘗試 gpt-reserve。已輸出內容的請求不會切換模型。"
+      "description": "原模型的所有適用憑證都因一般額度用盡而處於冷卻期時，Core 會在其他重試與備援之後嘗試 gpt-reserve。此選項不依賴 model-fallback.enabled。開始輸出後不再切換模型。"
     },
     "status": {
       "standby": "一般額度可用",
       "available": "備用額度可用，送出請求時複查",
       "exhausted": "備用額度已用盡",
-      "unknown": "尚未確認可用"
+      "unknown": "無法確認備用額度",
+      "expired": "額度視窗已過期，請重新整理額度"
     },
-    "requested": "原請求模型 {{model}}"
+    "requested": "原請求模型 {{model}}",
+    "mode": {
+      "off": "目前設定為關閉",
+      "manual": "目前設定為僅手動請求",
+      "auto": "目前設定為手動請求和自動切換",
+      "retained": "已保留自動切換設定，重新允許使用 Luna Reserve 後才會生效。"
+    },
+    "snapshot": "額度快照 {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve 判定",
+      "hint": "額度檢查不計入推論用量。實際送出情況請查看出站嘗試。",
+      "elapsed": "本次耗時 {{ms}} 毫秒",
+      "probe_status": "額度探測 HTTP {{status}}",
+      "mode": {
+        "manual": "手動請求",
+        "auto": "自動切換"
+      },
+      "source": {
+        "probe": "本次探測",
+        "cache": "沿用快取結果",
+        "shared": "等待並沿用其他請求的探測",
+        "local": "本機判定"
+      },
+      "result": {
+        "eligible": "通過檢查",
+        "ineligible": "不符合使用條件",
+        "probe_error": "探測失敗，資格未知",
+        "inconclusive": "無法確認資格",
+        "blocked": "本機已阻擋"
+      },
+      "reason": {
+        "invalid_response": "額度回應無效",
+        "missing_identity": "缺少帳號或使用者識別碼",
+        "identity_mismatch": "帳號或使用者不符",
+        "missing_plan": "未傳回方案",
+        "plan": "方案不符合條件",
+        "missing_ordinary_limit": "缺少一般額度狀態",
+        "ordinary_conflict": "一般額度資訊衝突",
+        "ordinary_available": "一般額度仍可用",
+        "missing_offer": "未傳回備用額度資格資訊",
+        "no_offer": "帳號未獲提供 Luna Reserve",
+        "missing_limits": "未傳回額外額度清單",
+        "reserve_conflict": "備用額度資訊衝突",
+        "no_reserve_bucket": "沒有獨立的備用額度項",
+        "missing_reserve_limit": "缺少備用額度狀態",
+        "expired_window": "額度視窗已過期",
+        "reserve_exhausted": "備用額度已用盡",
+        "executor_policy": "執行器策略不允許探測",
+        "response_too_large": "探測回應過大",
+        "timeout": "額度探測逾時",
+        "http_status": "額度服務傳回異常狀態",
+        "transport": "無法連線至額度服務或讀取回應",
+        "policy": "目前設定不允許使用",
+        "credential_changed": "憑證已變更或不再適用",
+        "cooldown": "此憑證的備用模型無法使用",
+        "canceled": "請求已取消",
+        "invalidated": "檢查結果已失效",
+        "request_policy": "請求策略不允許探測",
+        "auth_not_found": "找不到相符的憑證",
+        "auth_unavailable": "沒有可用憑證",
+        "model_cooldown": "模型仍處於冷卻期",
+        "resource_access_denied": "目前的 API Key 無權使用回退目標",
+        "continuity_observation_pending": "正在等候額度恢復檢查",
+        "trigger_not_matched": "原請求的錯誤不會觸發備用額度回退",
+        "pool_not_exhausted": "尚未確認所有適用憑證的常規額度均已用盡",
+        "reasoning_continuity": "目前的工作階段或推理狀態不允許切換模型",
+        "probe_budget": "自動回退的額度檢查已達時間上限",
+        "probe_capacity": "等候額度檢查名額逾時"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜尋上下文校正",

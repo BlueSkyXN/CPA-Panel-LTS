@@ -375,7 +375,7 @@ type RequestEventRow = {
   timestampMs: number;
   timestampLabel: string;
   model: string;
-  reserveSource: string | null;
+  requestedModel: string | null;
   upstreamModel: string | null;
   requestIdentityToken: string;
   requestIdentityType: RequestIdentityType;
@@ -1512,10 +1512,7 @@ export function RequestEventsDetailsCard({
         timestampMs: Number.isNaN(timestampMs) ? 0 : timestampMs,
         get timestampLabel() { return Number.isNaN(timestampMs) ? timestamp || '-' : new Date(timestampMs).toLocaleString(i18n.language); },
         model,
-        reserveSource:
-          model === 'gpt-reserve' && typeof detail.alias === 'string' && detail.alias !== model
-            ? detail.alias.trim()
-            : null,
+        requestedModel: typeof detail.alias === 'string' ? detail.alias.trim() || null : null,
         upstreamModel,
         ...requestIdentity,
         sourceKey,
@@ -2428,6 +2425,7 @@ export function RequestEventsDetailsCard({
       'trace_id',
       'failure_status',
       'failure_reason',
+      'requested_model',
     ];
 
     const csvRows = exportRows.map((row) =>
@@ -2486,6 +2484,7 @@ export function RequestEventsDetailsCard({
         row.traceId ?? '',
         row.failureStatus ?? '',
         row.failureReason ?? '',
+        row.requestedModel ?? '',
       ]
         .map((value) => encodeCsv(value))
         .join(',')
@@ -2525,6 +2524,7 @@ export function RequestEventsDetailsCard({
     const payload = exportRows.map((row) => ({
       timestamp: row.timestamp,
       model: row.model,
+      requested_model: row.requestedModel,
       upstream_model: row.upstreamModel,
       request_identity_type: row.requestIdentityType,
       request_key_hint: row.requestKeyHint,
@@ -3494,9 +3494,9 @@ export function RequestEventsDetailsCard({
                       {columnVisibility.model && (
                         <td className={styles.modelCell}>
                           <span className={styles.requestModel}>{row.model}</span>
-                          {row.reserveSource && (
+                          {row.requestedModel && row.requestedModel !== row.model && (
                             <span className={styles.upstreamModel}>
-                              {t('codex_luna_reserve.requested', { model: row.reserveSource })}
+                              {t('codex_luna_reserve.requested', { model: row.requestedModel })}
                             </span>
                           )}
                           {/* Inline sub-label only when the dedicated column is hidden. */}
@@ -3954,6 +3954,11 @@ export function RequestEventsDetailsCard({
                                 {row.failureReason && (
                                   <span className={styles.requestEventsFailureReason}>
                                     {row.failureReason}
+                                  </span>
+                                )}
+                                {row.requestedModel && row.requestedModel !== row.model && (
+                                  <span className={styles.upstreamModelDiff}>
+                                    {t('codex_luna_reserve.requested', { model: row.requestedModel })}
                                   </span>
                                 )}
                                 {row.upstreamModel && row.upstreamModel !== row.model && (

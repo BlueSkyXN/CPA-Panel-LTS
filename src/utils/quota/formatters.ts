@@ -32,18 +32,28 @@ export function formatUnixSeconds(value: number | null): string {
   });
 }
 
-export function formatCodexResetLabel(window?: CodexUsageWindow | null): string {
-  if (!window) return '-';
-  const resetAt = normalizeNumberValue(window.reset_at ?? window.resetAt);
-  if (resetAt !== null && resetAt > 0) {
-    return formatUnixSeconds(resetAt);
+export const normalizeCodexEpochMs = (value: number): number => (value > 1e12 ? value : value * 1000);
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
+// undefined 表示未提供重置时间，null 表示字段无效。相对时间从收到额度响应时起算。
+export function codexWindowResetMs(window: CodexUsageWindow, snapshotAt: number): number | null | undefined {
+  const absolute = window.reset_at ?? window.resetAt;
+  if (absolute != null) {
+    const reset = normalizeNumberValue(absolute);
+    if (reset === null || !Number.isSafeInteger(reset) || reset < 0 || reset > MAX_DATE_MS) return null;
+    if (reset > 0) return normalizeCodexEpochMs(reset);
   }
-  const resetAfter = normalizeNumberValue(window.reset_after_seconds ?? window.resetAfterSeconds);
-  if (resetAfter !== null && resetAfter > 0) {
-    const targetSeconds = Math.floor(Date.now() / 1000 + resetAfter);
-    return formatUnixSeconds(targetSeconds);
-  }
-  return '-';
+  const relative = window.reset_after_seconds ?? window.resetAfterSeconds;
+  if (relative == null) return undefined;
+  const seconds = normalizeNumberValue(relative);
+  if (seconds === null || seconds < 0) return null;
+  const ms = snapshotAt + Math.round(seconds * 1000);
+  return Number.isSafeInteger(ms) && ms <= MAX_DATE_MS ? ms : null;
+}
+
+export function formatCodexResetLabel(window?: CodexUsageWindow | null, snapshotAt = Date.now()): string {
+  const ms = window && codexWindowResetMs(window, snapshotAt);
+  return ms == null ? '-' : formatUnixSeconds(ms / 1000);
 }
 
 export function createStatusError(message: string, status?: number): Error & { status?: number } {

@@ -307,6 +307,9 @@ export function useCodexPolicyControls({
     t,
     validationErrors?.codexOutboundWebsocketThresholdBytes
   );
+  const reserveMode = !values.codexLunaReserveEnabled
+    ? 'off'
+    : values.codexLunaReserveAutoFallback ? 'auto' : 'manual';
 
   return {
     codexRateLimitContinuityEnabled: (
@@ -319,13 +322,21 @@ export function useCodexPolicyControls({
       />
     ),
     codexLunaReserveEnabled: (
-      <ToggleRow
-        title={t('codex_luna_reserve.enable.title')}
-        description={t('codex_luna_reserve.enable.description')}
-        checked={values.codexLunaReserveEnabled}
-        disabled={disabled}
-        onChange={(codexLunaReserveEnabled) => onChange({ codexLunaReserveEnabled })}
-      />
+      <>
+        <ToggleRow
+          title={t('codex_luna_reserve.enable.title')}
+          description={t('codex_luna_reserve.enable.description')}
+          checked={values.codexLunaReserveEnabled}
+          disabled={disabled}
+          onChange={(codexLunaReserveEnabled) => onChange({ codexLunaReserveEnabled })}
+        />
+        <div className="hint" role="status" data-reserve-mode={reserveMode}>
+          <strong>{t(`codex_luna_reserve.mode.${reserveMode}`)}</strong>
+          {reserveMode === 'off' && values.codexLunaReserveAutoFallback && (
+            <> {t('codex_luna_reserve.mode.retained')}</>
+          )}
+        </div>
+      </>
     ),
     codexLunaReserveAutoFallback: (
       <ToggleRow

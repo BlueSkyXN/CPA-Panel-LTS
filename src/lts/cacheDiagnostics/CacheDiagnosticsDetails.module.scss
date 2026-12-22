@@ -33,6 +33,30 @@
   overflow-wrap: anywhere;
   margin-block: 6px;
 }
+.reserve {
+  min-width: 0;
+  padding-block: 8px;
+  border-block: 1px solid var(--border-color);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+
+  h4 { margin: 0; }
+  small { color: var(--text-secondary); }
+}
+.reserveFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+
+  > *, code {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 .actions {
   display: flex;
   align-items: end;
