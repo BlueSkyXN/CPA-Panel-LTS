@@ -16,6 +16,10 @@ export interface ConfigYamlSnapshot {
 
 const YAML_ACCEPT = 'application/yaml, text/yaml, text/plain';
 
+function unsupportedConfigField(field: string, message: string) {
+  return Object.assign(new Error(message), { details: { code: 'unsupported_config_field', field } });
+}
+
 function guardConnection(generation: number): void {
   if (!apiClient.isCurrentConnection(generation))
     throw new Error('Configuration connection changed');
@@ -79,13 +83,13 @@ export const configFileApi = {
     if (!snapshot.supportsCompaction) {
       const compact = (yaml: string) => JSON.stringify(parseConfigDocument(yaml).toJS()?.client?.codex?.compaction);
       if (compact(snapshot.content) !== compact(content))
-        throw new Error(i18n.t('compaction.unsupported') || 'client.codex.compaction');
+        throw unsupportedConfigField('client.codex.compaction', i18n.t('compaction.unsupported') || 'client.codex.compaction');
     }
     if (!snapshot.supportsCodexVideo) {
       const video = (yaml: string) =>
         JSON.stringify(parseConfigDocument(yaml).toJS()?.multimedia?.['codex-video']);
       if (video(snapshot.content) !== video(content)) {
-        throw new Error(i18n.t('config_management.visual.sections.network.codex_video_unavailable'));
+        throw unsupportedConfigField('multimedia.codex-video', i18n.t('config_management.visual.sections.network.codex_video_unavailable'));
       }
     }
     await apiClient.put('/config.yaml', content, {

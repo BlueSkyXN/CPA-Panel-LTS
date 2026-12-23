@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
@@ -30,6 +30,7 @@ interface Props extends ConfigFieldsProps {
   sourceDirty?: boolean;
   hasPayloadValidationErrors?: boolean;
   onNavigate?: (location: ConfigLocation) => void;
+  navigateRef?: Ref<(location: ConfigLocation) => void>;
   onOpenSource?: (path: string) => void;
 }
 
@@ -60,6 +61,7 @@ export function VisualConfigEditor({
   dirtyFields,
   sourceDirty,
   onNavigate,
+  navigateRef,
   onOpenSource,
   ...props
 }: Props) {
@@ -121,6 +123,7 @@ export function VisualConfigEditor({
         document.getElementById('config-page-heading')?.scrollIntoView({ block: 'nearest' })
       );
   };
+  useImperativeHandle(navigateRef, () => navigate);
   const selectDomain = (id: string) => {
     const next = CONFIG_DOMAINS.find((d) => d.id === id)!;
     navigate({ section: next.id, subsection: lastPages.current[next.id] ?? next.pages[0].id });

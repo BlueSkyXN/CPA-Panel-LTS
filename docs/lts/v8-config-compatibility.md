@@ -40,6 +40,8 @@ Core 对 `/v8/management/config*` 的每个 PUT/PATCH/DELETE 都要求恰好一�
 ## 配置编辑器
 
 - 源码与可视编辑统一使用 `GET`/`PUT /v8/management/config.yaml`；保存前复读并比较内容，确认无变化后以该次读取的 ETag 提交，成功后复读。
+- 保存被拒绝时，确认窗口保留草稿并显示原因。Panel 按 Core 返回的 `code`、`field` 和 `expected` 解释问题，在提交的 YAML 中核对字段后标出位置。点击「定位到配置项」返回对应控件或源码。仅有内部解码错误时，不把内部行号当成源码位置。
+- 写入结果未知时，「重新读取」只刷新差异，需要再次确认才能提交。Core 已确认写入但回读失败时，「重新读取」只获取最新配置，不重复写入。
 - `/config.yaml` 总是返回 canonical v8 树。可视编辑器仍以历史字段名组织界面，`src/utils/v8VisualProjection.ts` 把 canonical 节点投影到这些字段，并把改动映射回 canonical 路径；不再判断或接受其他布局。client keys 只映射到 `access.api-keys`，provider `api-keys` map 不参与；未知 YAML、插件 opaque 配置、payload AST 与注释保留。
 
 新增 Codex 出站策略和 ZCode 上下文计数分别映射到 `upstream.codex.outbound`、`upstream.codex.zcode-context-usage`，与 Core 共享作用域保持一致。可视化编辑保留未知字段，并拒绝改写 alias 或不支持的父节点。

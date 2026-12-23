@@ -19,7 +19,9 @@ export function inspectConfigSource(content: string) {
         ? Number(error.pos[0]) || 0
         : 0;
     const lines = content.slice(0, offset).split(/\r\n?|\n|\u0085|\u2028|\u2029/);
-    return { issue: { line: lines.length, column: lines[lines.length - 1].length + 1, offset } };
+    const duplicate = !!error && typeof error === 'object' && 'code' in error && error.code === 'DUPLICATE_KEY';
+    return { issue: { line: lines.length, column: lines[lines.length - 1].length + 1, offset,
+      ...(duplicate ? { duplicate: true } : {}) } };
   }
 }
 

@@ -12,7 +12,10 @@ $diff-add-color: #3fb950;
 $diff-del-color: #f85149;
 $diff-hunk-color: #388bfd;
 
-.diffModal {
+.diffModal:global(.modal) {
+  // 极光主题的卡片底色半透明，审阅 YAML 时需要遮住下方表单。
+  background-color: var(--table-sticky-bg);
+
   :global(.modal-footer) {
     flex-wrap: wrap;
   }
@@ -20,7 +23,7 @@ $diff-hunk-color: #388bfd;
   :global(.modal-body) {
     padding: 0;
     max-height: none;
-    overflow: hidden;
+    overflow: auto;
   }
 }
 
@@ -50,6 +53,58 @@ $diff-hunk-color: #388bfd;
   background: color-mix(in srgb, #e0aa14 18%, var(--bg-primary));
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.saveIssue {
+  flex: none;
+  padding: 12px 16px;
+  border-inline-start: 4px solid var(--error-color);
+  background: var(--bg-error-light);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--failure-badge-text);
+  }
+
+  &[data-outcome='unknown'],
+  &[data-outcome='readback'] {
+    background: var(--warning-bg);
+    border-inline-start-color: var(--warning-color);
+    strong { color: var(--warning-text); }
+  }
+
+  summary {
+    cursor: pointer;
+    width: fit-content;
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  code {
+    font: 12px/1.5 $diff-mono;
+  }
+}
+
+.issueLocation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 13px;
+
+  code {
+    background: var(--bg-primary);
+    padding: 1px 5px;
+    border-radius: $radius-sm;
+  }
+}
+
+.content:has(.saveIssue) .diffContainer {
+  min-height: 140px;
 }
 
 .emptyState {
@@ -274,6 +329,17 @@ $diff-hunk-color: #388bfd;
 
   .lineText {
     color: var(--text-primary);
+  }
+}
+
+.diffLine[data-error-line] {
+  background: var(--failure-badge-bg);
+  box-shadow: inset 3px 0 var(--error-color);
+
+  .lineNum {
+    color: var(--failure-badge-text);
+    font-weight: 700;
+    background: transparent;
   }
 }
 

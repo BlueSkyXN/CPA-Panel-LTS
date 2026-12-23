@@ -7,6 +7,7 @@ import i18next from 'i18next';
 const vite = await createServer({ appType:'custom', logLevel:'silent', server:{middlewareMode:true} });
 test.after(()=>vite.close());
 const nav = await vite.ssrLoadModule('/src/components/config/configNavigation.ts');
+const { describeConfigSaveIssue } = await vite.ssrLoadModule('/src/components/config/configSaveIssue.ts');
 const { DEFAULT_VISUAL_VALUES } = await vite.ssrLoadModule('/src/types/visualConfig.ts');
 const { FLOW_FIELDS } = await vite.ssrLoadModule('/src/lts/flowControl/model.ts');
 const resources = {};
@@ -18,6 +19,45 @@ for (const locale of ['en','zh-CN','zh-TW','ru']) {
   resources[locale]={translation:merge(shared,lts)};
 }
 const i18n=i18next.createInstance(); await i18n.init({lng:'zh-CN',resources,fallbackLng:'en'});
+
+test('save diagnostics use the submitted key and never display a flattened or unrelated line', () => {
+  const yaml = '# note\r\nupstream:\r\n  codex:\r\n    luna-reserve:\r\n      enabled: true\r\n';
+  const field = 'upstream.codex.luna-reserve.enabled';
+  const problem = { status: 422, apiCode: 'invalid_config', details: {
+    code: 'invalid_config_type', field, expected: 'boolean', line: 41, column: 12, message: 'privateValue',
+  }};
+  const issue = describeConfigSaveIssue(problem, 'write', yaml);
+  assert.equal(issue.kind, 'invalid_config_type');
+  assert.equal(issue.visualField, 'codexLunaReserveEnabled');
+  assert.deepEqual([issue.line, issue.column, issue.expected], [5, 7, 'boolean']);
+  assert.ok(!JSON.stringify(issue).includes('privateValue'));
+  const old = describeConfigSaveIssue({
+    status: 400, apiCode: 'invalid_config',
+    message: 'yaml: unmarshal errors:\n  line 41: field upstream not found in type config.legacyConfig',
+  }, 'write', yaml, new Set(['codexLunaReserveEnabled']));
+  assert.equal(old.kind, 'section');
+  assert.equal(old.section, 'upstream');
+  assert.equal(old.editedField, 'codexLunaReserveEnabled');
+  assert.equal(old.line, undefined);
+  assert.equal(old.field, undefined);
+  const unrelated = describeConfigSaveIssue({ ...problem, details: { ...problem.details,
+    field: 'privateValue', expected: 'privateValue' } }, 'write', yaml);
+  assert.equal(unrelated.line, undefined);
+  assert.ok(!JSON.stringify(unrelated).includes('privateValue'));
+});
+
+test('save feedback distinguishes failed checks, uncertain writes and acknowledged writes', () => {
+  const timeout = { name: 'ApiError', code: 'ECONNABORTED' };
+  for (const [phase, kind] of [['check', 'check'], ['write', 'unknown'], ['readback', 'readback']]) {
+    assert.equal(describeConfigSaveIssue(timeout, phase, '').kind, kind);
+  }
+  assert.equal(describeConfigSaveIssue({ status: 502 }, 'write', '').kind, 'unknown');
+  assert.equal(describeConfigSaveIssue({ status: 500, apiCode: 'write_failed' }, 'write', '').kind, 'write_failed');
+  for (const locale of Object.keys(resources)) {
+    const keys = Object.keys(resources.en.translation.config_management.save_error);
+    assert.deepEqual(Object.keys(resources[locale].translation.config_management.save_error).sort(), keys.sort());
+  }
+});
 
 test('eight domains own every editable field once; flow fields live on the dedicated page',()=>{
   // Flow-control fields are edited on /flow-control with their own draft, so the

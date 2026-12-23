@@ -172,4 +172,8 @@ test('source navigation selects the correct sibling and exposes only coordinates
   const { issue } = inspectConfigSource(yaml + 'invalid: [fixture-data\n');
   assert.ok(issue.line >= 5);
   assert.deepEqual(Object.keys(issue).sort(), ['column', 'line', 'offset']);
+  const duplicate = inspectConfigSource('server:\n  port: 8317\n  port: 8318\n').issue;
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.line, 3);
+  assert.equal(duplicate.column, 3);
 });

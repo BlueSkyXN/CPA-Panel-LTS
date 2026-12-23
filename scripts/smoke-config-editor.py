@@ -420,6 +420,110 @@ def run_luna_reserve_smoke(page, state):
         load()
 
 
+def run_config_save_diagnostics(page, state):
+    original = state.config_yaml
+    endpoint = '**/v8/management/config.yaml'
+    mode = 'section'
+    puts = 0
+    fail_read = False
+
+    def intercept(route):
+        nonlocal puts, fail_read
+        if route.request.method == 'PUT':
+            puts += 1
+            if mode == 'section':
+                route.fulfill(status=400, json={
+                    'error': 'invalid_config',
+                    'message': 'yaml: unmarshal errors: line 41: field upstream not found in type config.legacyConfig',
+                })
+                return
+            if mode == 'invalid':
+                route.fulfill(status=400, json={
+                    'error': 'invalid_config', 'code': 'unsupported_config_field',
+                    'field': 'upstream.codex.luna-reserve.enabled', 'message': 'privateValue',
+                })
+                return
+            if mode == 'unknown':
+                route.abort()
+                return
+            fail_read = True
+        elif route.request.method == 'GET' and fail_read:
+            fail_read = False
+            route.fulfill(status=503, json={'error': 'read_failed'})
+            return
+        route.continue_()
+
+    page.page.route(endpoint, intercept)
+    try:
+        state.config_yaml = 'config-version: 8\nserver: {port: 8317}\n'
+        page.reload()
+        page.get_by_role('button', name='Visual Editor', exact=True).click()
+        locate(page, 'codexLunaReserveEnabled', 'codex.luna-reserve.enabled')
+        enabled = page.get_by_role('checkbox', name='Allow Luna Reserve', exact=True)
+        enabled.press('Space')
+        save = page.locator('button[aria-label="Save"]')
+        dialog = page.get_by_role('dialog')
+        confirm = dialog.get_by_role('button', name='Confirm Save', exact=True)
+        read_again = dialog.get_by_role('button', name='Read again', exact=True)
+        save.click()
+        confirm.click()
+        section = dialog.locator('[data-outcome="section"]')
+        section.wait_for()
+        assert 'upstream' in section.inner_text() and 'Allow Luna Reserve' in section.inner_text()
+        assert '41' not in section.inner_text() and not dialog.locator('[data-error-line]').count()
+        dialog.get_by_role('button', name='Back to editing').click()
+        dialog.wait_for(state='detached')
+        assert enabled.is_checked()
+
+        mode = 'invalid'
+        save.click()
+        confirm.click()
+        alert = dialog.locator('[data-outcome="unsupported_config_field"]')
+        alert.wait_for()
+        assert 'enabled: true' in dialog.locator('[data-error-line]').inner_text()
+        alert.locator('summary').click()
+        assert 'HTTP 400' in alert.inner_text() and 'privateValue' not in alert.inner_text()
+        for width, theme in ((1440, None), (390, 'aurora-dawn'), (320, 'aurora-nebula')):
+            page.set_viewport_size({'width': width, 'height': 844})
+            page.evaluate("""theme => {
+                if (theme) document.documentElement.dataset.theme = theme;
+                else delete document.documentElement.dataset.theme;
+            }""", theme)
+            assert dialog.evaluate("""node => {
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.fillStyle = getComputedStyle(node).backgroundColor;
+                ctx.fillRect(0, 0, 1, 1);
+                return ctx.getImageData(0, 0, 1, 1).data[3] === 255 && node.scrollWidth <= node.clientWidth + 1;
+            }"""), (width, theme)
+            dialog.screenshot(path=str(OUTPUT / f'save-issue-{width}.png'), animations='disabled')
+        page.evaluate("() => delete document.documentElement.dataset.theme")
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        dialog.get_by_role('button', name='Go to setting').click()
+        dialog.wait_for(state='detached')
+        assert enabled.is_checked() and enabled.evaluate('node => node === document.activeElement')
+
+        mode = 'unknown'
+        save.click()
+        confirm.click()
+        dialog.locator('[data-outcome="unknown"]').wait_for()
+        read_again.click()
+        confirm.wait_for()
+        assert puts == 3 and 'luna-reserve:' not in state.config_yaml
+
+        mode = 'readback'
+        confirm.click()
+        dialog.locator('[data-outcome="readback"]').wait_for()
+        assert puts == 4 and 'luna-reserve:' in state.config_yaml
+        read_again.click()
+        dialog.wait_for(state='detached')
+        assert puts == 4 and enabled.is_checked() and save.is_disabled()
+    finally:
+        page.page.unroute(endpoint, intercept)
+        state.config_yaml = original
+        page.set_viewport_size({'width': 1440, 'height': 900})
+        page.reload()
+
+
 def run_zcode_context_usage_smoke(page, state):
     original = state.config_yaml
 
@@ -736,6 +840,7 @@ def run():
         run_cache_affinity_smoke(page, state)
         run_codex_outbound_smoke(page, state)
         run_luna_reserve_smoke(page, state)
+        run_config_save_diagnostics(page, state)
         run_zcode_context_usage_smoke(page, state)
 
         for width, height in [(1440,900),(1280,800),(1024,768),(768,1024),(390,844),(320,844)]:

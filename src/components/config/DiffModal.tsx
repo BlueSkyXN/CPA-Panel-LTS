@@ -1,10 +1,12 @@
-import { useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@codemirror/state';
 import { Chunk } from '@codemirror/merge';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import type { ConfigReviewNotice } from './configDraftYaml';
+import { CONFIG_FIELDS } from './configNavigation';
+import type { ConfigSaveIssue } from './configSaveIssue';
 import styles from './DiffModal.module.scss';
 
 type DiffModalProps = {
@@ -17,6 +19,8 @@ type DiffModalProps = {
   targetName?: string;
   notice?: ConfigReviewNotice;
   onReload?: () => void;
+  issue?: ConfigSaveIssue;
+  onLocate?: () => void;
 };
 
 type UnifiedLineType = 'context' | 'addition' | 'deletion';
@@ -213,10 +217,17 @@ export function DiffModal({
   targetName,
   notice,
   onReload,
+  issue,
+  onLocate,
 }: DiffModalProps) {
   const { t } = useTranslation();
   const targetId = useId();
   const conflict = notice === 'revision_conflict';
+  const checkOnly = issue?.kind === 'unknown' || issue?.kind === 'readback';
+  const errorLine = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open && issue?.line) errorLine.current?.scrollIntoView({ block: 'center' });
+  }, [open, issue]);
 
   const diff = useMemo<DiffResult>(
     () => computeUnifiedDiff(original, modified),
@@ -234,16 +245,22 @@ export function DiffModal({
       footer={
         <>
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
-            {t('common.cancel')}
+            {t(issue ? 'config_management.save_error.back' : 'common.cancel')}
           </Button>
           {conflict && onReload && (
             <Button variant="secondary" onClick={onReload} disabled={loading}>
               {t('config_management.reload')}
             </Button>
           )}
-          <Button onClick={onConfirm} loading={loading} disabled={loading} aria-describedby={targetName ? targetId : undefined}>
-            {t(conflict ? 'config_management.diff.review_again' : 'config_management.diff.confirm')}
-          </Button>
+          {issue?.field && onLocate && (
+            <Button onClick={onLocate} disabled={loading}>{t('config_management.save_error.locate')}</Button>
+          )}
+          {(!issue || checkOnly || issue.kind === 'check' || issue.kind === 'write_failed') && (
+            <Button onClick={onConfirm} loading={loading} disabled={loading} aria-describedby={targetName ? targetId : undefined}>
+              {t(checkOnly ? 'config_management.save_error.recheck' :
+                conflict ? 'config_management.diff.review_again' : 'config_management.diff.confirm')}
+            </Button>
+          )}
         </>
       }
     >
@@ -253,10 +270,37 @@ export function DiffModal({
             {t('config_management.save_target', { name: targetName })}
           </p>
         )}
-        {notice && (
+        {notice && !issue && (
           <p className={styles.reviewNotice} role="alert">
             {t(`config_management.diff.${notice}`)}
           </p>
+        )}
+        {issue && (
+          <div className={styles.saveIssue} data-outcome={issue.kind} role="alert">
+            <strong>
+              {t(checkOnly ? `config_management.save_error.${issue.kind}_title` : 'config_management.save_error.failed_title')}
+            </strong>
+            <div>
+              {t(`config_management.save_error.${issue.kind}`, { section: issue.section })}
+              {issue.expected && ' ' + t(`config_management.save_error.${issue.expected}`)}
+              {issue.choices && ' ' + t('config_management.save_error.choices', { values: issue.choices })}
+            </div>
+            {issue.editedField && <div>{t('config_management.save_error.edited', { field: t(CONFIG_FIELDS[issue.editedField].labelKey) })}</div>}
+            {issue.field && (
+              <div className={styles.issueLocation}>
+                {issue.visualField && <span>{t(CONFIG_FIELDS[issue.visualField].labelKey)}</span>}
+                <code>{issue.field}</code>
+                <span>{t('config_management.save_error.position', { line: issue.line, column: issue.column })}</span>
+              </div>
+            )}
+            {issue.previousLine && <div>{t('config_management.save_error.previous', { line: issue.previousLine })}</div>}
+            {(issue.status || issue.code) && (
+              <details>
+                <summary>{t('config_management.save_error.details')}</summary>
+                <code>{[issue.status && `HTTP ${issue.status}`, issue.code].filter(Boolean).join(' · ')}</code>
+              </details>
+            )}
+          </div>
         )}
         {diff.hunks.length === 0 ? (
           <div className={styles.emptyState}>{t('config_management.diff.no_changes')}</div>
@@ -292,6 +336,8 @@ export function DiffModal({
                   {hunk.lines.map((line, lineIdx) => (
                     <div
                       key={`${hunkIdx}-${lineIdx}`}
+                      ref={line.newNum === issue?.line ? errorLine : undefined}
+                      data-error-line={line.newNum === issue?.line ? line.newNum : undefined}
                       className={`${styles.diffLine} ${styles[line.type]}`}
                     >
                       <span

@@ -17,9 +17,15 @@ import { VisualConfigEditor } from '@/components/config/VisualConfigEditor';
 import {
   CONFIG_FIELDS,
   isConfigNavigationChange,
+  locateConfigField,
   type ConfigLocation,
 } from '@/components/config/configNavigation';
 import { DiffModal } from '@/components/config/DiffModal';
+import {
+  describeConfigSaveIssue,
+  type ConfigSaveIssue,
+  type ConfigSavePhase,
+} from '@/components/config/configSaveIssue';
 import {
   ConfigDraftActionBar,
   type ConfigDraftStatus,
@@ -38,11 +44,11 @@ import { registerSessionBusyCheck } from '@/services/connectionSession';
 import { getManagedConnection } from '@/services/connectionRuntime';
 import { readProfiles } from '@/services/storage/connectionProfiles';
 import { optionalLocalStorage } from '@/services/storage/optionalStorage';
-import { useVisualConfig } from '@/hooks/useVisualConfig';
+import { useVisualConfig, VisualConfigApplyError } from '@/hooks/useVisualConfig';
 import { useNotificationStore, useAuthStore, useConfigStore } from '@/stores';
 import { configFileApi, type ConfigYamlSnapshot } from '@/services/api/configFile';
 import { readConfigBoolean } from '@/utils/configBoolean';
-import { assertConfigListsUnchanged } from '@/utils/configListConflict';
+import { assertConfigListsUnchanged, ConfigListConflictError } from '@/utils/configListConflict';
 import styles from './ConfigPage.module.scss';
 
 type ConfigEditorTab = 'visual' | 'source';
@@ -118,6 +124,8 @@ export function ConfigPage() {
   const [mergedYaml, setMergedYaml] = useState('');
   const [preview, setPreview] = useState<ConfigYamlSnapshot | null>(null);
   const [reviewNotice, setReviewNotice] = useState<ConfigReviewNotice>();
+  const [saveIssue, setSaveIssue] = useState<ConfigSaveIssue>();
+  const navigateVisual = useRef<((location: ConfigLocation) => void) | null>(null);
   const previewServerYaml = preview?.content ?? '';
   const [previewTab, setPreviewTab] = useState<ConfigEditorTab>('visual');
 
@@ -221,6 +229,7 @@ export function ConfigPage() {
       setMergedYaml(data);
       setPreview(snapshot);
       setReviewNotice(undefined);
+      setSaveIssue(undefined);
       loadVisualValuesFromYaml(data);
     } catch (err: unknown) {
       // 即使服务端无法解析现存 YAML，也允许已连接用户下载原文件排查。
@@ -257,18 +266,34 @@ export function ConfigPage() {
 
   const handleConfirmSave = async () => {
     const generation = apiClient.getConnectionGeneration();
+    const retryRead = saveIssue?.kind === 'readback';
+    const uncertain = saveIssue?.kind === 'unknown';
+    let phase: ConfigSavePhase = retryRead ? 'readback' : 'check';
     setSaving(true);
     try {
       const snapshot = await configFileApi.fetchConfigYaml();
       const latestServerYaml = snapshot.content;
       if (!apiClient.isCurrentConnection(generation)) return;
-      const result = await saveReviewedConfig(mergedYaml, preview, snapshot, reviewNotice);
+      if (preview?.generation !== generation) {
+        setSaveIssue({ kind: 'check' });
+        return;
+      }
+      // 已确认写入时仅重读。写入结果未知时先重建差异，下一次确认才允许 PUT。
+      let result: 'saved' | ConfigReviewNotice;
+      if (retryRead) result = 'saved';
+      else if (uncertain) result = 'baseline_changed';
+      else {
+        phase = 'write';
+        result = await saveReviewedConfig(mergedYaml, preview, snapshot, reviewNotice);
+      }
       if (!apiClient.isCurrentConnection(generation)) return;
+      setSaveIssue(undefined);
       if (result === 'revision_conflict') {
         setReviewNotice(result);
         return;
       }
       if (result === 'baseline_changed') {
+        phase = 'check';
         // 若列表冲突导致重新合并失败，保留草稿与重载入口。
         setReviewNotice('revision_conflict');
         assertConfigListsUnchanged(previewServerYaml, mergedYaml, latestServerYaml);
@@ -280,7 +305,7 @@ export function ConfigPage() {
           previewTab === 'visual' ? normalizeYamlForVisualDiff(latestServerYaml) : latestServerYaml;
 
         setPreview(snapshot);
-        setReviewNotice(result);
+        setReviewNotice(uncertain && !configBaselineChanged(preview, snapshot) ? undefined : result);
         setServerYaml(nextServerYaml);
         setMergedYaml(nextMergedYaml);
 
@@ -295,11 +320,12 @@ export function ConfigPage() {
         return;
       }
 
-      const previousCommercialMode = readCommercialModeFromYaml(latestServerYaml);
+      phase = 'readback';
+      const previousCommercialMode = readCommercialModeFromYaml(previewServerYaml);
       const nextCommercialMode = readCommercialModeFromYaml(mergedYaml);
       const commercialModeChanged = previousCommercialMode !== nextCommercialMode;
 
-      const savedSnapshot = await configFileApi.fetchConfigYaml();
+      const savedSnapshot = retryRead ? snapshot : await configFileApi.fetchConfigYaml();
       const { content: latestContent } = savedSnapshot;
       if (!apiClient.isCurrentConnection(generation)) return;
       setSaved(true);
@@ -316,25 +342,26 @@ export function ConfigPage() {
       try {
         useConfigStore.getState().clearCache();
         await useConfigStore.getState().fetchConfig(undefined, true);
-      } catch (refreshError: unknown) {
-        const message =
-          refreshError instanceof Error
-            ? refreshError.message
-            : typeof refreshError === 'string'
-              ? refreshError
-              : '';
-        showNotification(
-          `${t('notification.refresh_failed')}${message ? `: ${message}` : ''}`,
-          'error'
-        );
+        if (apiClient.isCurrentConnection(generation)) {
+          showNotification(t('config_management.save_success'), 'success');
+        }
+      } catch {
+        if (apiClient.isCurrentConnection(generation)) {
+          showNotification(t('config_management.save_error.refresh'), 'warning');
+        }
       }
 
-      showNotification(t('config_management.save_success'), 'success');
-      if (commercialModeChanged) {
+      if (commercialModeChanged && apiClient.isCurrentConnection(generation)) {
         showNotification(t('notification.commercial_mode_restart_required'), 'warning');
       }
     } catch (err: unknown) {
-      notifyConfigFailure(err);
+      if (!apiClient.isCurrentConnection(generation)) return;
+      if (err instanceof VisualConfigApplyError || err instanceof ConfigListConflictError) {
+        notifyConfigFailure(err);
+      } else {
+        const issue = describeConfigSaveIssue(err, phase, mergedYaml, dirty ? undefined : visualDirtyFields);
+        setSaveIssue(uncertain && phase === 'check' ? { ...issue, kind: 'unknown' } : issue);
+      }
     } finally {
       setSaving(false);
     }
@@ -437,12 +464,18 @@ export function ConfigPage() {
 
       setServerYaml(diffOriginal);
       setMergedYaml(nextMergedYaml);
+      setSaveIssue(undefined);
       setReviewNotice(configBaselineChanged(preview, snapshot) ? 'baseline_changed' : undefined);
       setPreview(snapshot);
       setPreviewTab(dirty ? 'source' : 'visual');
       setDiffModalOpen(true);
     } catch (err: unknown) {
-      notifyConfigFailure(err);
+      if (!apiClient.isCurrentConnection(generation)) return;
+      if (err instanceof Error && err.name === 'ApiError') {
+        showNotification(t('config_management.save_error.check'), 'error');
+      } else {
+        notifyConfigFailure(err);
+      }
     } finally {
       setSaving(false);
     }
@@ -518,6 +551,19 @@ export function ConfigPage() {
       visualParseError,
     ]
   );
+
+  const locateSaveIssue = () => {
+    if (!saveIssue?.field) return;
+    setDiffModalOpen(false);
+    if (effectiveTab === 'source') {
+      const view = editorRef.current?.view;
+      if (view) locateKey(view, saveIssue.field);
+      return;
+    }
+    const location = saveIssue.visualField && locateConfigField(saveIssue.visualField);
+    if (location && navigateVisual.current) navigateVisual.current(location);
+    else handleTabChange('source', saveIssue.field);
+  };
 
   // Search functionality
   const performSearch = useCallback((query: string, direction: 'next' | 'prev' = 'next') => {
@@ -727,6 +773,7 @@ export function ConfigPage() {
 
           {effectiveTab === 'visual' ? (
             <VisualConfigEditor
+              navigateRef={navigateVisual}
               onOpenSource={(path) => handleTabChange('source', path)}
               supportsCompaction={supportsCompaction}
               supportsCodexVideo={supportsCodexVideo}
@@ -836,7 +883,8 @@ export function ConfigPage() {
                 </select>
                 {sourceIssue ? (
                   <button type="button" aria-live="polite" className={styles.sourceError} onClick={() => revealIssue(sourceIssue)}>
-                    {t('core_config.syntax', {line: sourceIssue.line, column: sourceIssue.column})}
+                    {t(sourceIssue.duplicate ? 'config_management.save_error.duplicate_source' : 'core_config.syntax',
+                      { line: sourceIssue.line, column: sourceIssue.column })}
                   </button>
                 ) : missingPath ? (
                   <span role="status">{t('core_config.missing', {path: missingPath})}</span>
@@ -865,6 +913,8 @@ export function ConfigPage() {
         : null}
       <DiffModal
         open={diffModalOpen}
+        issue={saveIssue}
+        onLocate={locateSaveIssue}
         notice={reviewNotice}
         onReload={() => {
           setDiffModalOpen(false);
