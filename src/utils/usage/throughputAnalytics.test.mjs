@@ -5,6 +5,20 @@ const vite = await createServer({ appType: 'custom', logLevel: 'silent', server:
 const throughput = await vite.ssrLoadModule('/src/utils/usage/throughputAnalytics.ts');
 test.after(() => vite.close());
 
+test('reasoning ratios and visible rates exclude unknown zeros without dropping total throughput', () => {
+  const row = { timestamp: '2026-10-13T00:00:00Z', latency_ms: 1000, tokens: { output_tokens: 100, reasoning_tokens: 0 } };
+  const [point] = throughput.buildThroughputTrendSeries([
+    row,
+    ...['present', 'absent', 'invalid'].map((tokens) => ({ ...row, reasoning_observation: { version: 1, tokens } })),
+    { ...row, tokens: { output_tokens: 100, reasoning_tokens: 37 } },
+  ], 'hour');
+  assert.equal(point.averageSamples, 5);
+  assert.equal(point.visibleSamples, 2);
+  assert.equal(point.visibleTokens, 163);
+  assert.equal(point.reasoningTokens, 37);
+  assert.equal(point.reasoningDenominator, 200);
+});
+
 test('local trends share legacy and measured sample eligibility with the table and Core', () => {
   const base = { timestamp: '2026-10-13T00:00:00Z', latency_ms: 1_000, ttfb_ms: 200, tokens: { output_tokens: 100, reasoning_tokens: 0 } };
   const result = throughput.buildThroughputTrendSeries([

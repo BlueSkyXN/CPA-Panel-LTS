@@ -50,6 +50,10 @@ class ExportState(mock.MockCoreState):
         } for i in range(450)]
         # 在第二个导出批次验证原请求、派发和上游返回的三个模型。
         self.session["models"].append("gpt-reserve")
+        self.session["reasoning_observation_version"] = 1
+        self.items[318]["detail"]["reasoning_observation"] = {"version": 1, "effort": "absent", "tokens": "absent"}
+        self.items[319]["detail"].update(reasoning_effort="xhigh", reasoning_observation={
+            "version": 1, "effort": "present", "tokens": "present"})
         self.items[320]["model"] = "gpt-reserve"
         self.items[320]["detail"].update(alias="gpt-source", upstream_model="gpt-upstream")
         self.scenario = "normal"
@@ -208,6 +212,10 @@ def run(app_url, api_url, state):
             assert all(q["bound"] == state.session["bound"] and q["include_options"] is False for q in calls)
             checks.append("450 records exported from page 2 after bounded retry and checkpoint resume")
 
+            assert "reasoning_observation" not in payload[0]
+            assert payload[318]["reasoning_observation"] == {"version": 1, "effort": "absent", "tokens": "absent"}
+            assert payload[319]["reasoning_observation"]["tokens"] == "present"
+            assert payload[319]["tokens"]["reasoning_tokens"] == 0
             assert payload[0]["requested_model"] is None
             expected = ("gpt-source", "gpt-reserve", "gpt-upstream")
             columns = ("requested_model", "model", "upstream_model")
@@ -215,6 +223,10 @@ def run(app_url, api_url, state):
             with page.expect_download() as pending:
                 export("CSV")
             rows = list(csv.DictReader(io.StringIO(Path(pending.value.path()).read_text(encoding="utf-8-sig"))))
+            assert rows[0]["reasoning_tokens"] == "" and rows[0]["reasoning_tokens_state"] == "unknown"
+            assert rows[318]["reasoning_tokens"] == "" and rows[318]["reasoning_effort_state"] == "absent"
+            assert rows[319]["reasoning_tokens"] == "0" and rows[319]["reasoning_effort"] == "xhigh"
+            checks.append("CSV and JSON distinguish reported zero, missing reasoning counts and legacy records")
             assert rows[0]["requested_model"] == ""
             assert tuple(rows[320][key] for key in columns) == expected
             checks.append("paged exports retain all three model names and leave legacy alias fields empty")

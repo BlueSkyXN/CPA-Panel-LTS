@@ -91,6 +91,14 @@ Panel 在浏览器本地按同一条明细派生以下指标：
 - reasoning tokens 与用户可见 output 是不同语义；provider 是否将 reasoning 计入 output 由已验证 parser 决定。
 - 缺失类别不得默认为免费，也不得为了 coverage 显示而制造 token。
 
+### 请求事件里的推理信息
+
+推理强度显示 Core 最终发给上游的档位。已确认没有指定档位时显示“上游默认”，实际采用的强度由上游决定。历史记录缺少这项证据时显示“历史 / 未知”。两组记录可以分别筛选。
+
+新 Core 可通过 `reasoning_observation` 报告强度和计数的来源状态。推理 Token 有明确读数时显示数字，包含 0。缺少读数显示“未上报”，计数不合法显示“计量无效”。历史正数保留，历史零值显示“历史 / 未知”。无法确定计数的记录不参与推理 Token 或可见输出 Token 的数值区间筛选、可见 TPS、推理占比计算。全程 TPS、原始 Token 汇总和计价口径不变。
+
+筛选结果 CSV 在原有列后追加 `reasoning_effort_state` 和 `reasoning_tokens_state`，未知计数留空。JSON 保留兼容计数和可选的观测对象。完整备份使用 Core v3 导出；旧 Core 可能丢弃新增字段，恢复前请保留原文件。
+
 ### 本地费用估算
 
 Panel pricing 是 **browser-local estimate**，不是 Core billing API 或服务商账单：

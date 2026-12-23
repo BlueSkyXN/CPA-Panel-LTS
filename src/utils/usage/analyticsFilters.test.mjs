@@ -105,6 +105,30 @@ test('navigation state contains normalized identities rather than raw credential
   assert.deepEqual(filters.readAnalyticsNavigationState({ analyticsFilters: {} }), {});
 });
 
+test('default effort and unknown effort are separate in local and server filters', () => {
+  const row = { timestamp: '2026-10-08T00:00:00Z', tokens: { reasoning_tokens: 0 } };
+  const usage = { apis: { fixture: { models: { model: { details: [
+    row,
+    { ...row, reasoning_observation: { version: 1, effort: 'absent', tokens: 'absent' } },
+    { ...row, reasoning_effort: 'max' },
+  ] } } } } };
+  const directory = filters.legacyAnalyticsOptions(usage);
+  assert.deepEqual(directory.efforts, ['', 'max']);
+  assert.equal(directory.has_default_effort, true);
+  const details = collectUsageDetails(usage);
+  for (const [selection, filter, index] of [
+    [{ effortDefault: true }, { effort_default: true }, 1],
+    [{ effort: '' }, { effort: '', effort_default: false }, 0],
+    [{ effort: 'max' }, { effort: 'max' }, 2],
+  ]) {
+    assert.deepEqual(filters.analyticsQueryFilter(selection, directory), { filter, empty: false });
+    assert.deepEqual(details.filter((r) => filters.matchesAnalyticsFilters(r, selection)), [details[index]]);
+    assert.deepEqual(filters.readAnalyticsNavigationState({ analyticsFilters: selection }), selection);
+  }
+  assert.equal(filters.analyticsQueryFilter({ effortDefault: true }, options).empty, true);
+  assert.equal(filters.readAnalyticsNavigationState({ analyticsFilters: { effortDefault: true, effort: '' } }), null);
+});
+
 test('effort options and filters preserve missing and custom levels and combine with a tier transition', () => {
   const records = [
     { reasoning_effort: ' HIGH ', request_service_tier: 'priority', response_service_tier: 'default' },

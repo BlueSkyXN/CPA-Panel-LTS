@@ -14,6 +14,7 @@ export interface UsageQuerySession {
   analytics_version?: number;
   execution_version?: number;
   cache_observation_version?: number;
+  reasoning_observation_version?: number;
   max_analytics_rows?: number;
 }
 export interface UsageQueryIdentity {
@@ -35,6 +36,7 @@ export interface UsageQueryFilter {
   tier?: DisplayServiceTier;
   tier_flow?: ServiceTierFlow;
   effort?: string;
+  effort_default?: boolean;
   failed?: boolean;
   cached?: boolean;
   cache_read_state?: CacheValueState;
@@ -134,6 +136,7 @@ export interface UsageQueryOptions {
   identities: UsageQueryIdentity[];
   auth_indices: string[];
   efforts: string[];
+  has_default_effort?: boolean;
   metrics: UsageQueryMetrics;
 }
 export interface UsageQueryPage {

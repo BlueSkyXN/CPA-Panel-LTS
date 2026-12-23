@@ -3,7 +3,7 @@
  *
  * 口径与 Core analyticsAddThroughput 一致：有输出 token 且总耗时为正的请求计入
  * 端到端平均序列；显式测量过首包时间且首包早于完成的请求计入解码窗口序列；
- * reasoning token 不超过输出 token 的请求计入可见序列。失败请求同样计入，
+ * 已知推理计数且不超过输出 token 的请求计入可见序列。失败请求同样计入，
  * 与 /usage/query 的 TPS 一致，不套用延迟分位数的“仅成功”口径。
  * 速率 = 分子 / 分母 × 1000（token/秒）；分母为零表示该桶没有可测样本。
  */
@@ -11,6 +11,7 @@
 import { buildAnalyticsBuckets, type AnalyticsGrain, type AnalyticsTimeWindow } from './analyticsBuckets';
 import { calculateDecodeDurationMs } from './performance';
 import { resolvePerformanceTokens } from './tokenAccounting';
+import { observedReasoningTokens, readReasoningObservation } from './reasoningEffort';
 
 export interface ThroughputTrendPoint {
   timestampMs: number;
@@ -31,7 +32,7 @@ export interface ThroughputTrendPoint {
 interface ThroughputRow {
   timestampMs: number;
   outputTokens: number;
-  reasoningTokens: number;
+  reasoningTokens: number | null;
   latencyMs: number;
   ttfbMs: number | null;
   outputTiming?: unknown;
@@ -61,12 +62,14 @@ const toRow = (detail: unknown): ThroughputRow | null => {
   if (timestampMs === null || latencyMs === null || latencyMs < 0) return null;
   const tokens = resolvePerformanceTokens(record.tokens, record.token_breakdown);
   if (tokens.outputTokens === null || tokens.reasoningTokens === null) return null;
+  const count = isRecord(record.tokens) ? record.tokens.reasoning_tokens : undefined;
+  const observation = readReasoningObservation(record.reasoning_observation, record.reasoning_effort, count);
   const ttfbMs = readNumber(record.ttfb_ms);
   return {
     timestampMs,
     outputTiming: record.output_timing,
     outputTokens: tokens.outputTokens,
-    reasoningTokens: tokens.reasoningTokens,
+    reasoningTokens: observedReasoningTokens(count, observation) === null ? null : tokens.reasoningTokens,
     latencyMs,
     // 显式零测量保留为 0；字段缺失或非法保持 null，两者不能混为一谈。
     ttfbMs: ttfbMs !== null && ttfbMs >= 0 ? ttfbMs : null,
@@ -114,7 +117,7 @@ export function buildThroughputTrendSeries(
       point.decodeDurationMs += duration;
       point.outputSamples += 1;
     }
-    if (row.reasoningTokens <= row.outputTokens) {
+    if (row.reasoningTokens !== null && row.reasoningTokens <= row.outputTokens) {
       point.visibleTokens += row.outputTokens - row.reasoningTokens;
       point.visibleDurationMs += row.latencyMs;
       point.visibleSamples += 1;

@@ -52,9 +52,10 @@ export function useUsageAnalytics(
   optionsRef.current = options;
   const filtersJSON = JSON.stringify(filters);
   const stableFilters = useMemo<AnalyticsFilters>(() => JSON.parse(filtersJSON), [filtersJSON]);
+  const needsDirectory = stableFilters.source || stableFilters.effortDefault || stableFilters.effort === '';
   const selection = options ? analyticsQueryFilter(stableFilters, options) : null;
   const request =
-    base && (!stableFilters.source || selection)
+    base && (!needsDirectory || selection)
       ? {
           ...base,
           filter:
@@ -98,7 +99,7 @@ export function useUsageAnalytics(
     }));
     void (async () => {
       let known = optionsRef.current;
-      if (stableFilters.source && !known) {
+      if ((stableFilters.source || stableFilters.effortDefault || stableFilters.effort === '') && !known) {
         const directory = await usageQueryApi.details({ ...base, limit: 1 }, controller.signal);
         if (stopped) return;
         if (!directory.options) throw new Error('Missing usage analytics options');
@@ -151,7 +152,7 @@ export function useUsageAnalytics(
           if (!directory.options) throw new Error('Missing usage analytics options');
           known = directory.options;
         }
-        resultOptions = { ...resultOptions, efforts: known.efforts };
+        resultOptions = { ...resultOptions, efforts: known.efforts, has_default_effort: known.has_default_effort };
         result = { ...result, options: resultOptions };
       }
       setMetadata({ key: metadataKey, options: resultOptions });

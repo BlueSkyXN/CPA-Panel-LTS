@@ -10,9 +10,23 @@ const compiled = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2020,
   },
 }).outputText;
-const { normalizeReasoningEffort } = await import(
+const { normalizeReasoningEffort, readReasoningObservation, observedReasoningTokens } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`
 );
+
+test('separates a reported zero from missing, invalid and legacy counters', () => {
+  for (const tokens of ['present', 'absent', 'invalid']) {
+    const o = readReasoningObservation({ version: 1, effort: 'absent', tokens }, '', 0);
+    assert.equal(o.effort, 'absent');
+    assert.equal(observedReasoningTokens(0, o), tokens === 'present' ? 0 : null);
+  }
+  assert.equal(observedReasoningTokens(0), null);
+  assert.equal(observedReasoningTokens(37), 37);
+  assert.equal(observedReasoningTokens(undefined), null);
+  assert.equal(readReasoningObservation({ version: 1, tokens: 'absent' }, '', 8), undefined);
+  assert.equal(readReasoningObservation({ version: 1, effort: 'absent' }, 'max', 0), undefined);
+  assert.equal(readReasoningObservation({ version: 2, tokens: 'present' }, '', 0), undefined);
+});
 
 test('normalizes surrounding whitespace without inferring model-specific semantics', () => {
   assert.equal(normalizeReasoningEffort(' Max '), 'Max');
