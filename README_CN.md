@@ -15,6 +15,8 @@ CPA Panel LTS 是 `CPA-Core-LTS` 的长期维护版 Web 管理面板。
 - **LTS 基线**: 面板 `v1.8.4` 配套核心 `v6.9.49`
 - **Core 集成**: latest release 发布 `management.html` 供 `CPA-Core-LTS` 下载
 
+[Ollama Cloud 使用指南](docs/lts/ollama-cloud.md)介绍如何设置模型别名、指定 `xhigh` 或 `max`，以及如何区分推理 Token 未上报和明确为 0。
+
 ## LTS 计划
 
 本仓库存在的原因是：上游管理面板在后续版本中改为依赖更轻量的 recent requests / API key usage 数据，并移除了完整的使用统计页面。本仓库用于继续维护完整统计 UI。
