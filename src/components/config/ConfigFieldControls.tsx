@@ -1,3 +1,5 @@
+import { CORE_FIELD_IDS, type CoreFieldId } from '@/types/coreConfigFields';
+import { CoreConfigField } from './CoreConfigField';
 import { LiteralReplacementEditor, PatternReplacementEditor } from '@/components/providers/SensitiveReplacementEditor';
 import { PayloadReplaceRulesEditor } from './PayloadReplaceRulesEditor';
 import { useCodexPolicyControls } from '@/lts/codexPolicy/useCodexPolicyControls';
@@ -45,7 +47,6 @@ function getValidationMessage(
   return t(`config_management.visual.validation.${errorCode}`);
 }
 
-// Hand-authored controls are moved intact; the catalogue does not generate forms or serialize YAML.
 export function useConfigFieldControls({
   supportsCompaction,
   supportsCodexVideo,
@@ -176,6 +177,10 @@ export function useConfigFieldControls({
 
   return {
     ...codexControls,
+    ...Object.fromEntries(CORE_FIELD_IDS.map((field) => [
+      field,
+      <CoreConfigField field={field} values={values} onChange={onChange} disabled={disabled} validationErrors={validationErrors} />,
+    ])) as Record<CoreFieldId, ReactNode>,
     host: (
       <Input
         label={t('config_management.visual.sections.server.host')}

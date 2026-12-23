@@ -51,6 +51,8 @@ export const patProvidersApi = {
       const region = config.upstream ?? 'bigmodel';
       if (region !== 'bigmodel' && region !== 'zai') throw new Error('plugin_unavailable');
       return {
+        region,
+        version,
         transport: 'direct_anthropic',
         endpoint:
           region === 'zai'

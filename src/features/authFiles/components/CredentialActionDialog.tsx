@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IconRefreshCw, IconShield } from '@/components/ui/icons';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { ProviderIcon } from './ProviderIcon';
+import styles from './CredentialDialog.module.scss';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { authFilesApi } from '@/services/api/authFiles';
@@ -28,6 +32,7 @@ export function CredentialActionDialog({
   const pending = useRef(false);
   const alive = useRef(true);
   const [busy, setBusy] = useState(false);
+  const [completed, setCompleted] = useState(0);
   const [attempted, setAttempted] = useState(false);
   const [results, setResults] = useState<CredentialActionResult[]>([]);
   const [error, setError] = useState('');
@@ -78,6 +83,7 @@ export function CredentialActionDialog({
               uncertain: status === undefined || status >= 500,
             });
           }
+          if (current()) setCompleted(next.length);
         }
       }
       if (current()) setResults(next);
@@ -100,10 +106,20 @@ export function CredentialActionDialog({
   };
   const connected =
     target.revision === apiClient.getConnectionRevision() && connectionStatus === 'connected';
+  const success = results.filter((result) => result.success).length;
+  const unknown = results.filter((result) => result.uncertain).length;
+  const failed = results.length - success - unknown;
+  const actionIcon = target.action === 'cooldown' ? <IconShield /> : <IconRefreshCw />;
   return (
     <Modal
       open
-      title={title}
+      className={styles.dialog}
+      title={
+        <span className={styles.title}>
+          {actionIcon}
+          {title}
+        </span>
+      }
       onClose={onClose}
       closeDisabled={busy}
       footer={
@@ -112,39 +128,92 @@ export function CredentialActionDialog({
             {t('common.close')}
           </Button>
           {!attempted && (
-            <Button onClick={() => void run()} disabled={!connected} loading={busy}>
+            <Button onClick={() => void run()} disabled={!connected}>
               {t('common.confirm')}
             </Button>
           )}
         </>
       }
     >
-      {!attempted && (
-        <p>{t(`credential_actions.${target.action}_confirm`, { count: target.files.length })}</p>
-      )}
-      {!connected && <p role="alert">{t('credential_actions.connection_changed')}</p>}
-      {error && (
-        <p role="alert" className="error-text">
-          {error}
-        </p>
-      )}
-      {results.length > 0 && (
-        <ul>
-          {results.map((result, i) => (
-            <li key={`${i}:${result.id}`}>
-              {result.id}:{' '}
-              {result.success
-                ? t('credential_actions.success')
-                : result.uncertain
-                  ? t('credential_actions.unknown_result')
-                  : (result.status ?? t('credential_actions.failed'))}
-            </li>
-          ))}
-        </ul>
-      )}
-      {attempted && !busy && !results.length && !error && connected && (
-        <p>{t('credential_actions.no_results')}</p>
-      )}
+      <div className={styles.stack}>
+        {!connected && <p role="alert">{t('credential_actions.connection_changed')}</p>}
+        {connected && !attempted && (
+          <>
+            <p>
+              {t(`credential_actions.${target.action}_confirm`, { count: target.files.length })}
+            </p>
+            {target.files.length > 0 && (
+              <ul className={`${styles.list} ${styles.inset}`}>
+                {target.files.map((file) => (
+                  <li className={styles.row} key={file.name}>
+                    <ProviderIcon provider={String(file.type || file.provider || '')} size="nav" />
+                    <code>{file.name}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        {connected && busy && (
+          <div className={styles.progress} role="status">
+            <LoadingSpinner size={16} />
+            {t('credential_ui.processing')}
+            {target.files.length > 1 && (
+              <span>
+                {completed} / {target.files.length}
+              </span>
+            )}
+          </div>
+        )}
+        {error && connected && (
+          <div role="alert" className="error-box">
+            {error}
+          </div>
+        )}
+        {connected && !busy && results.length > 0 && (
+          <>
+            <div role="status" className={styles.totals}>
+              <span className={styles.badge} data-tone="ok">
+                {t('credential_ui.success', { count: success })}
+              </span>
+              <span className={styles.badge} data-tone="failed">
+                {t('credential_ui.failed', { count: failed })}
+              </span>
+              {unknown > 0 && (
+                <span className={styles.badge} data-tone="unknown">
+                  {t('credential_ui.unknown', { count: unknown })}
+                </span>
+              )}
+            </div>
+            {unknown > 0 && (
+              <p className={styles.notice}>{t('credential_actions.unknown_result')}</p>
+            )}
+            <ul className={styles.list}>
+              {[...results]
+                .sort((a, b) => Number(a.success) - Number(b.success))
+                .map((result, i) => (
+                  <li key={`${i}:${result.id}`} className={styles.row}>
+                    <code>{result.id}</code>
+                    <span
+                      className={styles.badge}
+                      data-tone={result.success ? 'ok' : result.uncertain ? 'unknown' : 'failed'}
+                    >
+                      {result.success
+                        ? t('credential_actions.success')
+                        : result.uncertain
+                          ? t('credential_ui.unconfirmed')
+                          : t('credential_actions.failed')}
+                      {result.status && ` · HTTP ${result.status}`}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </>
+        )}
+        {attempted && !busy && !results.length && !error && connected && (
+          <p role="status">{t('credential_actions.no_results')}</p>
+        )}
+      </div>
     </Modal>
   );
 }

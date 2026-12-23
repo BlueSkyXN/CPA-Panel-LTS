@@ -377,6 +377,7 @@ const normalizeAuthFileEntry = (
     ...(weight !== undefined ? { weight } : {}),
     ...(note ? { note } : {}),
     ...(reauthRequired ? { reauthRequired: true } : {}),
+    requiresSignIn: entry.requires_sign_in === true || entry.next_action === 'sign_in',
   };
 };
 

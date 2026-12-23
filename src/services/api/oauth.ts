@@ -63,6 +63,24 @@ export function captureSiwcBindingApi() {
   };
 }
 
+// 账号重登由 Core 按文件身份选择 provider，避免插件多入口时新建账号。
+export function captureCredentialRecovery(name: string, authIndex?: string) {
+  if (!name.trim()) throw new TypeError('Missing credential name');
+  const client = apiClient.captureConnection();
+  return {
+    start: () => client.post<OAuthStartResponse>('/oauth/auth-url', {
+      name, ...(authIndex ? { auth_index: authIndex } : {}), is_webui: true,
+    }),
+    status: (state: string, signal: AbortSignal) =>
+      client.get<{status: 'wait' | 'error' | 'ok'; saved?: boolean; adopted?: boolean; adoption_error?: string; error?: string}>(
+        '/oauth/status', {params: {state}, signal}
+      ),
+    callback: (redirectUrl: string, signal: AbortSignal) =>
+      client.post('/oauth/callback', {redirect_url: redirectUrl}, {signal}),
+    cancel: (state: string) => client.delete('/oauth/session', {params: {state}}),
+  };
+}
+
 export interface OAuthStartOptions {
   projectId?: string;
   signal?: AbortSignal;

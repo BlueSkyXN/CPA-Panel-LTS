@@ -10,6 +10,14 @@
 - 登录、恢复会话和连接测试以 `GET /v8/management/config.yaml` 的合法 V8 文档及 ETag 验证连接，不依赖插件私有配置能否转成 JSON。只有该 V8 路由返回 404 且同一凭据能读到 `/v0/management/config` 时才诊断旧后端（`LegacyBackendError`）；v0 响应绝不作为数据或登录回退。
 - 结构化配置保留 `/config` JSON 快路径。仅 `422 config_not_json_compatible` 启用所需配置子节点读取；所有响应（含缺失节点的 404）必须与原读取具有相同 ETag，且连接代际未变化。投影视图不带 `raw`，不能作为完整配置回写。其他错误仍由配置 store 保留并显示。
 
+## 查找和编辑 Core 设置
+
+配置面板可按中文名称、英文名称或完整路径查找设置，例如 `observability.usage.usage-detail-max-records`、`upstream.codex.model-fallback.mappings` 和 `server.response-compression.enabled`。点击搜索结果可定位到表单控件。切换到源码时，编辑器会定位所选字段；键不存在时只提示位置，不会自动创建配置。源码搜索也支持完整路径。
+
+新增的可选开关可选「沿用默认值」「开启」「关闭」。恢复默认值会移除该键，显式关闭保留 `false`。数值 `0` 与空白输入分别处理。字符串列表每行一项，`[]` 表示明确配置空列表。模型回退按来源逐条配置，在每条规则内按目标模型的行序尝试。用量明细上限为 `0` 时不限制记录数；调低上限后，重载会使最早的明细退出查询和导出范围。
+
+`access.resource-allowlists`、`oauth.settings`、`oauth.request-scoped-errors` 和 `oauth.providers.codex.live-media-relay.ice-servers` 通过设置搜索或源码的配置段菜单定位。带有注释的列表、使用锚点或别名的节点，以及包含未知属性的回退规则，请在源码中编辑。修改后仍需检查差异并确认保存。配置项受 Core 版本和运行模式限制，Home 下发的并发策略优先于本地设置。
+
 ## 配置写入：ETag + If-Match
 
 Core 对 `/v8/management/config*` 的每个 PUT/PATCH/DELETE 都要求恰好一个强 `If-Match`，值等于当前持久化文件的 sha256 ETag；缺失返回 `428 config_revision_required`，过期返回 `412 config_revision_conflict`。写成功后响应 ETag 为空。Panel 的规则：

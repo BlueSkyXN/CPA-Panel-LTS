@@ -105,7 +105,7 @@ function PluginsPanel(props: Props) {
 function CodexPolicyPanel(props: Props) {
   const { t } = useTranslation();
   const action = props.values.codexAbnormalReasoningRetryAction;
-  const isDecisionPage = ['scope', 'hedging', 'cache', 'context', 'quota'].includes(props.page.id);
+  const showRetrySummary = ['retry', 'delivery'].includes(props.page.id);
   const hedgingNote = (
     <div className={styles.fieldCondition}>
       <p data-testid="config-hedging-condition" role="status">
@@ -137,7 +137,7 @@ function CodexPolicyPanel(props: Props) {
   );
   return (
     <>
-      {!isDecisionPage && (
+      {showRetrySummary && (
         <div className={styles.draftSummary} data-testid="codex-draft-summary">
           <strong>{t('config_management.editor.draft_summary')}</strong>
           <span>
@@ -147,7 +147,7 @@ function CodexPolicyPanel(props: Props) {
           </span>
         </div>
       )}
-      {!isDecisionPage && action !== 'retry' && (
+      {showRetrySummary && action !== 'retry' && (
         <p className={styles.contextNotice}>{t('config_management.editor.inactive_policy')}</p>
       )}
       {props.page.id === 'retry' &&

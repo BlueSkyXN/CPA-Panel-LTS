@@ -1,4 +1,5 @@
-import { parseConfigDocument, projectConfigForVisual } from '@/utils/v8VisualProjection';
+import { findConfigKey, inspectConfigSource, YAML_SECTIONS } from '@/components/config/configSourceNavigation';
+import { canonicalYamlKey, parseConfigDocument, projectConfigForVisual } from '@/utils/v8VisualProjection';
 import { apiClient } from '@/services/api/client';
 import type { ApiError } from '@/types';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,6 +15,7 @@ import { downloadBlob } from '@/utils/download';
 import { IconChevronDown, IconChevronUp, IconDownload, IconSearch } from '@/components/ui/icons';
 import { VisualConfigEditor } from '@/components/config/VisualConfigEditor';
 import {
+  CONFIG_FIELDS,
   isConfigNavigationChange,
   type ConfigLocation,
 } from '@/components/config/configNavigation';
@@ -127,6 +129,31 @@ export function ConfigPage() {
   });
   const [lastSearchedQuery, setLastSearchedQuery] = useState('');
   const editorRef = useRef<ReactCodeMirrorRef | null>(null);
+  const [sourceTarget, setSourceTarget] = useState('');
+  const [missingPath, setMissingPath] = useState('');
+  const [sourceIssue, setSourceIssue] = useState<ReturnType<typeof inspectConfigSource>['issue']>();
+  useEffect(() => {
+    if (effectiveTab !== 'source' || loading || error) return;
+    const timer = window.setTimeout(() => setSourceIssue(inspectConfigSource(content).issue), 300);
+    return () => window.clearTimeout(timer);
+  }, [effectiveTab, loading, error, content]);
+  const locateKey = (view: NonNullable<ReactCodeMirrorRef['view']>, path: string) => {
+    const { document, issue } = inspectConfigSource(view.state.doc.toString());
+    if (issue) { setSourceIssue(issue); return; }
+    const match = findConfigKey(document, path);
+    setMissingPath(match?.exact ? '' : path);
+    if (!match) return;
+    view.dispatch({selection: {anchor: match.from, head: match.to}, scrollIntoView: true});
+    view.focus();
+  };
+  const revealIssue = useCallback((issue: NonNullable<typeof sourceIssue>) => {
+    setSourceIssue(issue);
+    const view = editorRef.current?.view;
+    if (!view) return;
+    const line = view.state.doc.line(Math.min(view.state.doc.lines, issue.line));
+    view.dispatch({selection: {anchor: Math.min(line.to, line.from + issue.column - 1)}, scrollIntoView: true});
+    view.focus();
+  }, []);
   const actionBarRef = useRef<HTMLDivElement>(null);
 
   const disableControls = connectionStatus !== 'connected';
@@ -332,7 +359,8 @@ export function ConfigPage() {
       const isSourceEdit = effectiveTab === 'source' && dirty;
       if (isSourceEdit) {
         // Validate the edited source text (including multi-document streams) before preview/PUT.
-        parseConfigDocument(content);
+        const { issue } = inspectConfigSource(content);
+        if (issue) { revealIssue(issue); return; }
         let baselineValid = true;
         try {
           parseConfigDocument(loadedYamlRef.current);
@@ -422,11 +450,14 @@ export function ConfigPage() {
 
   const handleChange = useCallback((value: string) => {
     setContent(value);
+    setSourceIssue(undefined);
+    setMissingPath('');
+    setLastSearchedQuery('');
     setDirty(true);
   }, []);
 
   const handleTabChange = useCallback(
-    (tab: ConfigEditorTab) => {
+    (tab: ConfigEditorTab, path = '') => {
       if (tab === effectiveTab) return;
 
       if (tab === 'source') {
@@ -442,7 +473,12 @@ export function ConfigPage() {
             return;
           }
         }
+        setSourceTarget(path);
+        setMissingPath('');
+        setSourceIssue(undefined);
       } else if (dirty || visualParseError !== null) {
+        const {issue} = inspectConfigSource(content);
+        if (issue) { revealIssue(issue); return; }
         const result = loadVisualValuesFromYaml(content);
         if (!result.ok) {
           showNotification(
@@ -453,6 +489,7 @@ export function ConfigPage() {
         }
       }
 
+      setLastSearchedQuery('');
       setActiveTab(tab);
       optionalLocalStorage.setItem('config-management:tab', tab);
       if (tab === 'source' && requestedSection) {
@@ -471,6 +508,7 @@ export function ConfigPage() {
       loadVisualValuesFromYaml,
       notifyConfigFailure,
       previewServerYaml,
+      revealIssue,
       requestedSection,
       searchParams,
       setSearchParams,
@@ -487,6 +525,16 @@ export function ConfigPage() {
 
     const view = editorRef.current.view;
     const doc = view.state.doc.toString();
+    if (query.includes('.')) {
+      const {document} = inspectConfigSource(doc);
+      const key = document && findConfigKey(document, query.trim());
+      if (key?.exact) {
+        setSearchResults({current: 1, total: 1});
+        view.dispatch({selection:{anchor:key.from, head:key.to},scrollIntoView:true});
+        view.focus();
+        return;
+      }
+    }
     const matches: number[] = [];
     const lowerQuery = query.toLowerCase();
     const lowerDoc = doc.toLowerCase();
@@ -512,7 +560,7 @@ export function ConfigPage() {
     if (direction === 'next') {
       // Find next match after cursor
       for (let i = 0; i < matches.length; i++) {
-        if (matches[i] > cursorPos) {
+        if (matches[i] >= cursorPos) {
           currentIndex = i;
           break;
         }
@@ -640,7 +688,10 @@ export function ConfigPage() {
           <button
             type="button"
             className={`${styles.tabItem} ${effectiveTab === 'source' ? styles.tabActive : ''}`}
-            onClick={() => handleTabChange('source')}
+            onClick={() => {
+              const field = Object.entries(CONFIG_FIELDS).find(([id]) => id === requestedField)?.[1];
+              handleTabChange('source', field ? canonicalYamlKey(field.yamlKey) : '');
+            }}
             disabled={saving || loading}
           >
             {t('config_management.tabs.source', { defaultValue: '源代码编辑' })}
@@ -676,6 +727,7 @@ export function ConfigPage() {
 
           {effectiveTab === 'visual' ? (
             <VisualConfigEditor
+              onOpenSource={(path) => handleTabChange('source', path)}
               supportsCompaction={supportsCompaction}
               supportsCodexVideo={supportsCodexVideo}
               values={visualValues}
@@ -773,10 +825,29 @@ export function ConfigPage() {
                 </div>
               </div>
 
+              <div className={styles.sourceInfo}>
+                <select className="input" aria-label={t('core_config.jump')} value="" disabled={loading || !!error}
+                  onChange={(event) => {
+                    const view = editorRef.current?.view;
+                    if (view && event.target.value) locateKey(view, event.target.value);
+                  }}>
+                  <option value="" disabled>{t('core_config.jump')}</option>
+                  {YAML_SECTIONS.map(({id,path}) => <option value={path} key={path}>{t(`core_config.${id}`)}</option>)}
+                </select>
+                {sourceIssue ? (
+                  <button type="button" aria-live="polite" className={styles.sourceError} onClick={() => revealIssue(sourceIssue)}>
+                    {t('core_config.syntax', {line: sourceIssue.line, column: sourceIssue.column})}
+                  </button>
+                ) : missingPath ? (
+                  <span role="status">{t('core_config.missing', {path: missingPath})}</span>
+                ) : <span>{t('core_config.pathHint')}</span>}
+              </div>
+
               <div className={styles.editorWrapper}>
                 <Suspense fallback={<LoadingSpinner />}>
                   <LazyConfigSourceEditor
                     editorRef={editorRef}
+                    onReady={view => {if (sourceTarget) locateKey(view, sourceTarget);}}
                     value={content}
                     onChange={handleChange}
                     editable={!disableControls && !loading && !saving}

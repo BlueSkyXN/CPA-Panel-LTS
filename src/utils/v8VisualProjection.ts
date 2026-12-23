@@ -238,12 +238,16 @@ export function projectConfigForVisual(content: string): ConfigDocument {
   return view;
 }
 
+const pathsBySpecificity = [...paths].sort((a, b) => b[0].length - a[0].length);
+
 function mappedPath(path: string[]): string[] {
   const key = path.join('.');
-  const match = [...paths]
-    .sort((a, b) => b[0].length - a[0].length)
-    .find(([legacy]) => key === legacy || key.startsWith(`${legacy}.`));
+  const match = pathsBySpecificity.find(([legacy]) => key === legacy || key.startsWith(`${legacy}.`));
   return match ? split(match[1]).concat(path.slice(split(match[0]).length)) : path;
+}
+
+export function canonicalYamlKey(key: string): string {
+  return mappedPath(split(key)).join('.');
 }
 
 export function applyVisualProjection(

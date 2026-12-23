@@ -1,4 +1,5 @@
 import type { LiteralReplacementDraft, PatternReplacementDraft } from '@/components/providers/sensitiveReplacementDraft';
+import { CORE_DEFAULT_VALUES, type CoreFieldId, type CoreFieldValues } from './coreConfigFields';
 import { FLOW_DEFAULT_VALUES, type FlowControlValues } from '@/lts/flowControl/model';
 
 export type PayloadParamValueType = 'string' | 'number' | 'boolean' | 'json';
@@ -29,6 +30,7 @@ export type PayloadParamValidationErrorCode =
   | 'payload_invalid_request_paths';
 
 export type VisualConfigFieldPath =
+  | CoreFieldId
   | 'antigravitySensitiveWordsReplace'
   | 'devinSensitiveWordsReplace'
   | 'antigravitySensitivePatternsReplace'
@@ -59,6 +61,15 @@ export type VisualConfigFieldPath =
   | 'streaming.nonstreamKeepaliveInterval';
 
 export type VisualConfigValidationErrorCode =
+  | 'core_tools'
+  | 'core_size'
+  | 'core_snapshot'
+  | 'core_delay'
+  | 'core_duration'
+  | 'core_range'
+  | 'core_mapping'
+  | 'core_ports'
+  | 'core_unsupported'
   | 'sensitive_replacements_invalid'
 	| 'reasoning_effort_rules'
   | 'flow_control_config'
@@ -157,7 +168,7 @@ export type PluginStoreAuthRule = {
   allowInsecure: boolean;
 };
 
-export type VisualConfigValues = FlowControlValues & {
+export type VisualConfigValues = FlowControlValues & CoreFieldValues & {
   host: string;
   port: string;
   maxRequestBodyBytes: string;
@@ -279,6 +290,7 @@ export const makeClientId = () => {
 };
 
 export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
+  ...CORE_DEFAULT_VALUES,
   ...FLOW_DEFAULT_VALUES,
   host: '',
   port: '',

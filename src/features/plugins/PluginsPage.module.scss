@@ -446,6 +446,9 @@
 }
 
 .configForm {
+  [data-plugin-field], :global(.form-group) { scroll-margin-block: 20px; }
+  [aria-invalid='true'] { border-color: var(--danger-color); }
+  [aria-invalid='true']:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger-color) 16%, transparent); }
   display: flex;
   flex-direction: column;
   gap: $spacing-lg;

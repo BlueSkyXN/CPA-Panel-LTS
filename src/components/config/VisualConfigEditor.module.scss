@@ -1847,3 +1847,20 @@
     backdrop-filter: none;
   }
 }
+
+.sourceLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  button {
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+    &:hover { border-color: var(--primary-color); }
+  }
+}

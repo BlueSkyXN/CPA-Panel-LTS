@@ -5,6 +5,7 @@ import { Select } from '@/components/ui/Select';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useConfigFieldControls, type ConfigFieldsProps } from './ConfigFieldControls';
 import { ConfigDomainPanel } from './ConfigDomainPanels';
+import { YAML_SECTIONS } from './configSourceNavigation';
 import { getConfigIssueFields } from './configIssues';
 import {
   CONFIG_DOMAINS,
@@ -29,6 +30,7 @@ interface Props extends ConfigFieldsProps {
   sourceDirty?: boolean;
   hasPayloadValidationErrors?: boolean;
   onNavigate?: (location: ConfigLocation) => void;
+  onOpenSource?: (path: string) => void;
 }
 
 function focusConfigField(field: ConfigFieldId) {
@@ -58,6 +60,7 @@ export function VisualConfigEditor({
   dirtyFields,
   sourceDirty,
   onNavigate,
+  onOpenSource,
   ...props
 }: Props) {
   const { t } = useTranslation();
@@ -83,6 +86,11 @@ export function VisualConfigEditor({
     [props.values, props.validationErrors]
   );
   const results = useMemo(() => searchConfigFields(query, t), [query, t]);
+  const sourceResults = onOpenSource ? YAML_SECTIONS.filter(({id, path}) =>
+    [path, t(`core_config.${id}`), t(`core_config.${id}`, {lng: 'en'}), t(`core_config.${id}`, {lng: 'zh-CN'})]
+      .some(text => text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  ) : [];
+  const resultCount = results.length + sourceResults.length;
   const domain = CONFIG_DOMAINS.find((d) => d.id === location.section)!;
 
   if (lastRequested !== requested) {
@@ -152,6 +160,9 @@ export function VisualConfigEditor({
             if (event.key === 'Enter' && results[0]) {
               event.preventDefault();
               navigate(results[0].location);
+            } else if (event.key === 'Enter' && sourceResults[0]) {
+              event.preventDefault();
+              onOpenSource?.(sourceResults[0].path);
             }
           }}
         />
@@ -161,11 +172,20 @@ export function VisualConfigEditor({
             aria-label={t('config_management.editor.search_results')}
           >
             <p role="status">
-              {results.length
-                ? t('config_management.editor.results_count', { count: results.length })
+              {resultCount
+                ? t('config_management.editor.results_count', { count: resultCount })
                 : t('config_management.editor.no_results')}
             </p>
             <ul>
+              {sourceResults.map(({id, path}) => (
+                <li key={path}>
+                  <button type="button" disabled={props.disabled} onClick={() => onOpenSource?.(path)}>
+                    <strong>{t(`core_config.${id}`)}</strong>
+                    <span>{t('config_management.tabs.source')}</span>
+                    <code>{path}</code>
+                  </button>
+                </li>
+              ))}
               {results.map((result) => (
                 <li key={result.field}>
                   <button
@@ -192,6 +212,14 @@ export function VisualConfigEditor({
       >
         <summary>{t('config_management.editor.guidance.editor_help')}</summary>
         <p>{t('config_management.editor.guidance.reading')}</p>
+        {onOpenSource && <div className={styles.sourceLinks}>
+          <strong>{t('core_config.yamlSections')}</strong>
+          {YAML_SECTIONS.map(({id, path}) => (
+            <button type="button" key={path} onClick={() => onOpenSource(path)} disabled={props.disabled}>
+              {t(`core_config.${id}`)}
+            </button>
+          ))}
+        </div>}
       </details>
       {sourceDirty && (
         <p className={styles.contextNotice}>{t('config_management.editor.source_dirty')}</p>
