@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { IconSettings, IconSlidersHorizontal } from '@/components/ui/icons';
+import { IconChevronDown, IconSettings, IconSlidersHorizontal } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Sheet } from '@/components/ui/Sheet';
@@ -79,7 +79,9 @@ import {
   getUsageNonCacheReadInputTokenCount,
 } from '@/utils/usage/cacheTokens';
 import { normalizeReasoningEffort } from '@/utils/usage/reasoningEffort';
-import { ExecutionInsights } from './ExecutionInsights';
+import { EventActionMenu } from './EventActionMenu';
+import { eventCost, eventDuration } from './eventDisplay';
+import { ExecutionFilters, ExecutionInsights } from './ExecutionInsights';
 import { transportLabel, matchesExecution, type ExecutionFilter, type Execution } from '@/utils/usage/execution';
 import { describeFailureReason } from '@/utils/usage/failureReason';
 import { SERVICE_TIER_FLOWS, serviceTierFlow } from '@/utils/usage/serviceTier';
@@ -369,6 +371,50 @@ const CACHE_COLUMN_VISIBILITY = Object.fromEntries(
   REQUEST_EVENT_COLUMN_IDS.map((id) => [id, CACHE_PRESET_COLUMNS.has(id)])
 ) as RequestEventColumnVisibility;
 
+const eventColumns = (...ids: RequestEventColumnId[]) =>
+  Object.fromEntries(
+    REQUEST_EVENT_COLUMN_IDS.map((id) => [id, ids.includes(id)])
+  ) as RequestEventColumnVisibility;
+
+const WORKSPACE_VIEWS = {
+  regular: eventColumns(
+    'timestamp',
+    'model',
+    'source',
+    'result',
+    'latency',
+    'ttfb',
+    'averageTps',
+    'totalTokens',
+    'cost'
+  ),
+  performance: eventColumns(
+    'timestamp',
+    'model',
+    'result',
+    'latency',
+    'ttfb',
+    'firstContent',
+    'ttft',
+    'ttfa',
+    'outputTps',
+    'averageTps'
+  ),
+  tokens: eventColumns(
+    'timestamp',
+    'model',
+    'source',
+    'totalInputTokens',
+    'totalOutputTokens',
+    'reasoningTokens',
+    'cacheReadTokens',
+    'cacheWriteTokens',
+    'totalTokens',
+    'cost'
+  ),
+  full: DEFAULT_COLUMN_VISIBILITY,
+};
+type WorkspaceView = keyof typeof WORKSPACE_VIEWS | 'custom';
 type RequestEventRow = {
   id: string;
   timestamp: string;
@@ -695,8 +741,8 @@ const formatRequestEventCostUsd = (value: number, locale: string): string => {
   })}`;
 };
 
-const formatReasoningRatioValue = (value: number | null, locale: string): string => {
-  if (value === null || !Number.isFinite(value) || value < 0) return '--';
+const formatReasoningRatioValue = (value: number | null, locale: string, empty = '--'): string => {
+  if (value === null || !Number.isFinite(value) || value < 0) return empty;
   return new Intl.NumberFormat(locale, {
     style: 'percent',
     maximumFractionDigits: 1,
@@ -742,25 +788,31 @@ export function RequestEventsDetailsCard({
 }: RequestEventsDetailsCardProps) {
   const { t, i18n } = useTranslation();
   const useNumericFilterSheet = useMediaQuery('(max-width: 768px)');
+  const mobileWorkspace = workspace && useNumericFilterSheet;
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const showMobileActions = workspace && useNumericFilterSheet;
+  const emptyValue = workspace ? '—' : '-';
+  const [analysis, setAnalysis] = useState<'performance' | 'compression' | null>(null);
+  const displayDuration = workspace ? eventDuration : formatDurationMs;
+  const displaySpeed = workspace
+    ? (value: number | null) => (value === null || !Number.isFinite(value) ? '—' : value.toFixed(2))
+    : formatPerSecondValue;
   const moreFiltersId = useId();
-  const latencyHint = t('usage_stats.latency_unit_hint', {
+  const eventKeys = workspace ? 'usage_stats.event_display.' : 'usage_stats.';
+  const latencyHint = t(eventKeys + 'latency_unit_hint', {
     field: LATENCY_SOURCE_FIELD,
     unit: t('usage_stats.duration_unit_ms'),
   });
-  const ttfbHint = t('usage_stats.request_events_ttfb_hint', {
+  const ttfbHint = t(eventKeys + 'request_events_ttfb_hint', {
     field: TTFB_SOURCE_FIELD,
     unit: t('usage_stats.duration_unit_ms'),
   });
-  const firstContentHint = t('usage_stats.request_events_first_content_hint');
-  const ttftHint = t('usage_stats.request_events_ttft_hint');
-  const ttfaHint = t('usage_stats.request_events_ttfa_hint');
-  const visibleAverageTpsHint = t('usage_stats.request_events_visible_average_tps_hint');
-  const reasoningRatioHint = t('usage_stats.request_events_reasoning_ratio_hint');
-  const outputTpsHint = t('usage_stats.request_events_output_tps_hint');
-  const averageTpsHint = t('usage_stats.request_events_average_tps_hint');
+  const firstContentHint = t(eventKeys + 'request_events_first_content_hint');
+  const ttftHint = t(eventKeys + 'request_events_ttft_hint');
+  const ttfaHint = t(eventKeys + 'request_events_ttfa_hint');
+  const visibleAverageTpsHint = t(eventKeys + 'request_events_visible_average_tps_hint');
+  const reasoningRatioHint = t(eventKeys + 'request_events_reasoning_ratio_hint');
+  const outputTpsHint = t(eventKeys + 'request_events_output_tps_hint');
+  const averageTpsHint = t(eventKeys + 'request_events_average_tps_hint');
   const nonCacheReadInputHint = t('usage_stats.request_events_non_cache_read_input_tokens_hint');
   const displayedOutputHint = t('usage_stats.request_events_output_tokens_hint');
   const requestKeyColumnHint = t('usage_stats.request_events_request_key_hint');
@@ -799,6 +851,7 @@ export function RequestEventsDetailsCard({
     if (filters.serviceTier === undefined && serviceTierV2 === SERVICE_TIER_FILTER_VALUES.ultrafast) {
       filters.serviceTier = serviceTierV2;
     }
+    if (initialResultFailed) filters.result = RESULT_FAILED_FILTER;
     return filters;
   };
   useEffect(() => {
@@ -828,7 +881,7 @@ export function RequestEventsDetailsCard({
   );
   const [resultFilter, setResultFilter] = useState(persisted.result ?? ALL_FILTER);
   const [timeRangeFilter, setTimeRangeFilterBase] = useState<RequestEventTimeRange>(
-    isRequestEventTimeRange(persisted.timeRange) ? persisted.timeRange : 'page'
+    !workspace && isRequestEventTimeRange(persisted.timeRange) ? persisted.timeRange : 'page'
   );
   const setTimeRangeFilter = (value: RequestEventTimeRange) => {
     setTimeRangeFilterBase(value);
@@ -836,7 +889,7 @@ export function RequestEventsDetailsCard({
   };
   const [timeRangeClockMs, setTimeRangeClockMs] = useState(0);
   const supportsExecution = !querySession || querySession.execution_version === 1;
-  const [executionFilter, setExecutionFilter] = useState<ExecutionFilter>({});
+  const [executionFilter, setExecutionFilter] = useState<ExecutionFilter>(restoreCacheView?.execution ?? {});
   const [cacheFilter, setCacheFilter] = useState(persisted.cache ?? ALL_FILTER);
   const supportsRequestedUltrafast = !querySession || querySession.service_tier_version === 2;
   const reportProfile = useMemo(() => preparePriceProfile(priceProfile), [priceProfile]);
@@ -933,10 +986,25 @@ export function RequestEventsDetailsCard({
   );
   const [cachePreset, setCachePreset] = useState(restoreCacheView?.cachePreset ?? Boolean(initialCacheReadState || initialCacheWriteState));
   const [cachePresetOverrides, setCachePresetOverrides] = useState<Partial<RequestEventColumnVisibility>>({});
-  const columnVisibility = useMemo(
-    () => (cachePreset ? { ...CACHE_COLUMN_VISIBILITY, ...cachePresetOverrides } : customColumnVisibility),
-    [cachePreset, cachePresetOverrides, customColumnVisibility]
+  // 切换预设时保留自定义列，只有手动勾选列时才更新原配置。
+  const [savedView, setSavedView] = useLocalStorage<WorkspaceView | null>(
+    'cli-proxy-usage-event-workspace-view',
+    null
   );
+  const hasCustomColumns = REQUEST_EVENT_COLUMN_IDS.some(
+    (id) => customColumnVisibility[id] !== DEFAULT_COLUMN_VISIBILITY[id]
+  );
+  const view =
+    typeof savedView === 'string' &&
+    (savedView === 'custom' || Object.prototype.hasOwnProperty.call(WORKSPACE_VIEWS, savedView))
+      ? savedView
+      : hasCustomColumns
+        ? 'custom'
+        : 'regular';
+  const baseColumns = workspace && view !== 'custom' ? WORKSPACE_VIEWS[view] : customColumnVisibility;
+  const columnVisibility = cachePreset
+    ? { ...CACHE_COLUMN_VISIBILITY, ...cachePresetOverrides }
+    : baseColumns;
   // 视图模式从当前列配置推导：与紧凑预设完全一致即视为紧凑视图，
   // 其余（默认或自定义）都是完整视图，避免第二份可能漂移的状态。
   const compactView =
@@ -1871,18 +1939,18 @@ export function RequestEventsDetailsCard({
       },
       {
         value: 'totalOutputTokens',
-        label: t('usage_stats.request_events_total_output_tokens'),
+        label: t(eventKeys + 'request_events_total_output_tokens'),
       },
       {
         value: 'displayedOutputTokens',
         label: t('usage_stats.request_events_explicit_output_tokens'),
       },
-      { value: 'reasoningTokens', label: t('usage_stats.reasoning_tokens') },
-      { value: 'cacheReadTokens', label: t('usage_stats.cache_read_tokens') },
-      { value: 'cacheWriteTokens', label: t('usage_stats.cache_write_tokens') },
-      { value: 'totalTokens', label: t('usage_stats.total_tokens') },
+      { value: 'reasoningTokens', label: t(eventKeys + 'reasoning_tokens') },
+      { value: 'cacheReadTokens', label: t(eventKeys + 'cache_read_tokens') },
+      { value: 'cacheWriteTokens', label: t(eventKeys + 'cache_write_tokens') },
+      { value: 'totalTokens', label: t(eventKeys + 'total_tokens') },
     ],
-    [t]
+    [t, eventKeys]
   );
 
   const columnOptions = useMemo(
@@ -1903,22 +1971,22 @@ export function RequestEventsDetailsCard({
       { id: 'transport' as const, label: t('execution.upstream_transport') },
       { id: 'requestSize' as const, label: t('usage_stats.request_events_request_size') },
       { id: 'latency' as const, label: t('usage_stats.time') },
-      { id: 'ttfb' as const, label: t('usage_stats.request_events_ttfb') },
+      { id: 'ttfb' as const, label: t(eventKeys + 'request_events_ttfb') },
       {
         id: 'firstContent' as const,
         label: t('usage_stats.request_events_first_content'),
       },
       { id: 'ttft' as const, label: t('usage_stats.request_events_ttft') },
       { id: 'ttfa' as const, label: t('usage_stats.request_events_ttfa') },
-      { id: 'outputTps' as const, label: t('usage_stats.request_events_output_tps') },
-      { id: 'averageTps' as const, label: t('usage_stats.request_events_average_tps') },
+      { id: 'outputTps' as const, label: t(eventKeys + 'request_events_output_tps') },
+      { id: 'averageTps' as const, label: t(eventKeys + 'request_events_average_tps') },
       {
         id: 'visibleAverageTps' as const,
         label: t('usage_stats.request_events_visible_average_tps'),
       },
       {
         id: 'reasoningRatio' as const,
-        label: t('usage_stats.request_events_reasoning_ratio'),
+        label: t(eventKeys + 'request_events_reasoning_ratio'),
       },
       { id: 'effort' as const, label: t('usage_stats.request_events_effort') },
       {
@@ -1931,20 +1999,20 @@ export function RequestEventsDetailsCard({
       },
       {
         id: 'totalOutputTokens' as const,
-        label: t('usage_stats.request_events_total_output_tokens'),
+        label: t(eventKeys + 'request_events_total_output_tokens'),
       },
       {
         id: 'displayedOutputTokens' as const,
         label: t('usage_stats.request_events_explicit_output_tokens'),
       },
-      { id: 'reasoningTokens' as const, label: t('usage_stats.reasoning_tokens') },
-      { id: 'cacheReadTokens' as const, label: t('usage_stats.cache_read_tokens') },
-      { id: 'cacheWriteTokens' as const, label: t('usage_stats.cache_write_tokens') },
-      { id: 'totalTokens' as const, label: t('usage_stats.total_tokens') },
-      { id: 'cost' as const, label: t('usage_stats.request_events_cost_estimate') },
+      { id: 'reasoningTokens' as const, label: t(eventKeys + 'reasoning_tokens') },
+      { id: 'cacheReadTokens' as const, label: t(eventKeys + 'cache_read_tokens') },
+      { id: 'cacheWriteTokens' as const, label: t(eventKeys + 'cache_write_tokens') },
+      { id: 'totalTokens' as const, label: t(eventKeys + 'total_tokens') },
+      { id: 'cost' as const, label: t(eventKeys + 'request_events_cost_estimate') },
       { id: 'requestLog' as const, label: t('usage_stats.request_events_request_log') },
     ],
-    [t]
+    [t, eventKeys]
   );
 
   const modelOptionSet = useMemo(
@@ -2212,7 +2280,7 @@ export function RequestEventsDetailsCard({
         cacheWriteState: cacheWriteState ?? ALL_FILTER, numericMinimum: numericMinimumFilter,
         numericMaximum: numericMaximumFilter },
       session: querySession, navigation: remote.navigationSnapshot,
-      page: currentPage, cachePreset, selectedRowId: row.id,
+      page: currentPage, execution: executionFilter, cachePreset, selectedRowId: row.id,
       scrollTop: tableScrollRef.current?.closest('.content')?.scrollTop ?? 0,
     });
   };
@@ -2289,6 +2357,8 @@ export function RequestEventsDetailsCard({
     if (draftNumericFilterInvalid || !draftNumericFilterHasBounds) return;
     setNumericMetricFilter(draftNumericMetricFilter);
     persistFilter('numericMetric', draftNumericMetricFilter);
+    persistFilter('numericMinimum', draftNumericMinimumFilter.trim());
+    persistFilter('numericMaximum', draftNumericMaximumFilter.trim());
     setNumericMinimumFilter(draftNumericMinimumFilter.trim());
     setNumericMaximumFilter(draftNumericMaximumFilter.trim());
     closeNumericFilter();
@@ -2297,6 +2367,8 @@ export function RequestEventsDetailsCard({
   const handleClearNumericFilter = () => {
     setNumericMetricFilter(ALL_FILTER);
     persistFilter('numericMetric', ALL_FILTER);
+    persistFilter('numericMinimum', '');
+    persistFilter('numericMaximum', '');
     setNumericMinimumFilter('');
     setNumericMaximumFilter('');
     setDraftNumericMetricFilter('totalTokens');
@@ -2356,6 +2428,7 @@ export function RequestEventsDetailsCard({
       }));
       return;
     }
+    if (workspace) setSavedView('custom');
     setStoredColumnVisibility({
       ...columnVisibility,
       [columnId]: !columnVisibility[columnId],
@@ -2365,7 +2438,8 @@ export function RequestEventsDetailsCard({
   const handleRestoreDefaultColumns = () => {
     setCachePreset(false);
     setCachePresetOverrides({});
-    setStoredColumnVisibility(DEFAULT_COLUMN_VISIBILITY);
+    if (workspace) setSavedView('regular');
+    else setStoredColumnVisibility(DEFAULT_COLUMN_VISIBILITY);
   };
 
   const [exportingRows, setExportingRows] = useState(false);
@@ -2728,40 +2802,92 @@ export function RequestEventsDetailsCard({
     </>
   );
 
-  const activeAdvancedFilters = [
-    effectiveRequestKeyFilter !== ALL_FILTER && t('usage_stats.request_events_filter_request_key'),
-    effectiveAuthIndexFilter !== ALL_FILTER && t('usage_stats.request_events_filter_auth_index'),
-    effectiveServiceTierFilter !== ALL_FILTER && t('usage_stats.request_events_filter_tier'),
-    effectiveReasoningEffortFilter !== ALL_FILTER && t('usage_stats.request_events_filter_effort'),
-    cacheFilter !== ALL_FILTER && t('usage_stats.request_events_filter_cache'),
-    supportsCacheStates && isCacheValueState(cacheReadState) && `${t('cache_analysis.read_filter')} · ${t(`cache_analysis.read_${cacheReadState}`)}`,
-    supportsCacheStates && isCacheValueState(cacheWriteState) && `${t('cache_analysis.write_filter')} · ${t(`cache_analysis.write_${cacheWriteState}`)}`,
-    numericAppliedSummary,
-  ].filter((label): label is string => Boolean(label));
-
+  const advancedFilters = [
+    {
+      value: effectiveAuthIndexFilter,
+      options: authIndexOptions,
+      label: t('usage_stats.request_events_filter_auth_index'),
+      set: setAuthIndexFilterPersisted,
+    },
+    {
+      value: effectiveServiceTierFilter,
+      options: serviceTierOptions,
+      label: t('usage_stats.request_events_filter_tier'),
+      set: setServiceTierFilterPersisted,
+    },
+    {
+      value: effectiveReasoningEffortFilter,
+      options: reasoningEffortOptions,
+      label: t('usage_stats.request_events_filter_effort'),
+      set: setReasoningEffortFilterPersisted,
+    },
+    {
+      value: cacheFilter,
+      options: cacheOptions,
+      label: t('usage_stats.request_events_filter_cache'),
+      set: setCacheFilterPersisted,
+    },
+  ]
+    .filter(({ value }) => value !== ALL_FILTER)
+    .map(({ value, label, set, options }) => ({
+      label: label + ' · ' + (options.find((option) => option.value === value)?.label ?? value),
+      clear: () => set(ALL_FILTER),
+    }));
+  for (const field of ['read', 'write'] as const) {
+    const state = field === 'read' ? cacheReadState : cacheWriteState;
+    if (supportsCacheStates && isCacheValueState(state))
+      advancedFilters.push({
+        label:
+          t('cache_analysis.' + field + '_filter') +
+          ' · ' +
+          t('cache_analysis.' + field + '_' + state),
+        clear: () => applyCacheState(field, ALL_FILTER),
+      });
+  }
+  if (numericAppliedSummary)
+    advancedFilters.push({ label: numericAppliedSummary, clear: handleClearNumericFilter });
+  for (const [key, value] of Object.entries(executionFilter)) {
+    const label = key.endsWith('_transport')
+      ? transportLabel(String(value))
+      : key === 'request_kind' || key === 'compaction_mode'
+        ? t('execution.' + value)
+        : String(value);
+    advancedFilters.push({
+      label: t('execution.' + key) + ' · ' + label,
+      clear: () => {
+        const next = { ...executionFilter };
+        delete next[key as keyof ExecutionFilter];
+        setExecutionFilter(next);
+      },
+    });
+  }
   const performanceSummaryCards = [
     {
       key: 'output-tps',
-      label: t('usage_stats.request_events_weighted_output_tps'),
-      value: formatPerSecondValue(performanceSummary.outputTps.value),
+      hint: outputTpsHint,
+      label: t(eventKeys + 'request_events_weighted_output_tps'),
+      value: displaySpeed(performanceSummary.outputTps.value),
       samples: performanceSummary.outputTps.sampleCount,
     },
     {
       key: 'average-tps',
-      label: t('usage_stats.request_events_weighted_average_tps'),
-      value: formatPerSecondValue(performanceSummary.averageTps.value),
+      hint: averageTpsHint,
+      label: t(eventKeys + 'request_events_weighted_average_tps'),
+      value: displaySpeed(performanceSummary.averageTps.value),
       samples: performanceSummary.averageTps.sampleCount,
     },
     {
       key: 'visible-average-tps',
+      hint: visibleAverageTpsHint,
       label: t('usage_stats.request_events_visible_average_tps'),
-      value: formatPerSecondValue(performanceSummary.visibleAverageTps.value),
+      value: displaySpeed(performanceSummary.visibleAverageTps.value),
       samples: performanceSummary.visibleAverageTps.sampleCount,
     },
     {
       key: 'reasoning-ratio',
-      label: t('usage_stats.request_events_reasoning_ratio'),
-      value: formatReasoningRatioValue(performanceSummary.reasoningRatio.value, i18n.language),
+      hint: reasoningRatioHint,
+      label: t(eventKeys + 'request_events_reasoning_ratio'),
+      value: formatReasoningRatioValue(performanceSummary.reasoningRatio.value, i18n.language, workspace ? '—' : '--'),
       samples: performanceSummary.reasoningRatio.sampleCount,
     },
   ];
@@ -2775,6 +2901,7 @@ export function RequestEventsDetailsCard({
           data-performance-summary-key={card.key}
         >
           <span className={styles.requestEventsPerformanceSummaryLabel}>{card.label}</span>
+          {workspace && <span className={styles.metricHint}>{card.hint}</span>}
           <strong className={styles.requestEventsPerformanceSummaryValue}>{card.value}</strong>
           <span className={styles.requestEventsPerformanceSummarySamples}>
             {t('usage_stats.request_events_performance_samples', {
@@ -2787,163 +2914,193 @@ export function RequestEventsDetailsCard({
     </div>
   );
 
+  const callerFilter = (
+    <div className={styles.requestEventsFilterItem}>
+      <span className={styles.requestEventsFilterLabel}>
+        {t('usage_stats.request_events_filter_request_key')}
+      </span>
+      <Select
+        value={effectiveRequestKeyFilter}
+        options={requestKeyOptions}
+        onChange={commitRequestKeyFilter}
+        className={styles.requestEventsSelect}
+        ariaLabel={t('usage_stats.request_events_filter_request_key')}
+        fullWidth={false}
+      />
+    </div>
+  );
+  const clearFilters = (
+    <Button variant="ghost" size="sm" onClick={handleClearFilters} disabled={!hasActiveFilters}>
+      {t('usage_stats.clear_filters')}
+    </Button>
+  );
+  const exportButtons = (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => void handleExportRows('csv')}
+        disabled={filteredRows.length === 0 || exportingRows || loading}
+      >
+        {t('usage_stats.export_filtered_csv')}
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => void handleExportRows('json')}
+        disabled={filteredRows.length === 0 || exportingRows || loading}
+      >
+        {t('usage_stats.export_filtered_json')}
+      </Button>
+    </>
+  );
+  const columnSettings = (
+    <div
+      ref={columnSettingsRef}
+      className={styles.requestEventsColumnSettings}
+      onBlur={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget)) {
+          setColumnSettingsOpen(false);
+        }
+      }}
+    >
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className={styles.requestEventsColumnSettingsTrigger}
+        data-column-settings-trigger
+        aria-haspopup="dialog"
+        aria-expanded={columnSettingsOpen}
+        aria-controls={columnSettingsId}
+        aria-label={t('usage_stats.request_events_column_settings')}
+        onClick={() => setColumnSettingsOpen((open) => !open)}
+      >
+        <IconSettings size={15} aria-hidden="true" />
+        <span className={styles.requestEventsColumnSettingsTriggerLabel}>
+          {t('usage_stats.request_events_column_settings')}
+        </span>
+      </Button>
+      {columnSettingsOpen && (
+        <div
+          ref={columnSettingsPanelRef}
+          id={columnSettingsId}
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby={`${columnSettingsId}-title`}
+          className={styles.requestEventsColumnSettingsPopover}
+        >
+          <div id={`${columnSettingsId}-title`} className={styles.requestEventsColumnSettingsTitle}>
+            {t('usage_stats.request_events_column_settings')}
+          </div>
+          <div className={styles.requestEventsColumnSettingsGrid}>
+            {columnOptions
+              .filter(
+                (column) =>
+                  (column.id !== 'latency' || hasLatencyData) &&
+                  (column.id !== 'ttfb' || hasTTFBData) &&
+                  (column.id !== 'outputTps' || hasOutputTpsData) &&
+                  (column.id !== 'averageTps' || hasAverageTpsData)
+              )
+              .map((column) => {
+                const checkboxId = `${columnSettingsId}-${column.id}`;
+                const checked = columnVisibility[column.id];
+                return (
+                  <label
+                    key={column.id}
+                    htmlFor={checkboxId}
+                    className={styles.requestEventsColumnToggle}
+                  >
+                    <input
+                      id={checkboxId}
+                      type="checkbox"
+                      checked={checked}
+                      disabled={checked && column.id !== 'latency' && stableVisibleColumnCount === 1}
+                      onChange={() => handleToggleColumn(column.id)}
+                    />
+                    <span>{column.label}</span>
+                  </label>
+                );
+              })}
+          </div>
+          <div className={styles.requestEventsColumnSettingsFooter}>
+            <Button type="button" variant="ghost" size="sm" onClick={handleRestoreDefaultColumns}>
+              {t('usage_stats.request_events_restore_default_columns')}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+  const executionControls = supportsExecution && !unavailableTier && (
+    <ExecutionFilters value={executionFilter} onChange={setExecutionFilter} />
+  );
+  const analysisButtons = (
+    <div className={styles.eventAnalysisButtons}>
+      {!unavailableTier &&
+        (['performance', 'compression'] as const).map((kind) =>
+          kind === 'compression' && !supportsExecution ? null : (
+            <Button
+              key={kind}
+              variant="ghost"
+              size="sm"
+              aria-expanded={analysis === kind}
+              onClick={() => setAnalysis(analysis === kind ? null : kind)}
+            >
+              {t('usage_stats.analysis_' + kind)} <IconChevronDown size={13} aria-hidden />
+            </Button>
+          )
+        )}
+    </div>
+  );
+  const viewOptions = [
+    { value: 'regular', label: t('usage_stats.view_regular') },
+    { value: 'performance', label: t('usage_stats.view_performance') },
+    { value: 'tokens', label: t('usage_stats.view_tokens') },
+    { value: 'cache', label: t('cache_analysis.preset') },
+    { value: 'full', label: t('usage_stats.request_events_full_view') },
+    { value: 'custom', label: t('usage_stats.view_custom') },
+  ] as const;
   return (
     <Card
-      title={showMobileActions ? null : t('usage_stats.request_events_title')}
-      extra={
+      title={!workspace && t('usage_stats.request_events_title')}
+      extra={!workspace && (
         <div className={styles.requestEventsActions}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleClearFilters}
-            disabled={!hasActiveFilters}
-          >
-            {t('usage_stats.clear_filters')}
+          {clearFilters}
+          {exportButtons}
+          <Button type="button" variant={cachePreset ? 'primary' : 'secondary'} size="sm"
+            data-testid="request-events-cache-preset" aria-pressed={cachePreset}
+            title={cachePreset ? t('cache_analysis.restore_columns') : undefined}
+            onClick={() => {
+              setCachePreset(!cachePreset);
+              setCachePresetOverrides({});
+            }}>
+            {t('cache_analysis.preset')}
           </Button>
-          {showMobileActions && (
-            <Button size="sm" variant="secondary" aria-expanded={actionsOpen}
-              onClick={() => setActionsOpen((open) => !open)}>
-              {t('usage_stats.event_actions')} {actionsOpen ? '−' : '+'}
-            </Button>
-          )}
-          {(!showMobileActions || actionsOpen) && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void handleExportRows('csv')}
-                disabled={filteredRows.length === 0 || exportingRows || loading}
-              >
-                {t('usage_stats.export_filtered_csv')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => void handleExportRows('json')}
-                disabled={filteredRows.length === 0 || exportingRows || loading}
-              >
-                {t('usage_stats.export_filtered_json')}
-              </Button>
-              <Button type="button" variant={cachePreset ? 'primary' : 'secondary'} size="sm"
-                data-testid="request-events-cache-preset" aria-pressed={cachePreset}
-                title={cachePreset ? t('cache_analysis.restore_columns') : undefined}
-                onClick={() => {
-                  setCachePreset(!cachePreset);
-                  setCachePresetOverrides({});
-                }}>
-                {t('cache_analysis.preset')}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-pressed={compactView && !cachePreset}
-                title={
-                  compactView
-                    ? t('usage_stats.request_events_full_view_hint')
-                    : t('usage_stats.request_events_compact_view_hint')
-                }
-                onClick={() => applyCompactView(!compactView)}
-              >
-                {t(
-                  compactView
-                    ? 'usage_stats.request_events_full_view'
-                    : 'usage_stats.request_events_compact_view'
-                )}
-              </Button>
-              <div
-                ref={columnSettingsRef}
-                className={styles.requestEventsColumnSettings}
-                onBlur={(event) => {
-                  const nextTarget = event.relatedTarget;
-                  if (nextTarget instanceof Node && !event.currentTarget.contains(nextTarget)) {
-                    setColumnSettingsOpen(false);
-                  }
-                }}
-              >
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className={styles.requestEventsColumnSettingsTrigger}
-                  data-column-settings-trigger
-                  aria-haspopup="dialog"
-                  aria-expanded={columnSettingsOpen}
-                  aria-controls={columnSettingsId}
-                  aria-label={t('usage_stats.request_events_column_settings')}
-                  onClick={() => setColumnSettingsOpen((open) => !open)}
-                >
-                  <IconSettings size={15} aria-hidden="true" />
-                  <span className={styles.requestEventsColumnSettingsTriggerLabel}>
-                    {t('usage_stats.request_events_column_settings')}
-                  </span>
-                </Button>
-                {columnSettingsOpen && (
-                  <div
-                    ref={columnSettingsPanelRef}
-                    id={columnSettingsId}
-                    role="dialog"
-                    aria-modal="false"
-                    aria-labelledby={`${columnSettingsId}-title`}
-                    className={styles.requestEventsColumnSettingsPopover}
-                  >
-                    <div
-                      id={`${columnSettingsId}-title`}
-                      className={styles.requestEventsColumnSettingsTitle}
-                    >
-                      {t('usage_stats.request_events_column_settings')}
-                    </div>
-                    <div className={styles.requestEventsColumnSettingsGrid}>
-                      {columnOptions
-                        .filter(
-                          (column) =>
-                            (column.id !== 'latency' || hasLatencyData) &&
-                            (column.id !== 'ttfb' || hasTTFBData) &&
-                            (column.id !== 'outputTps' || hasOutputTpsData) &&
-                            (column.id !== 'averageTps' || hasAverageTpsData)
-                        )
-                        .map((column) => {
-                          const checkboxId = `${columnSettingsId}-${column.id}`;
-                          const checked = columnVisibility[column.id];
-                          return (
-                            <label
-                              key={column.id}
-                              htmlFor={checkboxId}
-                              className={styles.requestEventsColumnToggle}
-                            >
-                              <input
-                                id={checkboxId}
-                                type="checkbox"
-                                checked={checked}
-                                disabled={
-                                  checked && column.id !== 'latency' && stableVisibleColumnCount === 1
-                                }
-                                onChange={() => handleToggleColumn(column.id)}
-                              />
-                              <span>{column.label}</span>
-                            </label>
-                          );
-                        })}
-                    </div>
-                    <div className={styles.requestEventsColumnSettingsFooter}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleRestoreDefaultColumns}
-                      >
-                        {t('usage_stats.request_events_restore_default_columns')}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-pressed={compactView && !cachePreset}
+            title={
+              compactView
+                ? t('usage_stats.request_events_full_view_hint')
+                : t('usage_stats.request_events_compact_view_hint')
+            }
+            onClick={() => applyCompactView(!compactView)}
+          >
+            {t(
+              compactView
+                ? 'usage_stats.request_events_full_view'
+                : 'usage_stats.request_events_compact_view'
+            )}
+          </Button>
+          {columnSettings}
         </div>
-      }
+      )}
     >
-      <div className={styles.requestEventsToolbar}>
+      <div className={workspace ? styles.eventQuickFilters : styles.requestEventsToolbar}>
         <div className={styles.requestEventsFilterItem}>
           <span className={styles.requestEventsFilterLabel}>
             {t('usage_stats.request_events_filter_model')}
@@ -2983,60 +3140,51 @@ export function RequestEventsDetailsCard({
             fullWidth={false}
           />
         </div>
-        <div className={styles.requestEventsFilterItem}>
-          <span className={styles.requestEventsFilterLabel}>{t(workspace ? 'usage_stats.event_range' : 'usage_stats.range_filter')}</span>
-          <Select
-            value={effectiveTimeRangeFilter}
-            options={timeRangeOptions}
-            onChange={(value) => {
-              if (!isRequestEventTimeRange(value)) return;
-              setTimeRangeFilter(value);
-              if (value !== 'page' && value !== 'all') {
-                setTimeRangeClockMs(Date.now());
-              }
-            }}
-            className={styles.requestEventsSelect}
-            ariaLabel={t(workspace ? 'usage_stats.event_range' : 'usage_stats.range_filter')}
-            fullWidth={false}
-          />
-        </div>
-      </div>
-      {workspace && (
-        <div className={styles.eventDisclosures}>
-          <Button
-            type="button"
-            size="sm"
-            variant={activeAdvancedFilters.length ? 'secondary' : 'ghost'}
-            aria-expanded={moreFiltersOpen}
-            aria-controls={moreFiltersId}
-            data-testid="events-more-filters"
-            onClick={() => setMoreFiltersOpen((open) => !open)}
-          >
-            {t('usage_stats.more_filters')} {moreFiltersOpen ? '−' : '+'}
-          </Button>
-          {activeAdvancedFilters.map((label) => (
-            <span key={label} className={styles.eventFilterTag}>{label}</span>
-          ))}
-          {effectiveTimeRangeFilter !== 'page' && (
-            <span className={styles.eventFilterTag}>{t('usage_stats.event_range_override')}</span>
-          )}
-        </div>
-      )}
-      <div id={moreFiltersId} hidden={workspace && !moreFiltersOpen}>
-        <div className={styles.requestEventsToolbar}>
+        {workspace ? callerFilter : (
           <div className={styles.requestEventsFilterItem}>
-            <span className={styles.requestEventsFilterLabel}>
-              {t('usage_stats.request_events_filter_request_key')}
-            </span>
+            <span className={styles.requestEventsFilterLabel}>{t('usage_stats.range_filter')}</span>
             <Select
-              value={effectiveRequestKeyFilter}
-              options={requestKeyOptions}
-              onChange={commitRequestKeyFilter}
+              value={effectiveTimeRangeFilter}
+              options={timeRangeOptions}
+              onChange={(value) => {
+                if (!isRequestEventTimeRange(value)) return;
+                setTimeRangeFilter(value);
+                if (value !== 'page' && value !== 'all') {
+                  setTimeRangeClockMs(Date.now());
+                }
+              }}
               className={styles.requestEventsSelect}
-              ariaLabel={t('usage_stats.request_events_filter_request_key')}
+              ariaLabel={t('usage_stats.range_filter')}
               fullWidth={false}
             />
           </div>
+        )}
+        {workspace && (
+          <div className={styles.eventFilterActions}>
+            <Button size="sm" variant="secondary" aria-expanded={moreFiltersOpen}
+              aria-controls={moreFiltersId} data-testid="events-more-filters"
+              onClick={() => setMoreFiltersOpen((open) => !open)}>
+              {t('usage_stats.more_filters')}{advancedFilters.length > 0 && ' (' + advancedFilters.length + ')'}
+              <IconChevronDown size={14} aria-hidden />
+            </Button>
+            {mobileWorkspace && analysisButtons}
+          </div>
+        )}
+      </div>
+      {workspace && hasActiveFilters && (
+        <div className={styles.eventDisclosures}>
+          {advancedFilters.map(({ label, clear }) => (
+            <button type="button" key={label} className={styles.eventFilterTag} onClick={clear}
+              aria-label={t('usage_stats.remove_event_filter', { label })}>
+              {label} ×
+            </button>
+          ))}
+          {clearFilters}
+        </div>
+      )}
+      <div id={moreFiltersId} className={workspace ? styles.eventAdvanced : undefined} hidden={workspace && !moreFiltersOpen}>
+        <div className={styles.requestEventsToolbar}>
+          {!workspace && callerFilter}
           <div className={styles.requestEventsFilterItem}>
             <span className={styles.requestEventsFilterLabel}>
               {t('usage_stats.request_events_filter_auth_index')}
@@ -3148,8 +3296,9 @@ export function RequestEventsDetailsCard({
               <span className={styles.requestEventsNumericFilterTriggerContent}>
                 <IconSlidersHorizontal size={15} aria-hidden="true" />
                 <span className={styles.requestEventsNumericFilterTriggerText}>
-                  {numericAppliedSummary || t('usage_stats.request_events_numeric_filter')}
+                  {numericAppliedSummary || t(workspace ? 'usage_stats.filter_all' : 'usage_stats.request_events_numeric_filter')}
                 </span>
+                {workspace && <IconChevronDown size={14} aria-hidden />}
                 {hasAppliedNumericFilter && (
                   <span className={styles.requestEventsNumericFilterActiveDot} aria-hidden="true" />
                 )}
@@ -3184,6 +3333,12 @@ export function RequestEventsDetailsCard({
             )}
           </div>
         </div>
+        {workspace && executionControls && (
+          <>
+            <strong>{t('execution.filters')}</strong>
+            {executionControls}
+          </>
+        )}
       </div>
 
       {useNumericFilterSheet && (
@@ -3207,10 +3362,42 @@ export function RequestEventsDetailsCard({
         </Sheet>
       )}
 
-      <div className={styles.requestEventsExportStatus}>
-        <span>{t(showMobileActions && !actionsOpen ? 'usage_stats.request_events_count' : 'usage_stats.export_filtered_scope', { count: filteredCount })}</span>
-        {referenceNowMs > 0 && <span>{t('usage_stats.query_as_of', { time: new Date(referenceNowMs).toLocaleString(i18n.language) })}</span>}
-      </div>
+      {workspace ? (
+        <div className={styles.eventTableBar}>
+          <div className={styles.eventCounts}>
+            <strong>{t('usage_stats.request_events_count', { count: filteredCount })}</strong>
+            {referenceNowMs > 0 && <span>{t('usage_stats.query_as_of', { time: new Date(referenceNowMs).toLocaleString(i18n.language) })}</span>}
+          </div>
+          {!mobileWorkspace && analysisButtons}
+          <div className={styles.eventTableTools}>
+            <Select
+              value={cachePreset ? 'cache' : view}
+              options={viewOptions}
+              ariaLabel={t('usage_stats.event_view')}
+              className={styles.eventViewSelect}
+              size="sm"
+              onChange={(value) => {
+                const next = viewOptions.find((option) => option.value === value);
+                if (!next) return;
+                setCachePreset(next.value === 'cache');
+                setCachePresetOverrides({});
+                if (next.value !== 'cache') setSavedView(next.value);
+              }}
+            />
+            {columnSettings}
+            <EventActionMenu label={t('usage_stats.export')} testId="events-export"
+              disabled={filteredRows.length === 0 || exportingRows || loading}>
+              <span>{t('usage_stats.export_filtered_scope', { count: filteredCount })}</span>
+              {exportButtons}
+            </EventActionMenu>
+          </div>
+        </div>
+      ) : (
+        <div className={styles.requestEventsExportStatus}>
+          <span>{t('usage_stats.export_filtered_scope', { count: filteredCount })}</span>
+          {referenceNowMs > 0 && <span>{t('usage_stats.query_as_of', { time: new Date(referenceNowMs).toLocaleString(i18n.language) })}</span>}
+        </div>
+      )}
       {remote.exportState.status !== 'idle' && (
         <div className={styles.requestEventsExportStatus} role={remote.exportState.status === 'error' ? 'alert' : 'status'} aria-live="polite">
           <span>{t('usage_stats.export_progress', { loaded: remote.exportState.loaded, total: remote.exportState.total ?? filteredCount })}</span>
@@ -3236,12 +3423,19 @@ export function RequestEventsDetailsCard({
         </div>
       )}
       {remote.loading && remote.data && <div className={styles.hint} role="status">{t('usage_stats.page_loading', { page: remote.requestedPage + 1 })}</div>}
-      {supportsExecution && !unavailableTier && (
-        <ExecutionInsights session={querySession} range={queryWindow ?? null} filter={remote.appliedFilter}
-          rows={filteredRows} profile={priceProfile} value={executionFilter} onChange={setExecutionFilter} />
+      {!workspace && executionControls && (
+        <details className={styles.eventMetrics}>
+          <summary>{t('execution.filters')} {Object.keys(executionFilter).length || ''}</summary>
+          {executionControls}
+        </details>
       )}
-      {!unavailableTier && (
-        <details className={styles.eventMetrics} open={workspace ? undefined : true}>
+      {supportsExecution && !unavailableTier && (!workspace || analysis === 'compression') && (
+        <ExecutionInsights session={querySession} range={queryWindow ?? null} filter={remote.appliedFilter}
+          rows={filteredRows} profile={priceProfile} />
+      )}
+      {workspace && !unavailableTier && analysis === 'performance' && performanceSummaryGrid}
+      {!workspace && !unavailableTier && (
+        <details className={styles.eventMetrics} open>
           <summary>{t('usage_stats.event_metrics')}</summary>
           {performanceSummaryGrid}
           <div className={styles.requestEventsMeta}>
@@ -3281,10 +3475,12 @@ export function RequestEventsDetailsCard({
             <table className={`${styles.table} ${styles.requestEventsTable}`}>
               <thead>
                 <tr>
+                  {workspace && !columnVisibility.timestamp && <th aria-label={t('usage_stats.request_events_workspace_title')} />}
                   {columnVisibility.timestamp && (
                     <th className={styles.requestEventsTimestamp}>{t('usage_stats.request_events_timestamp')}</th>
                   )}
                   {columnVisibility.model && <th>{t('usage_stats.model_name')}</th>}
+                  {mobileWorkspace && columnVisibility.result && <th>{t('usage_stats.request_events_result')}</th>}
                   {columnVisibility.upstreamModel && (
                     <th title={t('usage_stats.request_events_upstream_model_hint')}>
                       {t('usage_stats.request_events_upstream_model_column')}
@@ -3300,7 +3496,7 @@ export function RequestEventsDetailsCard({
                     <th>{t('usage_stats.request_events_auth_index')}</th>
                   )}
                   {columnVisibility.tier && <th>{t('usage_stats.request_events_tier')}</th>}
-                  {columnVisibility.result && <th>{t('usage_stats.request_events_result')}</th>}
+                  {!mobileWorkspace && columnVisibility.result && <th>{t('usage_stats.request_events_result')}</th>}
                   {columnVisibility.requestKind && <th>{t('execution.request_kind')}</th>}
                   {columnVisibility.inbound && <th>{t('execution.client_transport')}</th>}
                   {columnVisibility.transport && (
@@ -3309,41 +3505,41 @@ export function RequestEventsDetailsCard({
                     </th>
                   )}
                   {columnVisibility.requestSize && (
-                    <th title={t('usage_stats.request_events_request_size_hint')}>
+                    <th className={styles.durationCell} title={t('usage_stats.request_events_request_size_hint')}>
                       {t('usage_stats.request_events_request_size')}
                     </th>
                   )}
                   {columnVisibility.latency && hasLatencyData && (
-                    <th title={latencyHint}>{t('usage_stats.time')}</th>
+                    <th className={styles.durationCell} title={latencyHint}>{t('usage_stats.time')}</th>
                   )}
                   {columnVisibility.ttfb && hasTTFBData && (
-                    <th title={ttfbHint}>{t('usage_stats.request_events_ttfb')}</th>
+                    <th className={styles.durationCell} title={ttfbHint}>{t(eventKeys + 'request_events_ttfb')}</th>
                   )}
                   {columnVisibility.firstContent && (
-                    <th title={firstContentHint}>
+                    <th className={styles.durationCell} title={firstContentHint}>
                       {t('usage_stats.request_events_first_content')}
                     </th>
                   )}
                   {columnVisibility.ttft && (
-                    <th title={ttftHint}>{t('usage_stats.request_events_ttft')}</th>
+                    <th className={styles.durationCell} title={ttftHint}>{t('usage_stats.request_events_ttft')}</th>
                   )}
                   {columnVisibility.ttfa && (
-                    <th title={ttfaHint}>{t('usage_stats.request_events_ttfa')}</th>
+                    <th className={styles.durationCell} title={ttfaHint}>{t('usage_stats.request_events_ttfa')}</th>
                   )}
                   {columnVisibility.outputTps && hasOutputTpsData && (
-                    <th title={outputTpsHint}>{t('usage_stats.request_events_output_tps')}</th>
+                    <th className={styles.durationCell} title={outputTpsHint}>{t(eventKeys + 'request_events_output_tps')}</th>
                   )}
                   {columnVisibility.averageTps && hasAverageTpsData && (
-                    <th title={averageTpsHint}>{t('usage_stats.request_events_average_tps')}</th>
+                    <th className={styles.durationCell} title={averageTpsHint}>{t(eventKeys + 'request_events_average_tps')}</th>
                   )}
                   {columnVisibility.visibleAverageTps && (
-                    <th title={visibleAverageTpsHint}>
+                    <th className={styles.durationCell} title={visibleAverageTpsHint}>
                       {t('usage_stats.request_events_visible_average_tps')}
                     </th>
                   )}
                   {columnVisibility.reasoningRatio && (
-                    <th title={reasoningRatioHint}>
-                      {t('usage_stats.request_events_reasoning_ratio')}
+                    <th className={styles.durationCell} title={reasoningRatioHint}>
+                      {t(eventKeys + 'request_events_reasoning_ratio')}
                     </th>
                   )}
                   {columnVisibility.effort && <th>{t('usage_stats.request_events_effort')}</th>}
@@ -3362,7 +3558,7 @@ export function RequestEventsDetailsCard({
                   )}
                   {columnVisibility.totalOutputTokens && (
                     <th className={styles.requestEventsTokenHeader}>
-                      {t('usage_stats.request_events_total_output_tokens')}
+                      {t(eventKeys + 'request_events_total_output_tokens')}
                     </th>
                   )}
                   {columnVisibility.displayedOutputTokens && (
@@ -3375,7 +3571,7 @@ export function RequestEventsDetailsCard({
                   )}
                   {columnVisibility.reasoningTokens && (
                     <th className={styles.requestEventsTokenHeader}>
-                      {t('usage_stats.reasoning_tokens')}
+                      {t(eventKeys + 'reasoning_tokens')}
                     </th>
                   )}
                   {columnVisibility.cacheReadTokens && (
@@ -3387,24 +3583,24 @@ export function RequestEventsDetailsCard({
                           ? 'cache_analysis.rate_hint' : 'usage_stats.request_events_cache_rate_hint')
                       )}
                     >
-                      {t('usage_stats.cache_read_tokens')}
+                      {t(eventKeys + 'cache_read_tokens')}
                     </th>
                   )}
                   {columnVisibility.cacheWriteTokens && (
                     <th className={styles.requestEventsTokenHeader}>
-                      {t('usage_stats.cache_write_tokens')}
+                      {t(eventKeys + 'cache_write_tokens')}
                     </th>
                   )}
                   {columnVisibility.totalTokens && (
                     <th
                       className={`${styles.requestEventsTokenHeader} ${styles.requestEventsTokenTotal}`}
                     >
-                      {t('usage_stats.total_tokens')}
+                      {t(eventKeys + 'total_tokens')}
                     </th>
                   )}
                   {columnVisibility.cost && (
                     <th className={styles.requestEventsCostHeader}>
-                      {t('usage_stats.request_events_cost_estimate')}
+                      {t(eventKeys + 'request_events_cost_estimate')}
                     </th>
                   )}
                   {columnVisibility.requestLog && (
@@ -3469,11 +3665,50 @@ export function RequestEventsDetailsCard({
                     ? `${inputTokensLabel} · ${longContextLabel}`
                     : undefined;
 
+                  const resultCell = columnVisibility.result && (
+                    <td data-request-result={row.failed ? 'failed' : 'success'}>
+                      <span
+                        data-failure-status={row.failureStatus ?? undefined}
+                        title={
+                          row.failureStatus !== null
+                            ? t('usage_stats.request_events_failure_status', { status: row.failureStatus })
+                            : undefined
+                        }
+                        aria-label={
+                          row.failureStatus !== null
+                            ? `${t('stats.failure')} · ${t('usage_stats.request_events_failure_status', { status: row.failureStatus })}`
+                            : undefined
+                        }
+                        className={row.failed ? styles.requestEventsResultFailed : styles.requestEventsResultSuccess}
+                      >
+                        {row.failed ? (row.failureStatus ?? t('stats.failure')) : t('stats.success')}
+                      </span>
+                      {row.failureReason && (
+                        <span
+                          className={styles.requestEventsFailureReason}
+                          data-failure-reason={row.failureReason}
+                          title={describeFailureReason(row.failureReason, t).title}
+                        >
+                          {describeFailureReason(row.failureReason, t).label}
+                        </span>
+                      )}
+                      {row.largeConnectFailure && (
+                        <span
+                          className={styles.requestEventsResultHint}
+                          data-request-diagnostic="large-request-connect-failure"
+                          title={t('usage_stats.request_events_large_connect_failure_hint')}
+                        >
+                          {t('usage_stats.request_events_large_connect_failure')}
+                        </span>
+                      )}
+                    </td>
+                  );
                   const rowExpanded = expandedRows.has(row.id);
                   return (
                     <Fragment key={row.id}>
                     <tr
                       data-request-row-expanded={rowExpanded}
+                      data-failed={row.failed}
                       data-request-execution={row.requestId}
                       className={rowExpanded ? styles.requestEventsRowExpanded : undefined}
                       onClick={() => {
@@ -3482,18 +3717,33 @@ export function RequestEventsDetailsCard({
                         toggleExpandedRow(row.id);
                       }}
                     >
+                      {workspace && !columnVisibility.timestamp && (
+                        <td className={styles.eventExpandCell}>
+                          <button type="button" className={styles.requestEventsTimeButton}
+                            aria-label={row.timestampLabel} aria-expanded={rowExpanded}
+                            onClick={(event) => { event.stopPropagation(); toggleExpandedRow(row.id); }}>
+                            <IconChevronDown size={14} aria-hidden />
+                          </button>
+                        </td>
+                      )}
                       {columnVisibility.timestamp && (
                         <td title={row.timestamp} className={styles.requestEventsTimestamp}>
                           <button type="button" className={styles.requestEventsTimeButton}
                             aria-expanded={rowExpanded}
                             onClick={(event) => { event.stopPropagation(); toggleExpandedRow(row.id); }}>
-                            {row.timestampLabel}
+                            {workspace && <IconChevronDown size={14} aria-hidden />}
+                            {mobileWorkspace && Number.isFinite(row.timestampMs)
+                              ? <span className={styles.eventMobileTime}>
+                                  <span>{new Date(row.timestampMs).toLocaleTimeString(i18n.language, { hour12: false })}</span>
+                                  <small>{new Date(row.timestampMs).toLocaleDateString(i18n.language)}</small>
+                                </span>
+                              : row.timestampLabel}
                           </button>
                         </td>
                       )}
                       {columnVisibility.model && (
                         <td className={styles.modelCell}>
-                          <span className={styles.requestModel}>{row.model}</span>
+                          <span className={styles.requestModel} title={row.model}>{row.model}</span>
                           {row.requestedModel && row.requestedModel !== row.model && (
                             <span className={styles.upstreamModel}>
                               {t('codex_luna_reserve.requested', { model: row.requestedModel })}
@@ -3515,6 +3765,7 @@ export function RequestEventsDetailsCard({
                             )}
                         </td>
                       )}
+                      {mobileWorkspace && resultCell}
                       {columnVisibility.upstreamModel && (
                         <td
                           className={styles.upstreamModelCell}
@@ -3538,7 +3789,7 @@ export function RequestEventsDetailsCard({
                               {row.upstreamModel}
                             </span>
                           ) : (
-                            <span className={styles.upstreamModelMissing}>-</span>
+                            <span className={styles.upstreamModelMissing}>{emptyValue}</span>
                           )}
                         </td>
                       )}
@@ -3554,7 +3805,9 @@ export function RequestEventsDetailsCard({
                       )}
                       {columnVisibility.source && (
                         <td className={styles.requestEventsSourceCell} title={row.source}>
-                          <span>{row.source}</span>
+                          <span>{workspace && row.source.length > 24
+                            ? row.source.slice(0, 10) + '…' + row.source.slice(-12)
+                            : row.source}</span>
                           {row.sourceType && (
                             <span className={styles.credentialType}>{row.sourceType}</span>
                           )}
@@ -3626,48 +3879,7 @@ export function RequestEventsDetailsCard({
                           </span>
                         </td>
                       )}
-                      {columnVisibility.result && (
-                        <td data-request-result={row.failed ? 'failed' : 'success'}>
-                          <span
-                            data-failure-status={row.failureStatus ?? undefined}
-                            title={
-                              row.failureStatus !== null
-                                ? t('usage_stats.request_events_failure_status', { status: row.failureStatus })
-                                : undefined
-                            }
-                            aria-label={
-                              row.failureStatus !== null
-                                ? `${t('stats.failure')} · ${t('usage_stats.request_events_failure_status', { status: row.failureStatus })}`
-                                : undefined
-                            }
-                            className={
-                              row.failed
-                                ? styles.requestEventsResultFailed
-                                : styles.requestEventsResultSuccess
-                            }
-                          >
-                            {row.failed ? row.failureStatus ?? t('stats.failure') : t('stats.success')}
-                          </span>
-                          {row.failureReason && (
-                            <span
-                              className={styles.requestEventsFailureReason}
-                              data-failure-reason={row.failureReason}
-                              title={describeFailureReason(row.failureReason, t).title}
-                            >
-                              {describeFailureReason(row.failureReason, t).label}
-                            </span>
-                          )}
-                          {row.largeConnectFailure && (
-                            <span
-                              className={styles.requestEventsResultHint}
-                              data-request-diagnostic="large-request-connect-failure"
-                              title={t('usage_stats.request_events_large_connect_failure_hint')}
-                            >
-                              {t('usage_stats.request_events_large_connect_failure')}
-                            </span>
-                          )}
-                        </td>
-                      )}
+                      {!mobileWorkspace && resultCell}
                       {columnVisibility.requestKind && (
                         <td data-request-kind={row.execution?.request_kind}>
                           {row.execution ? t('execution.' + row.execution.request_kind) : '—'}
@@ -3681,7 +3893,7 @@ export function RequestEventsDetailsCard({
                             ? t('usage_stats.request_events_transport_websocket')
                             : row.upstreamTransport === 'http'
                               ? t('usage_stats.request_events_transport_http')
-                              : '-'}
+                              : emptyValue}
                         </td>
                       )}
                       {columnVisibility.requestSize && (
@@ -3699,11 +3911,11 @@ export function RequestEventsDetailsCard({
                         >
                           {row.upstreamRequestBytes !== null
                             ? formatFileSize(row.upstreamRequestBytes)
-                            : '-'}
+                            : emptyValue}
                         </td>
                       )}
                       {columnVisibility.latency && hasLatencyData && (
-                        <td className={styles.durationCell}>{formatDurationMs(row.latencyMs)}</td>
+                        <td className={styles.durationCell}>{displayDuration(row.latencyMs)}</td>
                       )}
                       {columnVisibility.ttfb && hasTTFBData && (
                         <td
@@ -3711,7 +3923,7 @@ export function RequestEventsDetailsCard({
                           data-request-performance="ttfb"
                           data-ttfb-ms={row.ttfbMs ?? undefined}
                         >
-                          {formatDurationMs(row.ttfbMs)}
+                          {displayDuration(row.ttfbMs)}
                         </td>
                       )}
                       {columnVisibility.firstContent && (
@@ -3721,7 +3933,7 @@ export function RequestEventsDetailsCard({
                           data-first-content-ms={row.firstContentMs ?? undefined}
                           title={firstContentHint}
                         >
-                          {formatDurationMs(row.firstContentMs)}
+                          {displayDuration(row.firstContentMs)}
                         </td>
                       )}
                       {columnVisibility.ttft && (
@@ -3731,7 +3943,7 @@ export function RequestEventsDetailsCard({
                           data-ttft-ms={row.ttftMs ?? undefined}
                           title={ttftHint}
                         >
-                          {formatDurationMs(row.ttftMs)}
+                          {displayDuration(row.ttftMs)}
                         </td>
                       )}
                       {columnVisibility.ttfa && (
@@ -3741,7 +3953,7 @@ export function RequestEventsDetailsCard({
                           data-ttfa-ms={row.ttfaMs ?? undefined}
                           title={ttfaHint}
                         >
-                          {formatDurationMs(row.ttfaMs)}
+                          {displayDuration(row.ttfaMs)}
                         </td>
                       )}
                       {columnVisibility.outputTps && hasOutputTpsData && (
@@ -3752,10 +3964,10 @@ export function RequestEventsDetailsCard({
                           title={
                             row.outputTps === null
                               ? outputTpsHint
-                              : `${outputTpsHint} (${row.performanceOutputTokens} tokens / ${formatDurationMs(row.decodeDurationMs)})`
+                              : `${outputTpsHint} (${row.performanceOutputTokens} tokens / ${displayDuration(row.decodeDurationMs)})`
                           }
                         >
-                          {formatPerSecondValue(row.outputTps)}
+                          {displaySpeed(row.outputTps)}
                         </td>
                       )}
                       {columnVisibility.averageTps && hasAverageTpsData && (
@@ -3765,7 +3977,7 @@ export function RequestEventsDetailsCard({
                           data-average-tps={row.averageTps ?? undefined}
                           title={averageTpsHint}
                         >
-                          {formatPerSecondValue(row.averageTps)}
+                          {displaySpeed(row.averageTps)}
                         </td>
                       )}
                       {columnVisibility.visibleAverageTps && (
@@ -3775,7 +3987,7 @@ export function RequestEventsDetailsCard({
                           data-visible-average-tps={row.visibleAverageTps ?? undefined}
                           title={visibleAverageTpsHint}
                         >
-                          {formatPerSecondValue(row.visibleAverageTps)}
+                          {displaySpeed(row.visibleAverageTps)}
                         </td>
                       )}
                       {columnVisibility.reasoningRatio && (
@@ -3785,7 +3997,7 @@ export function RequestEventsDetailsCard({
                           data-reasoning-ratio={row.reasoningRatio ?? undefined}
                           title={reasoningRatioHint}
                         >
-                          {formatReasoningRatioValue(row.reasoningRatio, i18n.language)}
+                          {formatReasoningRatioValue(row.reasoningRatio, i18n.language, workspace ? '—' : '--')}
                         </td>
                       )}
                       {columnVisibility.effort && (
@@ -3808,35 +4020,35 @@ export function RequestEventsDetailsCard({
                           title={inputTokensCellLabel}
                           aria-label={inputTokensCellLabel}
                         >
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.inputTokens === 0}>
                             {row.inputTokens.toLocaleString()}
                           </span>
                         </td>
                       )}
                       {columnVisibility.nonCacheReadInputTokens && (
                         <td className={styles.requestEventsTokenCell}>
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.nonCacheReadInputTokens === 0}>
                             {row.nonCacheReadInputTokens.toLocaleString()}
                           </span>
                         </td>
                       )}
                       {columnVisibility.totalOutputTokens && (
                         <td className={styles.requestEventsTokenCell}>
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.outputTokens === 0}>
                             {row.outputTokens.toLocaleString()}
                           </span>
                         </td>
                       )}
                       {columnVisibility.displayedOutputTokens && (
                         <td className={styles.requestEventsTokenCell}>
-                          <span className={styles.requestEventsTokenValue}>
-                            {row.displayedOutputTokens === null ? '--' : row.displayedOutputTokens.toLocaleString()}
+                          <span className={styles.requestEventsTokenValue} data-zero={row.displayedOutputTokens === 0}>
+                            {row.displayedOutputTokens === null ? (workspace ? '—' : '--') : row.displayedOutputTokens.toLocaleString()}
                           </span>
                         </td>
                       )}
                       {columnVisibility.reasoningTokens && (
                         <td className={styles.requestEventsTokenCell}>
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.reasoningTokens === 0}>
                             {row.reasoningTokens.toLocaleString()}
                           </span>
                         </td>
@@ -3849,7 +4061,7 @@ export function RequestEventsDetailsCard({
                           title={cacheRateCellDescription}
                           aria-label={cacheRateCellDescription}
                         >
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.cacheReadTokens === 0}>
                             {cacheReadTokensLabel}
                             {displayRate !== null && <small className={styles.requestEventsCacheRate}> · {cacheRateLabel}</small>}
                             {cacheAnomalyLabel && (
@@ -3866,7 +4078,7 @@ export function RequestEventsDetailsCard({
                       )}
                       {columnVisibility.cacheWriteTokens && (
                         <td className={styles.requestEventsTokenCell}>
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.cacheWriteTokens === 0}>
                             {cacheWriteTokensLabel}
                           </span>
                         </td>
@@ -3875,7 +4087,7 @@ export function RequestEventsDetailsCard({
                         <td
                           className={`${styles.requestEventsTokenCell} ${styles.requestEventsTokenTotal}`}
                         >
-                          <span className={styles.requestEventsTokenValue}>
+                          <span className={styles.requestEventsTokenValue} data-zero={row.totalTokens === 0}>
                             {row.totalTokens.toLocaleString()}
                           </span>
                         </td>
@@ -3887,14 +4099,15 @@ export function RequestEventsDetailsCard({
                           data-request-cost-tone={row.costTone}
                           title={
                             row.costStatus === 'priced'
-                              ? t('usage_stats.pricing_estimate_notice')
+                              ? t('usage_stats.pricing_estimate_notice') + (workspace && row.costAmount !== null ? ' · $' + row.costAmount : '')
                               : row.costStatus === 'unmatched'
                                 ? t('usage_stats.pricing_unmatched')
                                 : t('usage_stats.pricing_anomaly')
                           }
                         >
                           {row.costAmount === null
-                            ? '--'
+                            ? (workspace ? '—' : '--')
+                            : workspace ? eventCost(row.costAmount, i18n.language)
                             : formatRequestEventCostUsd(row.costAmount, i18n.language)}
                         </td>
                       )}
@@ -3915,14 +4128,14 @@ export function RequestEventsDetailsCard({
                               {t('usage_stats.request_events_request_log_download')}
                             </Button>
                           ) : (
-                            '-'
+                            emptyValue
                           )}
                         </td>
                       )}
                     </tr>
                     {rowExpanded && (
                       <tr className={styles.requestEventsDetailRow}>
-                        <td colSpan={visibleColumnCount}>
+                        <td colSpan={visibleColumnCount + (workspace && !columnVisibility.timestamp ? 1 : 0)}>
                           <div className={styles.cacheExecutionSummary} data-testid="request-cache-summary">
                             <strong>{t('cache_analysis.execution_summary', {
                                 read: cacheFieldSummary(t, cacheObservation?.read),
@@ -3951,6 +4164,12 @@ export function RequestEventsDetailsCard({
                                     ? row.failureStatus ?? t('stats.failure')
                                     : t('stats.success')}
                                 </span>
+                                {workspace && <>
+                                  <span>{row.timestampLabel}</span>
+                                  <span>{row.model}</span>
+                                  <span>{t('usage_stats.request_events_source')} · {row.source}</span>
+                                  <span>{t('usage_stats.request_events_request_key')} · {row.requestIdentityLabel}</span>
+                                </>}
                                 {row.failureReason && (
                                   <span className={styles.requestEventsFailureReason}>
                                     {row.failureReason}
@@ -3975,7 +4194,7 @@ export function RequestEventsDetailsCard({
                               <dd>
                                 {[
                                   ['usage_stats.time', row.latencyMs],
-                                  ['usage_stats.request_events_ttfb', row.ttfbMs],
+                                  [eventKeys + 'request_events_ttfb', row.ttfbMs],
                                   [
                                     'usage_stats.request_events_ttft',
                                     row.ttftMs,
@@ -3989,7 +4208,7 @@ export function RequestEventsDetailsCard({
                                     {t(String(label))}:{' '}
                                     {value === null || value === undefined
                                       ? '—'
-                                      : formatDurationMs(Number(value))}
+                                      : displayDuration(Number(value))}
                                   </span>
                                 ))}
                               </dd>
@@ -3999,15 +4218,18 @@ export function RequestEventsDetailsCard({
                               <dd>
                                 {[
                                   ['usage_stats.request_events_total_input_tokens', inputTokensLabel],
-                                  ['usage_stats.cache_read_tokens', cacheReadTokensLabel],
-                                  ['usage_stats.cache_write_tokens', cacheWriteTokensLabel],
-                                  ['usage_stats.request_events_total_output_tokens', row.outputTokens.toLocaleString()],
-                                  ['usage_stats.reasoning_tokens', row.reasoningTokens.toLocaleString()],
+                                  [eventKeys + 'cache_read_tokens', cacheReadTokensLabel],
+                                  [eventKeys + 'cache_write_tokens', cacheWriteTokensLabel],
+                                  [eventKeys + 'request_events_total_output_tokens', row.outputTokens.toLocaleString()],
+                                  [eventKeys + 'reasoning_tokens', row.reasoningTokens.toLocaleString()],
                                 ].map(([label, value]) => (
                                   <span key={String(label)} className={styles.requestEventsDetailItem}>
                                     {t(label)}: {value}
                                   </span>
                                 ))}
+                                {workspace && row.costAmount !== null && (
+                                  <span>{t(eventKeys + 'request_events_cost_estimate')} · ${row.costAmount.toLocaleString(i18n.language, { maximumSignificantDigits: 9 })}</span>
+                                )}
                               </dd>
                             </div>
                             <div>
@@ -4015,7 +4237,7 @@ export function RequestEventsDetailsCard({
                               <dd>
                                 <span className={styles.requestEventsDetailItem}>
                                   {t('usage_stats.request_events_detail_auth_index')}:{' '}
-                                  {row.authIndex || '—'}
+                                  {row.authIndex === '-' ? '—' : row.authIndex}
                                 </span>
                                 <span className={styles.requestEventsDetailItem}>
                                   {t('usage_stats.request_events_detail_trace_id')}:{' '}

@@ -4651,7 +4651,7 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
     now = datetime.now(timezone.utc)
     details = [
         {
-            "timestamp": (now - timedelta(seconds=index)).isoformat(),
+            "timestamp": (now - timedelta(seconds=index + (7200 if index >= 360 else 0))).isoformat(),
             "tokens": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
             "failed": False,
         }
@@ -4662,6 +4662,9 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
         workspace.route("**/v0/management/usage", lambda route: route.fulfill(
             status=200, content_type="application/json", body=json.dumps(payload)
         ))
+        workspace.add_init_script(
+            "sessionStorage.setItem('cpa-request-event-filters-v1', JSON.stringify({timeRange: 'all'}))"
+        )
         workspace.goto(f"{app_url}?route=events-workspace#/usage/events?range=all", wait_until="domcontentloaded")
         workspace.get_by_role("heading", name="Request details", exact=True).wait_for()
         region = workspace.get_by_role("region", name="Request events table", exact=True)
@@ -4670,12 +4673,35 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
         if region.locator("tbody tr").count() != 100:
             raise AssertionError("The request workspace must render only the first 100 rows")
         assert_request_events_sticky_header(workspace, region)
+        scope = workspace.get_by_test_id("usage-events-workspace")
+        assert scope.get_by_label("Time Range", exact=True).count() == 1
+        assert not scope.get_by_label("Event time range", exact=True).count()
+        scope.get_by_label("Time Range", exact=True).click()
+        workspace.get_by_role("option", name="Last 1 Hour", exact=True).click()
+        scope.get_by_text(re.compile(r"1–100 of 360 requests")).wait_for()
+        scope.get_by_label("Time Range", exact=True).click()
+        workspace.get_by_role("option", name="All Time", exact=True).click()
+        scope.get_by_text(re.compile(r"1–100 of 625 requests")).wait_for()
+        assert not scope.locator("[data-performance-summary], [data-execution-insights]").count()
+        scope.get_by_role("button", name="Performance metrics", exact=True).click()
+        scope.locator("[data-performance-summary]").wait_for()
+        scope.get_by_role("button", name="Compaction stats", exact=True).click()
+        scope.locator("[data-compaction-count]").wait_for()
+        assert not scope.locator("[data-performance-summary]").count()
+        scope.get_by_role("button", name="Compaction stats", exact=True).click()
+        scope.get_by_label("Table view", exact=True).click()
+        workspace.get_by_role("option", name="Full view", exact=True).click()
+        region.get_by_role("columnheader", name="Tier", exact=True).wait_for()
         filters = workspace.get_by_test_id("events-more-filters")
         if filters.get_attribute("aria-expanded") != "false" or workspace.get_by_label("Tier", exact=True).is_visible():
             raise AssertionError("Advanced filters did not start collapsed")
         filters.click()
         workspace.get_by_label("Tier", exact=True).wait_for()
+        kind = scope.locator('[data-execution-filter="request_kind"]')
+        kind.select_option("compaction")
         filters.click()
+        scope.get_by_role("button", name=re.compile("Remove filter")).click()
+        region.locator("tbody tr").nth(99).wait_for()
         region.evaluate("node => { node.scrollLeft = 280; }")
         sticky = region.evaluate("""node => {
             const header = node.querySelector('thead th');
@@ -4695,14 +4721,15 @@ def run_usage_events_workspace_smoke(context: Any, app_url: str) -> None:
         if not workspace.get_by_role("button", name="Next page", exact=True).is_disabled():
             raise AssertionError("The last request page must disable Next page")
         with workspace.expect_download() as pending:
+            workspace.get_by_test_id("events-export").click()
             workspace.get_by_role("button", name="Export filtered JSON", exact=True).click()
         exported = json.loads(Path(pending.value.path()).read_text(encoding="utf-8"))
         if len(exported) != 625:
             raise AssertionError("Request export was incorrectly limited to the current page")
         workspace.set_viewport_size({"width": 390, "height": 844})
-        workspace.get_by_role("button", name="Export and columns").click()
+        workspace.get_by_test_id("events-export").click()
         workspace.get_by_role("button", name="Export filtered JSON", exact=True).wait_for()
-        workspace.get_by_role("button", name="Export and columns").click()
+        workspace.get_by_test_id("events-export").click()
         workspace.get_by_role("button", name="Pricing and backups").click()
         workspace.get_by_role("button", name="Import", exact=True).wait_for()
         metrics = workspace.evaluate("() => ({width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth})")
@@ -5981,10 +6008,11 @@ def run_usage_request_event_clock_smoke(context: Any, app_url: str) -> None:
             ),
         )
         clock_page.goto(
-            f"{app_url}?route=request-events-clock#/usage/events",
+            f"{app_url}?route=request-events-clock#/usage",
             wait_until="domcontentloaded",
         )
-        clock_page.wait_for_function("() => window.location.hash.endsWith('/usage/events')")
+        # Only the inline card has its own rolling range in addition to the overview window.
+        clock_page.get_by_role("button", name="Show details here", exact=True).click()
         card = clock_page.get_by_text("Request Events", exact=True).locator("xpath=../..")
         card.wait_for()
         rows = card.locator("tbody tr")
@@ -5998,7 +6026,7 @@ def run_usage_request_event_clock_smoke(context: Any, app_url: str) -> None:
                 f"Expected {expected} clock-scoped request rows, found {rows.count()}"
             )
 
-        time_range_select = card.get_by_label("Event time range", exact=True)
+        time_range_select = card.get_by_label("Time Range", exact=True)
         wait_for_clock_row_count(9)
         card.get_by_text("follow-page-boundary-model", exact=True).wait_for()
         if card.get_by_text("outside-page-range-model", exact=True).count() != 0:
@@ -6071,8 +6099,12 @@ def run_usage_request_event_column_storage_smoke(context: Any, app_url: str) -> 
             {"current": storage_key, "legacy": legacy_keys},
         )
         storage_page.reload(wait_until="domcontentloaded")
-        card = storage_page.get_by_text("Request Events", exact=True).locator("xpath=../..")
+        card = storage_page.get_by_test_id("usage-events-workspace")
         card.wait_for()
+        card.get_by_role("columnheader", name="Source", exact=True).wait_for()
+        card.get_by_label("Table view", exact=True).click()
+        storage_page.get_by_role("option", name="Full view", exact=True).click()
+        card.get_by_role("columnheader", name="Caller Key", exact=True).wait_for()
         if card.get_by_role("columnheader", name="Source", exact=True).count() != 0:
             raise AssertionError("The formal v3 defaults inherited obsolete v2 Source visibility")
         if card.get_by_role("columnheader", name="Auth Index", exact=True).count() != 0:
@@ -6105,7 +6137,7 @@ def run_usage_request_event_column_storage_smoke(context: Any, app_url: str) -> 
         card.get_by_role("columnheader", name="Source", exact=True).wait_for()
 
         storage_page.reload(wait_until="domcontentloaded")
-        card = storage_page.get_by_text("Request Events", exact=True).locator("xpath=../..")
+        card = storage_page.get_by_test_id("usage-events-workspace")
         card.get_by_role("columnheader", name="Source", exact=True).wait_for()
 
         storage_page.evaluate(
@@ -6147,7 +6179,7 @@ def run_usage_request_event_column_storage_smoke(context: Any, app_url: str) -> 
             storage_key,
         )
         storage_page.reload(wait_until="domcontentloaded")
-        card = storage_page.get_by_text("Request Events", exact=True).locator("xpath=../..")
+        card = storage_page.get_by_test_id("usage-events-workspace")
         card.get_by_role("columnheader", name="Timestamp", exact=True).wait_for()
         storage_page.wait_for_function(
             """key => {
@@ -6175,7 +6207,7 @@ def run_usage_request_event_column_storage_smoke(context: Any, app_url: str) -> 
             {"current": storage_key, "legacy": legacy_keys[1]},
         )
         storage_page.reload(wait_until="domcontentloaded")
-        card = storage_page.get_by_text("Request Events", exact=True).locator("xpath=../..")
+        card = storage_page.get_by_test_id("usage-events-workspace")
         card.wait_for()
         failed_write_state = storage_page.evaluate(
             """({ current, legacy }) => ({
@@ -6191,7 +6223,7 @@ def run_usage_request_event_column_storage_smoke(context: Any, app_url: str) -> 
     finally:
         storage_page.evaluate(
             "keys => keys.forEach((key) => localStorage.removeItem(key))",
-            [storage_key, *legacy_keys],
+            [storage_key, *legacy_keys, "cli-proxy-usage-event-workspace-view"],
         )
         storage_page.close()
 

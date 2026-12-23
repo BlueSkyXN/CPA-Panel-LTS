@@ -17,7 +17,8 @@ import { Button } from '@/components/ui/Button';
 import { Select } from '@/components/ui/Select';
 import { RequestEventsDetailsCard } from '@/components/usage/RequestEventsDetailsCard';
 import { useUsageData } from '@/components/usage/hooks/useUsageData';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { IconChevronLeft, IconRefreshCw } from '@/components/ui/icons';
+import { EventActionMenu } from '@/components/usage/EventActionMenu';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { providersApi } from '@/services/api';
 import { useConfigStore } from '@/stores';
@@ -30,8 +31,6 @@ import styles from './UsagePage.module.scss';
 export function UsageEventsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const isMobile = useMediaQuery('(max-width: 768px)');
-  const [toolsOpen, setToolsOpen] = useState(false);
   const location = useLocation();
   const initialAnalyticsFilters = useMemo(
     () => readAnalyticsNavigationState(location.state),
@@ -145,9 +144,27 @@ export function UsageEventsPage() {
       data-testid="usage-events-workspace"
     >
       <div className={styles.header}>
-        <h1 className={styles.pageTitle}>{t('usage_stats.request_events_workspace_title')}</h1>
+        <div className={styles.eventHeading}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              returnContext
+                ? navigate(`${returnContext.pathname}${returnContext.search}`, {
+                    state: analyticsReturnState(returnContext),
+                  })
+                : navigate('/usage')
+            }
+            title={returnContext ? t('analytics.back_to_dashboard_hint') : undefined}
+          >
+            <IconChevronLeft size={16} aria-hidden />
+            {returnContext ? t('analytics.back_to_dashboard') : t('usage_stats.pricing_back')}
+          </Button>
+          <h1 className={styles.pageTitle}>{t('usage_stats.request_events_workspace_title')}</h1>
+        </div>
         <div className={styles.headerActions}>
           <Select
+            size="sm"
             value={scope.range}
             options={ranges.map((value) => ({ value, label: t(`usage_stats.range_${value}`) }))}
             onChange={(value) =>
@@ -166,57 +183,36 @@ export function UsageEventsPage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() =>
-              returnContext
-                ? navigate(`${returnContext.pathname}${returnContext.search}`, {
-                    state: analyticsReturnState(returnContext),
-                  })
-                : navigate('/usage')
-            }
-            title={returnContext ? t('analytics.back_to_dashboard_hint') : undefined}
-          >
-            {returnContext ? t('analytics.back_to_dashboard') : t('usage_stats.pricing_back')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
             onClick={() => void refresh().catch(() => {})}
             disabled={loading || importing || exporting}
           >
+            <IconRefreshCw size={14} aria-hidden />
             {loading ? t('common.loading') : t('usage_stats.refresh')}
           </Button>
-          {isMobile && (
-            <Button size="sm" variant="ghost" aria-expanded={toolsOpen}
-              onClick={() => setToolsOpen((open) => !open)}>
-              {t('usage_stats.event_tools')} {toolsOpen ? '−' : '+'}
+          <EventActionMenu label={t('usage_stats.event_tools')}>
+            <Button variant="ghost" size="sm" onClick={() => navigate('/usage/pricing')}>
+              {t('usage_stats.pricing_title')}
             </Button>
-          )}
-          {(!isMobile || toolsOpen) && (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => navigate('/usage/pricing')}>
-                {t('usage_stats.pricing_title')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleExport}
-                title={t('usage_stats.export_backup_hint')}
-                loading={exporting}
-                disabled={loading || importing}
-              >
-                {t('usage_stats.export_backup')}
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleImport}
-                loading={importing}
-                disabled={loading || exporting}
-              >
-                {t('usage_stats.import')}
-              </Button>
-            </>
-          )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleExport}
+              title={t('usage_stats.export_backup_hint')}
+              loading={exporting}
+              disabled={loading || importing}
+            >
+              {t('usage_stats.export_backup')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleImport}
+              loading={importing}
+              disabled={loading || exporting}
+            >
+              {t('usage_stats.import')}
+            </Button>
+          </EventActionMenu>
           <input
             ref={importInputRef}
             type="file"

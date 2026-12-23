@@ -49,6 +49,7 @@ def browser_export(browser, app, api, expected_bulk):
         for format in ["JSON", "CSV"]:
             start = len(requests)
             with page.expect_download(timeout=60000) as pending:
+                page.get_by_test_id("events-export").click()
                 page.get_by_role("button", name=f"Export filtered {format}", exact=True).click()
             data = Path(pending.value.path()).read_bytes()
             calls = requests[start:]
