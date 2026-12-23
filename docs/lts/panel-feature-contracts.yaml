@@ -1575,6 +1575,64 @@ features:
       - supportsSiwcBinding
       - use_siwc
 
+  - id: live-requests
+    status: lts-maintained
+    reason: Show active Manager operations, executor attempts, account concurrency and measured progress without mutating requests.
+    panel_files:
+      - src/lts/liveRequests/
+      - src/lts/liveRequests/LiveRequestsPage.tsx
+      - src/lts/liveRequests/LiveSnapshotView.tsx
+      - src/lts/liveRequests/monitor.ts
+      - src/services/api/liveRequests.ts
+      - src/router/MainRoutes.tsx
+      - src/lts/i18n/
+      - docs/lts/advanced-analytics.md
+      - scripts/smoke-live-requests.py
+    routes:
+      - /analytics/live-requests
+    core_endpoints:
+      - /v0/management/live-requests
+    required_markers:
+      - live_requests
+      - active_accounts
+      - first_byte_ms
+      - last_activity_ms
+      - model_fallback
+    validation:
+      - npm run test:live-requests
+      - npm run check:lts
+      - npm run smoke:live-requests
+
+  - id: resource-diagnostics
+    status: lts-maintained
+    reason: Administrators can inspect eligibility without running inference and edit native resource allowlists using the revision of the configuration they reviewed.
+    panel_files:
+      - src/lts/resourceDiagnostics/
+      - src/lts/resourceDiagnostics/ResourceDiagnosticsPage.tsx
+      - src/lts/resourceDiagnostics/ResourceAccessEditor.tsx
+      - src/lts/resourceDiagnostics/ResourceReportView.tsx
+      - src/services/api/resourceDiagnostics.ts
+      - src/services/api/resourceAccess.ts
+      - src/hooks/useUnsavedChangesGuard.ts
+      - scripts/smoke-resource-diagnostics.py
+      - src/lts/i18n/
+      - src/router/MainRoutes.tsx
+      - docs/lts/advanced-analytics.md
+    routes:
+      - /analytics/resources
+    core_endpoints:
+      - /v0/management/resource-diagnostics
+      - /v8/management/config/access/resource-allowlists
+    required_markers:
+      - resource_diagnostics
+      - reauth_required
+      - upstream-api-keys
+      - request_flow
+    validation:
+      - npm run test:resource-diagnostics
+      - npm run check:lts
+      - python3 scripts/smoke-resource-diagnostics.py
+
   - id: cache-request-diagnostics
     status: lts-maintained
     reason: Existing request details distinguish upstream cache reporting from compatibility defaults and expose actual attempts plus bounded current session snapshots.

@@ -57,7 +57,214 @@
     "placeholder": "Leave blank to use the template",
     "reset": "Restore defaults"
   },
+  "live_requests": {
+    "title": "Live requests",
+    "description": "See requests still running on this instance. Pausing stops page updates and leaves requests running.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "refresh": "Refresh",
+    "sampled": "Sampled",
+    "status": {
+      "live": "Updating every 2 seconds",
+      "loading": "Loading requests…",
+      "paused": "Updates paused",
+      "hidden": "Updates paused while hidden",
+      "offline": "Disconnected",
+      "stopped": "Automatic updates stopped"
+    },
+    "scope": "How to read this view",
+    "measurements": "Each row tracks one Core operation across executor attempts. First byte measures time from operation start to the first nonempty stream chunk forwarded by Core. Bytes count forwarded payloads. TTFT and TTFA measure time from the current upstream attempt to the first reasoning and visible answer events respectively. Unobserved times are omitted.",
+    "reasoning": "Time to first reasoning content",
+    "answer": "Time to first visible answer",
+    "error": {
+      "unsupported": "Live requests are unavailable on this instance. Check the Core version and operating mode, then refresh.",
+      "failed": "Could not load live requests. Check the connection and refresh.",
+      "invalid": "Cannot read the snapshot. Check that Core and Panel versions are compatible and refresh."
+    },
+    "metrics": {
+      "total": "In flight",
+      "queued": "Queued",
+      "streaming": "Streaming",
+      "retrying": "Retrying",
+      "active_accounts": "Active accounts"
+    },
+    "partial": "Totals cover all requests. Showing the {{rows}} longest-running requests out of {{total}} and the {{accounts}} busiest accounts out of {{active}}.",
+    "empty": "No requests in flight.",
+    "requests": "Request progress",
+    "concurrency": "Account concurrency",
+    "concurrency_hint": "Counts assigned attempts waiting for a response or receiving stream data.",
+    "no_accounts": "No active assignments.",
+    "columns": {
+      "route": "Model and target",
+      "stage": "Stage and elapsed time",
+      "account": "Account and attempts",
+      "output": "Output and timing"
+    },
+    "operation": {
+      "execute": "Non-streaming",
+      "stream": "Stream",
+      "count": "Count"
+    },
+    "stage": {
+      "selecting": "Selecting account",
+      "queued": "Queued",
+      "waiting": "Waiting for response",
+      "streaming": "Streaming",
+      "retrying": "Retrying"
+    },
+    "start": "Started",
+    "attempts": "Attempts",
+    "account_changed": "Account changed",
+    "model_changed": "Model changed",
+    "model_fallback": "Fallback model used",
+    "unassigned": "No account assigned",
+    "first_byte": "First byte",
+    "last_activity": "Since last output",
+    "observation": {
+      "long": "Long-running request",
+      "quiet": "Long gap in output",
+      "hint": "A note appears when a request has run for at least {{seconds}} seconds and is not currently streaming, or when a stream has gone that long without output. These observations use the current sample and do not establish a fault."
+    },
+    "unknown": "Unknown",
+    "diagnostics": "View diagnostics"
+  },
+  "resource_diagnostics": {
+    "view": {
+      "title": "Resources and routing",
+      "description": "Check which accounts currently qualify for routing on this instance. Diagnostics do not contact providers or predict the selected account.",
+      "diagnostics": "Diagnostics",
+      "access": "Resource access",
+      "key": "Client key",
+      "global": "Global",
+      "global_hint": "The global view ignores client key restrictions. Select a model to inspect accounts and flow rules.",
+      "key_hint": "Authorized accounts may be disabled or cooling down. Flow limits are checked separately. Eligible accounts may also need to sign in again.",
+      "protocol": "Request protocol",
+      "protocols": {
+        "any": "Any protocol",
+        "responses": "OpenAI Responses",
+        "chat": "OpenAI Chat Completions",
+        "messages": "Anthropic Messages",
+        "gemini": "Gemini"
+      },
+      "model": "Model",
+      "model_hint": "Select or enter a model, or leave blank for all",
+      "query": "Inspect",
+      "pending": "Select Inspect to apply your changes.",
+      "back": "Back to models",
+      "unsupported": "Resource diagnostics are unavailable on this instance. Check the Core version and operating mode.",
+      "invalid_query": "Check the model name and filters, then try again.",
+      "invalid_key": "This key is no longer available. Reload the list and choose a key.",
+      "reset_key": "Reload global view",
+      "invalid_report": "Cannot read the diagnostic report. Check that the Core and Panel versions are compatible.",
+      "failed": "Diagnostics failed. Check the connection and refresh.",
+      "accounts": "Registered accounts",
+      "models": "Models",
+      "sampled_at": "Snapshot",
+      "registered": "Registered",
+      "authorized": "Authorized",
+      "eligible": "Eligible",
+      "cooling": "Cooling down",
+      "disabled": "Disabled",
+      "reauth_required": "Sign-in alerts",
+      "unknown": "Unknown",
+      "next_retry_at": "Earliest retry",
+      "unresolved": "Unresolved model",
+      "granted": "Authorized",
+      "denied": "Not authorized",
+      "reauth_hint": "Credential refresh failed. Check whether you need to sign in again.",
+      "target": "Upstream target",
+      "no_targets": "No targets to display.",
+      "request": "Request limits",
+      "attempt": "Attempt limits",
+      "matches": "Matching rules",
+      "blocking": "Blocking rules",
+      "flow": {
+        "unavailable": "No limit data",
+        "disabled": "Disabled",
+        "incomplete": "Insufficient context",
+        "ready": "No current block",
+        "blocked": "Currently blocked"
+      },
+      "reason": {
+        "access_denied": "Resource access denied",
+        "model_policy": "Blocked by model policy",
+        "disabled": "Account disabled",
+        "cooldown": "Cooling down",
+        "unavailable": "Unavailable",
+        "unsupported_protocol": "Unsupported protocol",
+        "unknown": "Eligibility unknown",
+        "unregistered": "No registered models"
+      },
+      "warning": {
+        "dynamic_scheduler": "Dynamic scheduling may change the actual route.",
+        "partial": "The snapshot omits some resources or rules. Counts may be incomplete.",
+        "protocol_unknown": "The protocol alone cannot establish request compatibility.",
+        "auto_unresolved": "The model for auto cannot be determined in advance.",
+        "no_route": "No registered route for this model.",
+        "flow_unavailable": "Flow status is unavailable on this instance.",
+        "unknown": "Core returned a notice this Panel version cannot interpret."
+      },
+      "empty_page": "This page is empty. Return to the previous page.",
+      "no_accounts": "No registered accounts.",
+      "no_models": "No registered models.",
+      "previous": "Previous",
+      "next": "Next",
+      "catalog_hint": "Key numbers follow the configuration order when you load the rules. Reload to see changes to the key list.",
+      "group_by": "View by",
+      "by_model": "By model",
+      "by_account": "By account",
+      "account_list": "Accounts",
+      "registered_models": "Registered models",
+      "authorized_models": "Authorized models",
+      "eligible_models": "Eligible models",
+      "global_accounts_hint": "The global view ignores client key restrictions and includes disabled accounts and accounts without registered models.",
+      "empty_accounts": "No accounts found."
+    },
+    "editor": {
+      "title": "Resource access",
+      "hint": "Unlisted resources are shared. A client key must pass every matching rule. These rules apply to standalone Core instances.",
+      "reload": "Reload",
+      "models": "Model",
+      "auth-files": "Auth file",
+      "upstream-api-keys": "Upstream credential",
+      "models_placeholder": "Public name or upstream model ID",
+      "models_partial": "Model suggestions may be incomplete. You can enter the exact model ID.",
+      "auth-files_placeholder": "File name, e.g. team.json",
+      "upstream-api-keys_placeholder": "Enter the credential-id only. Never paste an API key.",
+      "models_invalid": "Enter an exact model name without wildcards or control characters.",
+      "auth-files_invalid": "Use a .json file name without directories or wildcards.",
+      "upstream-api-keys_invalid": "Use 1–64 letters (A–Z), digits, dots, underscores or hyphens. Start with a letter or digit.",
+      "duplicate": "This resource already has a rule. Edit it below.",
+      "empty": "No rules yet. All resources are shared.",
+      "add": "Add rule",
+      "allow": "Selected keys only",
+      "deny": "Deny all",
+      "shared": "Shared",
+      "allowed": "Allowed keys · {{total}}",
+      "incomplete": "Choose keys",
+      "unknown": "Unlisted reference · {{id}}…",
+      "choose_keys": "Select a client key or explicitly choose “Deny all” or “Shared”.",
+      "no_keys": "No client keys are listed. Existing references are retained.",
+      "search": "Find a client key",
+      "remove_hint": "Saving removes this rule. Other matching rules still apply.",
+      "deny_hint": "Saving blocks every client key from using this resource.",
+      "save": "Review changes",
+      "review": "Confirm access changes",
+      "cancel": "Discard changes",
+      "discard": "Reloading discards the current draft. Continue?",
+      "dirty": "Unsaved changes",
+      "saved": "Rules saved and verified.",
+      "conflict": "The configuration changed. Your draft is still here. Review it before reloading the latest rules.",
+      "directory_partial": "Only part of the client key or upstream credential list is shown. Existing references are preserved. Edit the YAML configuration to grant access to an unlisted key.",
+      "load_error": "Could not load complete rules with a valid ETag. Check Core and the connection, then reload.",
+      "unsupported": "This Core does not expose the resource configuration endpoint.",
+      "invalid": "Core rejected the rules. Check standalone mode, resource names and the configured credential-id values.",
+      "unverified": "Core accepted the write, but verification failed. Reload the rules to check the result.",
+      "save_error": "Save could not be confirmed. Check the connection and reload the rules before retrying."
+    }
+  },
   "analytics": {
+    "resources": "Resources and routing",
     "capacity_error": "The selected range exceeds the exact-analysis capacity. Narrow the time range or filters; no samples were omitted.",
     "snapshot_expired": "The query snapshot has expired. Refresh to create a new snapshot.",
     "busy_error": "Core is processing other analyses. Try again shortly.",
@@ -783,23 +990,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "Try one request after cooldown",
-      "description": "Requires session affinity and a stable session ID. After cooldown, admit one request for this credential and model. Resume normal routing on success."
+      "description": "This recovery policy works independently of Luna Reserve. With session affinity and a stable session ID, Core tries one request on the same credential and model after cooldown. Success restores normal routing."
     },
     "enable": {
       "title": "Allow Luna Reserve",
-      "description": "Allow direct requests for gpt-reserve on eligible personal Plus and Pro accounts. Core checks ordinary and Reserve quota at request time."
+      "description": "Request gpt-reserve directly with local ChatGPT OAuth credentials for personal Plus or Pro accounts. Home dispatch, upstream API keys, SIWC and custom upstream URLs are excluded. Core checks the account and quota before dispatch."
     },
     "auto": {
       "title": "Fall back when ordinary quota runs out",
-      "description": "Try gpt-reserve last after all eligible credentials for the original model reach their usage limits and other fallback models fail to deliver. Streams stay on the same model after output starts."
+      "description": "When all eligible credentials for the original model are cooling down because ordinary quota ran out, Core tries gpt-reserve after other retries and fallbacks. This works independently of model-fallback.enabled. Switching stops once output begins."
     },
     "status": {
       "standby": "Ordinary quota available",
       "available": "Reserve available, subject to a check at dispatch",
       "exhausted": "Reserve exhausted",
-      "unknown": "Availability unconfirmed"
+      "unknown": "Reserve availability unconfirmed",
+      "expired": "Quota window expired. Refresh quota."
     },
-    "requested": "Requested model {{model}}"
+    "requested": "Requested model {{model}}",
+    "mode": {
+      "off": "Configured mode is off",
+      "manual": "Manual requests only",
+      "auto": "Manual requests and automatic fallback",
+      "retained": "The automatic fallback setting is retained and stays inactive until you enable Luna Reserve again."
+    },
+    "snapshot": "Quota snapshot {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve checks",
+      "hint": "Quota checks do not count as inference usage. Check outbound attempts to confirm dispatch.",
+      "elapsed": "Check time {{ms}} ms",
+      "probe_status": "Quota probe HTTP {{status}}",
+      "mode": {
+        "manual": "Manual request",
+        "auto": "Automatic fallback"
+      },
+      "source": {
+        "probe": "New probe",
+        "cache": "Cached result",
+        "shared": "Waited for a shared probe",
+        "local": "Local decision"
+      },
+      "result": {
+        "eligible": "Eligible",
+        "ineligible": "Ineligible",
+        "probe_error": "Probe failed, eligibility unknown",
+        "inconclusive": "Inconclusive",
+        "blocked": "Blocked locally"
+      },
+      "reason": {
+        "invalid_response": "Invalid quota response",
+        "missing_identity": "Missing account or user ID",
+        "identity_mismatch": "Account or user mismatch",
+        "missing_plan": "Plan not reported",
+        "plan": "Unsupported plan",
+        "missing_ordinary_limit": "Ordinary quota status missing",
+        "ordinary_conflict": "Conflicting ordinary quota data",
+        "ordinary_available": "Ordinary quota still available",
+        "missing_offer": "Reserve offer information missing",
+        "no_offer": "Luna Reserve not offered",
+        "missing_limits": "Additional quota list missing",
+        "reserve_conflict": "Conflicting Reserve quota data",
+        "no_reserve_bucket": "No separate Reserve quota",
+        "missing_reserve_limit": "Reserve quota status missing",
+        "expired_window": "Quota window expired",
+        "reserve_exhausted": "Reserve exhausted",
+        "executor_policy": "Executor policy prevented the probe",
+        "response_too_large": "Probe response too large",
+        "timeout": "Quota probe timed out",
+        "http_status": "Unexpected quota service status",
+        "transport": "Could not reach the quota service or read its response",
+        "policy": "Disabled by current policy",
+        "credential_changed": "Credential changed or no longer eligible",
+        "cooldown": "Reserve unavailable for this credential",
+        "canceled": "Request cancelled",
+        "invalidated": "Check result invalidated",
+        "request_policy": "Request policy prevented the probe",
+        "auth_not_found": "No matching credential",
+        "auth_unavailable": "No available credential",
+        "model_cooldown": "Model still in cooldown",
+        "resource_access_denied": "This API key cannot use the fallback target",
+        "continuity_observation_pending": "Waiting for a quota recovery check",
+        "trigger_not_matched": "The original failure does not trigger Reserve",
+        "pool_not_exhausted": "Ordinary quota exhaustion is unconfirmed for the eligible credentials",
+        "reasoning_continuity": "Session or reasoning state prevents switching models",
+        "probe_budget": "The automatic Reserve check reached its time limit",
+        "probe_capacity": "No quota check slot became available in time"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM search context correction",

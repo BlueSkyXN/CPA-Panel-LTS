@@ -9,7 +9,9 @@ export function AnalyticsLayout({ children }: { children: ReactNode }) {
   const supported = useAuthStore((state) => state.flowSupportKnown && state.supportsFlowControl);
   const pages = [
     { path: '/analytics/observability', label: 'analytics.observability' },
+    { path: '/analytics/live-requests', label: 'live_requests.title' },
     { path: '/analytics/cache', label: 'cache_analysis.title' },
+    { path: '/analytics/resources', label: 'analytics.resources' },
     ...(supported
       ? [
           { path: '/analytics/flow', label: 'analytics.flow_dashboard' },

@@ -45,6 +45,7 @@ const READ_ONLY_USAGE_POSTS = new Set([
   '/usage/query/analytics',
   '/usage/query/export',
   '/cache-diagnostics/session',
+  '/resource-diagnostics',
   '/flow-control/preview',
   '/flow-control/migration-preview',
   '/proxy-url/test',

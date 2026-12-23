@@ -51,8 +51,11 @@ const serializeApiKeyEntry = (entry: ApiKeyEntry) => {
   return payload;
 };
 
-const serializeRuntimePolicy = (config: ProviderRuntimePolicy) => {
+const serializeRuntimePolicy = (config: ProviderRuntimePolicy, family?: ProviderFamily) => {
   const payload: Record<string, unknown> = {};
+  if (family === 'vertex' && config.streamFunctionCallArguments !== undefined) {
+    payload['stream-function-call-arguments'] = config.streamFunctionCallArguments;
+  }
   if (config.requestRetry !== undefined) payload['request-retry'] = config.requestRetry;
   if (config.requestScopedErrors !== undefined) {
     payload['request-scoped-errors'] = config.requestScopedErrors.map((rule) => ({
@@ -73,7 +76,7 @@ const applyPolicyIntent = (
   after: Record<string, unknown>
 ) => {
   if (!config.inheritFields) return;
-  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures'] as const) {
+  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures', 'stream-function-call-arguments'] as const) {
     if (config.inheritFields.includes(field)) {
       if (raw[field] === null) next[field] = null;
       else delete next[field];
@@ -159,7 +162,7 @@ const serializeVertexModelAliases = (models?: ModelAlias[]) =>
 const serializeVertexKey = (config: ProviderKeyConfig) => {
   const payload: Record<string, unknown> = {
     'api-key': config.apiKey,
-    ...serializeRuntimePolicy(config),
+    ...serializeRuntimePolicy(config, 'vertex'),
   };
   if (config.disableCooling !== undefined) payload['disable-cooling'] = config.disableCooling;
   if (config.priority !== undefined) payload.priority = config.priority;
@@ -509,6 +512,10 @@ const updateKey = async (
   const serialize = keySerializer(family);
   const before = serialize(original);
   const after = serialize(config);
+  // Omission is a partial edit. Only inheritFields can clear a Vertex override.
+  if (family === 'vertex' && config.streamFunctionCallArguments === undefined) {
+    delete before['stream-function-call-arguments'];
+  }
   if (!equal(before['base-url'], after['base-url'])) {
     throw new Error(
       i18n.t('providersPage.configGroup.editRequired', {
@@ -590,10 +597,10 @@ export const providersApi = {
     assertConnection();
     const index = locateProviderGroup(groups, { ...source, keyIndex: undefined });
     const group = groups[index];
-    const before = serializeRuntimePolicy(normalizeRuntimePolicy(group));
+    const before = serializeRuntimePolicy(normalizeRuntimePolicy(group), family);
     if (typeof group['disable-cooling'] === 'boolean')
       before['disable-cooling'] = group['disable-cooling'];
-    const after = { ...before, ...serializeRuntimePolicy(changes) };
+    const after = { ...before, ...serializeRuntimePolicy(changes, family) };
     if (changes.disableCooling !== undefined) after['disable-cooling'] = changes.disableCooling;
     if (family === 'gemini' || family === 'interactions') {
       if (typeof group['allow-vertex-signatures'] === 'boolean') before['allow-vertex-signatures'] = group['allow-vertex-signatures'];

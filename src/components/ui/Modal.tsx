@@ -157,10 +157,14 @@ export function Modal({
   }, [getFocusableElements, open]);
 
   useEffect(() => {
-    if (open || isVisible) return;
-    previouslyFocusedRef.current?.focus();
-    previouslyFocusedRef.current = null;
-  }, [isVisible, open]);
+    if (!shouldLockScroll) return;
+    // 确认框有时会直接卸载，关闭动画结束与卸载都要归还焦点。
+    return () => {
+      const trigger = previouslyFocusedRef.current;
+      previouslyFocusedRef.current = null;
+      if (trigger?.isConnected && document.activeElement === document.body) trigger.focus();
+    };
+  }, [shouldLockScroll]);
 
   useEffect(() => {
     if (!open) return;

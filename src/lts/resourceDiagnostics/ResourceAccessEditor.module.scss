@@ -1,0 +1,155 @@
+.card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+
+  :global(.btn) {
+    white-space: normal;
+    height: auto;
+    max-width: 100%;
+  }
+}
+
+@media (any-pointer: coarse) {
+  .card :global(.btn),
+  .controls input:not([type='checkbox']),
+  .choices label {
+    min-height: 44px;
+  }
+}
+
+.editor,
+.controls,
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.controls {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.hint,
+.warning {
+  line-height: 1.55;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.warning {
+  color: var(--error-color);
+}
+
+.actions,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+
+  :global(.form-group) {
+    margin: 0;
+    min-width: 0;
+  }
+  > button {
+    margin-top: 26px;
+  }
+}
+
+.row {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  background: transparent;
+  padding: 12px 14px;
+  border: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  strong {
+    color: var(--text-primary);
+  }
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--bg-secondary);
+    border-radius: inherit;
+  }
+}
+
+.body {
+  padding: 14px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(178px, 100%), 1fr));
+  gap: 12px;
+  max-height: 230px;
+  overflow: auto;
+  padding: 4px;
+}
+
+.footer {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  span.hint {
+    margin-inline-end: auto;
+  }
+}
+
+@media (max-width: 620px) {
+  .add {
+    grid-template-columns: minmax(0, 1fr);
+    > button {
+      margin-top: 0;
+    }
+  }
+  .summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    span:nth-child(2) {
+      grid-area: 2 / 1;
+      font-size: 13px;
+    }
+    span:last-child {
+      grid-area: 1 / 2 / 3 / 3;
+    }
+  }
+}
+
+.preview {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.6;
+}

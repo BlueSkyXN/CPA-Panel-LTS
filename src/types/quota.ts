@@ -469,10 +469,12 @@ export interface CodexAnalyticsState {
   fallbackReason?: string | null;
 }
 
-export type CodexReserveStatus = 'standby' | 'available' | 'exhausted' | 'unknown';
+export type CodexReserveStatus = 'standby' | 'available' | 'exhausted' | 'unknown' | 'expired';
 
 export interface CodexQuotaState {
   reserveStatus?: CodexReserveStatus | null;
+  reserveExpiresAt?: number;
+  snapshotAt?: number;
   status: 'idle' | 'loading' | 'success' | 'error';
   windows: CodexQuotaWindow[];
   planType?: string | null;

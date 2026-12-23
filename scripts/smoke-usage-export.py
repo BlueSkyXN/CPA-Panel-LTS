@@ -48,6 +48,10 @@ class ExportState(mock.MockCoreState):
                        "tokens": {"input_tokens": 10, "output_tokens": 5, "reasoning_tokens": 0,
                                   "cached_tokens": 0, "total_tokens": 15}},
         } for i in range(450)]
+        # 在第二个导出批次验证原请求、派发和上游返回的三个模型。
+        self.session["models"].append("gpt-reserve")
+        self.items[320]["model"] = "gpt-reserve"
+        self.items[320]["detail"].update(alias="gpt-source", upstream_model="gpt-upstream")
         self.scenario = "normal"
         self.calls = []
         self.paths = []
@@ -203,6 +207,17 @@ def run(app_url, api_url, state):
             assert [q["cursor"] for q in calls] == ["", "200", "200", "200", "200", "400"]
             assert all(q["bound"] == state.session["bound"] and q["include_options"] is False for q in calls)
             checks.append("450 records exported from page 2 after bounded retry and checkpoint resume")
+
+            assert payload[0]["requested_model"] is None
+            expected = ("gpt-source", "gpt-reserve", "gpt-upstream")
+            columns = ("requested_model", "model", "upstream_model")
+            assert tuple(payload[320][key] for key in columns) == expected
+            with page.expect_download() as pending:
+                export("CSV")
+            rows = list(csv.DictReader(io.StringIO(Path(pending.value.path()).read_text(encoding="utf-8-sig"))))
+            assert rows[0]["requested_model"] == ""
+            assert tuple(rows[320][key] for key in columns) == expected
+            checks.append("paged exports retain all three model names and leave legacy alias fields empty")
 
             selected("export-model-a")
             state.reset("normal")

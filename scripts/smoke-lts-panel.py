@@ -98,6 +98,7 @@ class MockCoreState:
         # v8 config revision: every accepted config write advances it (Core: sha256 ETag).
         self.config_revision = 1
         self.config_write_checks: list[tuple[str, str, str, int]] = []
+        self.vertex_groups: list[dict[str, Any]] | None = None
         self.plugin_config: dict[str, Any] = {
             "priority": 7,
             "label": "original-label",
@@ -293,6 +294,7 @@ def build_config_payload(
             {
                 "api-key": "vertex-key-1",
                 "base-url": "https://vertex.example.test",
+                "stream-function-call-arguments": "off",
                 "models": [{"name": "vertex-model", "alias": "vertex-alias"}],
             }
         ],
@@ -474,6 +476,8 @@ def build_usage_payload() -> dict[str, Any]:
             "ttft_ms": 80,
             "ttfa_ms": 95,
             "trace_id": "smoke-trace-1",
+            "alias": "requested-fixture",
+            "upstream_model": "upstream-fixture",
             "size_version": 1,
             "upstream_transport": "websocket",
             "upstream_request_bytes": 900000,
@@ -937,7 +941,7 @@ def build_codex_quota_usage_payload() -> dict[str, Any]:
         "additional_rate_limits": [{
             "limit_name": "gpt-reserve",
             "metered_feature": "base_model_inference",
-            "rate_limit": {"allowed": False, "limit_reached": False},
+            "rate_limit": {"allowed": True, "limit_reached": False, "primary_window": {"reset_at": 1}},
         }],
         "rate_limit": {
             "allowed": True,
@@ -1230,6 +1234,8 @@ class MockCoreHandler(BaseHTTPRequestHandler):
         payload["plugins"]["configs"] = {
             "mock-plugin": {"enabled": self.state.plugin_enabled, **self.state.plugin_config}
         }
+        if self.state.vertex_groups is not None:
+            payload["api-keys"]["vertex"] = self.state.vertex_groups
         return payload
 
     def do_GET(self) -> None:
@@ -1548,6 +1554,8 @@ class MockCoreHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == f"{V8_MANAGEMENT}/config.yaml":
             self.state.save_config_yaml(body)
+        elif parsed.path == f"{V8_MANAGEMENT}/config/api-keys/vertex":
+            self.state.vertex_groups = json.loads(body)
         elif parsed.path.startswith(f"{V8_MANAGEMENT}/config/plugins/configs/mock-plugin"):
             try:
                 payload = json.loads(body) if body.strip() else None
@@ -2448,6 +2456,53 @@ def assert_config_yaml_roundtrip(state: MockCoreState) -> None:
         )
 
 
+def run_vertex_stream_args_smoke(page: Any, state: MockCoreState) -> None:
+    from playwright.sync_api import expect
+
+    path = "/v8/management/config/api-keys/vertex"
+    field = "stream-function-call-arguments"
+    page.get_by_role("button", name=re.compile(r"^Vertex\b")).click()
+    page.get_by_role("heading", name="Vertex", exact=True).wait_for()
+
+    def reject_write(route: Any) -> None:
+        if route.request.method != "PUT":
+            route.continue_()
+            return
+        route.fulfill(status=412, json={"error": "config_revision_conflict"})
+
+    for group, initial, choice in [(False, "Disallow", "Inherit"), (True, "Inherit", "Allow")]:
+        page.get_by_role("button", name="Edit", exact=True).first.click()
+        if group:
+            page.get_by_role("button", name="Edit configuration group", exact=True).click()
+        sheet = page.get_by_role("dialog").last
+        sheet.locator("summary", has_text="Advanced runtime policy").click()
+        control = sheet.get_by_role("button", name="Stream function call argument deltas")
+        expect(control).to_have_text(initial)
+        control.click()
+        page.get_by_role("option", name=choice, exact=True).click()
+
+        def save() -> None:
+            sheet.get_by_role("button", name="Save", exact=True).click()
+            if group:
+                page.get_by_role("dialog", name="Apply group-wide changes?").get_by_role(
+                    "button", name="Save"
+                ).click()
+
+        page.route(f"**{path}", reject_write)
+        try:
+            save()
+            sheet.get_by_text("config_revision_conflict", exact=True).wait_for()
+            expect(control).to_have_text(choice)
+        finally:
+            page.unroute(f"**{path}", reject_write)
+        save()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        if not state.vertex_groups or field in state.vertex_groups[0]["keys"][0]:
+            raise AssertionError("Vertex key did not resume inheritance after retry")
+        if state.vertex_groups[0].get(field) is not (True if group else None):
+            raise AssertionError("Vertex group default changed at the wrong scope")
+
+
 def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
     page.goto(f"{app_url}?route=plugin-config-patch#/plugins", wait_until="domcontentloaded")
     page.wait_for_function("() => window.location.hash.endsWith('/plugins')")
@@ -2900,7 +2955,8 @@ def run_quota_runtime_smoke(page: Any, app_url: str, state: MockCoreState) -> No
         codex_card.get_by_role("button", name="Click here to refresh quota").click()
     codex_card.get_by_text("Plus", exact=True).wait_for()
     codex_card.get_by_text("Luna Reserve", exact=True).wait_for()
-    codex_card.get_by_text("Ordinary quota available", exact=True).wait_for()
+    codex_card.get_by_text("Quota window expired. Refresh quota.", exact=True).wait_for()
+    codex_card.locator("time[datetime]").filter(has_text="Quota snapshot").wait_for()
     codex_card.get_by_text("Manual resets", exact=False).wait_for()
     codex_card.get_by_text("2", exact=True).first.wait_for()
     codex_card.get_by_text("Reset expires", exact=False).wait_for()
@@ -5079,6 +5135,9 @@ def run_usage_service_tier_smoke(page: Any) -> None:
         csv_rows = list(csv.DictReader(csv_file))
     if any(column.startswith("thinking_") for column in csv_rows[0]):
         raise AssertionError("Request-event CSV must not export legacy thinking fields")
+    assert csv_rows[0]["requested_model"] == "requested-fixture"
+    assert csv_rows[0]["upstream_model"] == "upstream-fixture"
+    assert csv_rows[1]["requested_model"] == ""
     required_timing_columns = {
         "timing_version",
         "first_content_ms",
@@ -5186,6 +5245,10 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     json_rows = json.loads(Path(json_path).read_text(encoding="utf-8"))
     if any("thinking" in row for row in json_rows):
         raise AssertionError("Request-event JSON must not export legacy thinking data")
+    assert json_rows[0]["requested_model"] == "requested-fixture"
+    assert json_rows[0]["upstream_model"] == "upstream-fixture"
+    assert json_rows[0]["model"] == csv_rows[0]["model"]
+    assert json_rows[1]["requested_model"] is None
     if not required_timing_columns.issubset(json_rows[0]):
         raise AssertionError(
             "Request-event JSON did not export canonical timing/performance columns: "
@@ -7103,11 +7166,14 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
                 page.get_by_label("Disable").first.evaluate("(element) => element.click()")
             page.wait_for_timeout(500)
 
+            run_vertex_stream_args_smoke(page, state)
             page.get_by_role("button", name=re.compile(r"Codex", re.I)).click()
             page.get_by_role("heading", name="Codex").wait_for()
             page.get_by_role("button", name=re.compile(r"^New$", re.I)).first.click()
             sheet = page.get_by_role("dialog").last
             sheet.get_by_role("textbox", name="API key").fill("codex-smoke-new")
+            if sheet.locator('[id$="-stream-args"]').count():
+                raise AssertionError("Codex form exposed the Vertex streaming option")
             animation = sheet.evaluate("node => getComputedStyle(node).animationName")
             if 'sheet-slide-in' not in animation:
                 raise AssertionError(f'Sheet entrance animation is missing: {animation}')
@@ -7635,6 +7701,7 @@ def run_browser_smoke(app_url: str, api_url: str, state: MockCoreState, headed: 
         raise AssertionError("No v8 config writes were observed")
     for provider_path in [
         "/v8/management/config/api-keys/gemini",
+        "/v8/management/config/api-keys/vertex",
         "/v8/management/config/api-keys/codex",
         "/v8/management/config/api-keys/xai",
         "/v8/management/config/api-keys/claude",

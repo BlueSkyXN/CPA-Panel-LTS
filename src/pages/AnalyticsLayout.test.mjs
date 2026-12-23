@@ -29,6 +29,8 @@ test('observability remains reachable before or without Flow support', () => {
     setSupport({ flowSupportKnown: known, supportsFlowControl: false });
     const html = render();
     assert.ok(html.includes('href="/analytics/observability"'));
+    assert.ok(html.includes('href="/analytics/live-requests"'));
+    assert.ok(html.includes('href="/analytics/resources"'));
     assert.ok(!html.includes('href="/analytics/flow"'));
     assert.ok(!html.includes('href="/analytics/flow/config"'));
     assert.ok(html.includes('Synthetic child'));

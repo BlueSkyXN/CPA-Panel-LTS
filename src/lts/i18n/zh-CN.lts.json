@@ -57,7 +57,214 @@
     "placeholder": "留空时使用模板内容",
     "reset": "恢复默认"
   },
+  "live_requests": {
+    "title": "实时请求",
+    "description": "查看当前实例中尚未结束的请求。暂停只停止刷新页面，不影响请求执行。",
+    "pause": "暂停",
+    "resume": "继续刷新",
+    "refresh": "刷新",
+    "sampled": "采样时间",
+    "status": {
+      "live": "约每 2 秒刷新",
+      "loading": "正在读取请求…",
+      "paused": "已暂停刷新",
+      "hidden": "页面不可见，已暂停刷新",
+      "offline": "实例连接已断开",
+      "stopped": "自动刷新已停止"
+    },
+    "scope": "统计口径",
+    "measurements": "每行跟踪一次 Core 操作，尝试次数按执行器调用计。首包耗时从操作开始算到 Core 转发首个非空流式数据块，字节数按转发的数据块累计。TTFT 和 TTFA 从本次上游尝试开始计时，分别记录首次推理内容和首次可见回答。只显示已测得的时间。",
+    "reasoning": "首次推理内容",
+    "answer": "首次可见回答",
+    "error": {
+      "unsupported": "此实例未提供实时请求。请检查 Core 版本和运行模式后刷新。",
+      "failed": "读取实时请求失败。请检查连接后刷新。",
+      "invalid": "无法读取这份快照。请检查 Core 与面板版本是否兼容，然后刷新。"
+    },
+    "metrics": {
+      "total": "进行中",
+      "queued": "排队中",
+      "streaming": "流式输出中",
+      "retrying": "重试中",
+      "active_accounts": "活跃账号"
+    },
+    "partial": "汇总涵盖全部请求。列表显示耗时最长的 {{rows}} / {{total}} 个请求和并发最高的 {{accounts}} / {{active}} 个账号。",
+    "empty": "当前没有进行中的请求。",
+    "requests": "请求进度",
+    "concurrency": "账号并发",
+    "concurrency_hint": "只统计已分配给账号、正在等待响应或接收流式输出的执行尝试。",
+    "no_accounts": "当前无账号占用。",
+    "columns": {
+      "route": "请求模型与上游目标",
+      "stage": "阶段与总耗时",
+      "account": "账号与尝试",
+      "output": "输出与计时"
+    },
+    "operation": {
+      "execute": "非流式",
+      "stream": "流式",
+      "count": "计数"
+    },
+    "stage": {
+      "selecting": "选择账号",
+      "queued": "排队中",
+      "waiting": "等待响应",
+      "streaming": "流式输出中",
+      "retrying": "重试中"
+    },
+    "start": "开始",
+    "attempts": "尝试次数",
+    "account_changed": "已切换账号",
+    "model_changed": "已切换模型",
+    "model_fallback": "已回退到备用模型",
+    "unassigned": "尚未分配账号",
+    "first_byte": "首包耗时",
+    "last_activity": "距上次输出",
+    "observation": {
+      "long": "总耗时较长",
+      "quiet": "较长时间无输出",
+      "hint": "当前未处于流式输出阶段的请求总耗时达到 {{seconds}} 秒，或流式输出间隔达到该时长时会显示提示。提示仅依据当前采样，不能据此判定故障。"
+    },
+    "unknown": "未知",
+    "diagnostics": "查看诊断"
+  },
+  "resource_diagnostics": {
+    "view": {
+      "title": "资源与路由",
+      "description": "查看当前实例中有哪些账号符合路由条件。诊断不调用上游，也不预测最终选中的账号。",
+      "diagnostics": "诊断",
+      "access": "资源权限",
+      "key": "客户端 Key",
+      "global": "总体",
+      "global_hint": "总体视图忽略客户端 Key 的权限限制。选择模型可查看账号和流控规则。",
+      "key_hint": "获授权的账号仍可能冷却或停用。流控单独检查，重新认证提醒可与可用状态并存。",
+      "protocol": "入口协议",
+      "protocols": {
+        "any": "不限协议",
+        "responses": "OpenAI Responses",
+        "chat": "OpenAI Chat Completions",
+        "messages": "Anthropic Messages",
+        "gemini": "Gemini"
+      },
+      "model": "模型",
+      "model_hint": "选择或输入模型，留空查看全部",
+      "query": "查询",
+      "pending": "点击查询，查看新条件下的结果。",
+      "back": "返回模型列表",
+      "unsupported": "当前实例未提供资源诊断。请检查 Core 版本及运行模式。",
+      "invalid_query": "请检查模型名称和查询条件后重试。",
+      "invalid_key": "所选 Key 已失效。请重新加载列表并选择 Key。",
+      "reset_key": "返回总体并刷新",
+      "invalid_report": "无法读取此诊断结果。请检查 Core 和面板的版本是否兼容。",
+      "failed": "诊断失败。请检查实例连接后刷新。",
+      "accounts": "关联账号",
+      "models": "模型列表",
+      "sampled_at": "快照时间",
+      "registered": "注册账号",
+      "authorized": "已授权",
+      "eligible": "符合条件",
+      "cooling": "冷却中",
+      "disabled": "已停用",
+      "reauth_required": "重新认证提醒",
+      "unknown": "状态未知",
+      "next_retry_at": "最早重试时间",
+      "unresolved": "未解析到模型",
+      "granted": "已授权",
+      "denied": "未授权",
+      "reauth_hint": "凭据刷新失败，请检查是否需要重新认证。",
+      "target": "上游目标",
+      "no_targets": "暂无可显示的目标。",
+      "request": "请求流控",
+      "attempt": "尝试流控",
+      "matches": "匹配规则",
+      "blocking": "阻塞规则",
+      "flow": {
+        "unavailable": "暂无流控数据",
+        "disabled": "未启用",
+        "incomplete": "条件不完整，无法判定",
+        "ready": "当前未阻塞",
+        "blocked": "当前阻塞"
+      },
+      "reason": {
+        "access_denied": "资源权限限制",
+        "model_policy": "模型策略限制",
+        "disabled": "账号已停用",
+        "cooldown": "冷却中",
+        "unavailable": "暂不可用",
+        "unsupported_protocol": "不支持此协议",
+        "unknown": "无法确定资格",
+        "unregistered": "未注册模型"
+      },
+      "warning": {
+        "dynamic_scheduler": "动态调度可能改变实际路由。",
+        "partial": "部分资源或规则未纳入快照，统计可能不完整。",
+        "protocol_unknown": "仅凭入口协议无法确认实际请求是否兼容。",
+        "auto_unresolved": "无法预先确定 auto 会使用的模型。",
+        "no_route": "未找到已注册的模型路由。",
+        "flow_unavailable": "当前实例无法提供流控状态。",
+        "unknown": "Core 返回了当前面板无法识别的提示。"
+      },
+      "empty_page": "本页已无数据，请返回上一页。",
+      "no_accounts": "没有关联账号。",
+      "no_models": "暂无已注册模型。",
+      "previous": "上一页",
+      "next": "下一页",
+      "catalog_hint": "Key 按加载规则时的配置顺序编号。若 Key 列表有变，请重新加载规则。",
+      "group_by": "查看方式",
+      "by_model": "按模型",
+      "by_account": "按账号",
+      "account_list": "账号列表",
+      "registered_models": "注册模型",
+      "authorized_models": "已授权模型",
+      "eligible_models": "符合条件的模型",
+      "global_accounts_hint": "总体视图忽略客户端 Key 的权限限制，包含已停用和未注册模型的账号。",
+      "empty_accounts": "暂无账号。"
+    },
+    "editor": {
+      "title": "资源访问权限",
+      "hint": "未列出的资源默认共享。一次请求命中多条规则时，客户端 Key 需满足全部规则。此处的规则适用于独立运行的 Core。",
+      "reload": "重新加载",
+      "models": "模型",
+      "auth-files": "认证文件",
+      "upstream-api-keys": "上游凭据",
+      "models_placeholder": "公开名称或上游实际模型 ID",
+      "models_partial": "模型候选可能不完整，可直接输入准确的模型 ID。",
+      "auth-files_placeholder": "仅填写文件名，如 team.json",
+      "upstream-api-keys_placeholder": "只填 credential-id，请勿粘贴密钥",
+      "models_invalid": "请输入完整模型名，不能包含通配符或控制字符。",
+      "auth-files_invalid": "请输入 .json 文件名，不含目录和通配符。",
+      "upstream-api-keys_invalid": "请输入 1–64 个英文字母、数字、点、下划线或连字符，以字母或数字开头。",
+      "duplicate": "此资源已有规则，请在下方编辑。",
+      "empty": "尚未添加规则，所有资源默认共享。",
+      "add": "添加规则",
+      "allow": "仅允许选中的 Key",
+      "deny": "拒绝所有",
+      "shared": "共享",
+      "allowed": "已允许 {{total}} 个 Key",
+      "incomplete": "待选择 Key",
+      "unknown": "未列出的引用 · {{id}}…",
+      "choose_keys": "请勾选客户端 Key，或明确选择“拒绝所有”或“共享”。",
+      "no_keys": "当前没有可选的客户端 Key，已保留原有引用。",
+      "search": "搜索客户端 Key",
+      "remove_hint": "保存后会移除此规则，其他命中的规则仍然生效。",
+      "deny_hint": "保存后，所有客户端 Key 都将无法使用此资源。",
+      "save": "检查更改",
+      "review": "确认权限更改",
+      "cancel": "取消更改",
+      "discard": "重新加载将丢弃当前草稿，是否继续？",
+      "dirty": "更改尚未保存",
+      "saved": "规则已保存并回读确认。",
+      "conflict": "配置已变更，草稿已保留。请先核对草稿，再重新加载最新规则。",
+      "directory_partial": "目录只列出部分客户端 Key 或上游凭据。已有引用会保留。要为未列出的 Key 新增授权，请编辑 YAML 配置。",
+      "load_error": "无法读取完整规则或有效的 ETag。请检查 Core 和连接后重新加载。",
+      "unsupported": "当前 Core 未提供资源配置接口。",
+      "invalid": "Core 拒绝了规则。请确认独立运行模式、资源名称和已配置的 credential-id。",
+      "unverified": "Core 已接受写入，但回读未能确认结果。请重新加载规则核对。",
+      "save_error": "未能确认保存结果。请检查连接并重新加载规则后再试。"
+    }
+  },
   "analytics": {
+    "resources": "资源与路由",
     "capacity_error": "所选范围超出精确分析容量，请缩小时间范围或筛选条件；未进行抽样或截断。",
     "snapshot_expired": "查询快照已失效，请刷新以建立新快照。",
     "busy_error": "Core 正在处理其他分析，请稍后重试。",
@@ -783,23 +990,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "冷却后先试一次",
-      "description": "需要开启会话亲和并提供稳定的会话 ID。冷却到期后，同一凭据和模型先放行一个请求，成功后恢复正常调度。"
+      "description": "这项恢复策略独立于 Luna Reserve。开启会话亲和并提供稳定的会话 ID 后，冷却到期时先在原凭据和模型上放行一次请求，成功后恢复正常调度。"
     },
     "enable": {
       "title": "允许使用 Luna Reserve",
-      "description": "允许直接请求 gpt-reserve。仅限符合条件的个人 Plus 或 Pro 账号。Core 会在请求时核对常规额度和独立的备用额度。"
+      "description": "可直接请求 gpt-reserve。仅支持本地个人 Plus 或 Pro 的 ChatGPT OAuth 凭据。Home 调度、上游 API Key、SIWC 和自定义上游地址均不适用。Core 在派发前复核账号和额度。"
     },
     "auto": {
       "title": "常规额度用尽后自动回退",
-      "description": "原模型的可用凭据都确认额度用尽，且其他回退模型未能返回结果时，最后尝试 gpt-reserve。已输出内容的请求不会切换模型。"
+      "description": "原模型的所有适用凭据都因常规额度用尽而处于冷却期时，Core 在其他重试和回退之后尝试 gpt-reserve。此选项不依赖 model-fallback.enabled。请求开始输出后不再切换模型。"
     },
     "status": {
       "standby": "常规额度可用",
       "available": "备用额度可用，发起请求时复核",
       "exhausted": "备用额度已用尽",
-      "unknown": "尚未确认可用"
+      "unknown": "无法确认备用额度",
+      "expired": "额度窗口已过期，请刷新额度"
     },
-    "requested": "原请求模型 {{model}}"
+    "requested": "原请求模型 {{model}}",
+    "mode": {
+      "off": "当前设置为关闭",
+      "manual": "当前设置为仅手动请求",
+      "auto": "当前设置为手动请求和自动回退",
+      "retained": "已保留自动回退设置，重新允许使用 Luna Reserve 后才会生效。"
+    },
+    "snapshot": "额度快照 {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve 判定",
+      "hint": "额度检查不计入推理用量。实际派发情况请查看出站尝试。",
+      "elapsed": "本次耗时 {{ms}} 毫秒",
+      "probe_status": "额度探测 HTTP {{status}}",
+      "mode": {
+        "manual": "手动请求",
+        "auto": "自动回退"
+      },
+      "source": {
+        "probe": "本次探测",
+        "cache": "复用缓存结果",
+        "shared": "等待并复用其他请求的探测",
+        "local": "本地判定"
+      },
+      "result": {
+        "eligible": "通过检查",
+        "ineligible": "不符合使用条件",
+        "probe_error": "探测失败，资格未知",
+        "inconclusive": "无法确认资格",
+        "blocked": "本地已阻止"
+      },
+      "reason": {
+        "invalid_response": "额度响应无效",
+        "missing_identity": "缺少账号或用户标识",
+        "identity_mismatch": "账号或用户不匹配",
+        "missing_plan": "未返回套餐",
+        "plan": "套餐不符合条件",
+        "missing_ordinary_limit": "缺少常规额度状态",
+        "ordinary_conflict": "常规额度信息冲突",
+        "ordinary_available": "常规额度仍可用",
+        "missing_offer": "未返回备用额度资格信息",
+        "no_offer": "账号未获提供 Luna Reserve",
+        "missing_limits": "未返回额外额度列表",
+        "reserve_conflict": "备用额度信息冲突",
+        "no_reserve_bucket": "没有独立的备用额度项",
+        "missing_reserve_limit": "缺少备用额度状态",
+        "expired_window": "额度窗口已过期",
+        "reserve_exhausted": "备用额度已用尽",
+        "executor_policy": "执行器策略不允许探测",
+        "response_too_large": "探测响应过大",
+        "timeout": "额度探测超时",
+        "http_status": "额度服务返回异常状态",
+        "transport": "无法连接额度服务或读取响应",
+        "policy": "当前配置不允许使用",
+        "credential_changed": "凭据已变更或不再适用",
+        "cooldown": "该凭据的备用模型不可用",
+        "canceled": "请求已取消",
+        "invalidated": "检查结果已失效",
+        "request_policy": "请求策略不允许探测",
+        "auth_not_found": "未找到匹配的凭据",
+        "auth_unavailable": "没有可用凭据",
+        "model_cooldown": "模型仍处于冷却期",
+        "resource_access_denied": "当前 API Key 无权使用回退目标",
+        "continuity_observation_pending": "正在等待额度恢复检查",
+        "trigger_not_matched": "原请求的错误不触发备用额度回退",
+        "pool_not_exhausted": "尚未确认所有适用凭据的常规额度均已用尽",
+        "reasoning_continuity": "当前会话或推理状态不允许切换模型",
+        "probe_budget": "自动回退的额度检查已达时间上限",
+        "probe_capacity": "等待额度检查名额超时"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜索上下文校正",

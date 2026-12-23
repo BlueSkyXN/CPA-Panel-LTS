@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ltsExtensionClient } from '@/services/api/client';
 import { captureCacheDiagnosticsClient } from '@/services/api/cacheDiagnostics';
-import { compareCachePayloads, readCacheObservation } from './cacheDiagnostics';
+import { compareCachePayloads, isReserveDecision, readCacheObservation } from './cacheDiagnostics';
+import { ReserveDecisions } from './ReserveDecisions';
 import type { CacheObservation, CacheSessionSnapshot, CacheTrace } from '@/types/cacheDiagnostics';
 import styles from './CacheDiagnosticsDetails.module.scss';
 
@@ -43,6 +44,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
   const { t } = useTranslation();
   const inputId = useId();
   const [trace, setTrace] = useState<CacheTrace | null>(null);
+  const [recordingDisabled, setRecordingDisabled] = useState(false);
   const [state, setState] = useState(diagnosticId && instanceId ? 'loading' : 'not_recorded');
   const [snapshot, setSnapshot] = useState<CacheSessionSnapshot | null>(null);
   const [snapshotState, setSnapshotState] = useState('');
@@ -75,6 +77,8 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
             setState('unsupported');
             return;
           }
+          // 关闭采集后，已记录的历史请求仍可能在保留期内。
+          setRecordingDisabled(caps.recording_enabled === false);
           try {
             const result = await client.trace(diagnosticId, controller.signal);
             if (!current()) return;
@@ -167,6 +171,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
     }
   };
 
+  const otherEvents = trace?.events.filter((event) => !isReserveDecision(event)) ?? [];
   return (
     <div className={styles.root} data-cache-diagnostics={state}>
       <dl className={styles.facts}>
@@ -175,6 +180,9 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
         <dt>{t(key('write'))}</dt>
         <dd>{countLabel(cache, 'write')}</dd>
       </dl>
+      {recordingDisabled && (
+        <p role="status" className={styles.muted}>{t('cache_analysis.recording_disabled')}</p>
+      )}
       {state !== 'ready' && (
         <p role="status" className={styles.muted}>
           {t(key(state))}
@@ -197,11 +205,12 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
               <code>{trace.logical_request_id}</code>
             </dd>
           </dl>
-          <details>
+          <ReserveDecisions events={trace.events} />
+          {(otherEvents.length > 0 || !trace.events.length) && <details>
             <summary>{t(key('decisions'))}</summary>
-            {trace.events.length ? (
+            {otherEvents.length ? (
               <ol className={styles.events}>
-                {trace.events.map((event) => (
+                {otherEvents.map((event) => (
                   <li key={event.sequence}>
                     <code>
                       {event.layer} / {event.method}
@@ -250,7 +259,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
             ) : (
               <p>{t(key('no_decisions'))}</p>
             )}
-          </details>
+          </details>}
           {trace.attempts.map((attempt) => {
             const changed = compareCachePayloads(attempt.input ?? trace.input, attempt.request);
             return (

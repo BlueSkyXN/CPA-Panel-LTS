@@ -9,6 +9,7 @@ import type {
 import type { Config } from '@/types/config';
 import type { AmpcodeConfig, AmpcodeModelMapping, AmpcodeUpstreamApiKeyMapping } from '@/types';
 import type { ProviderRuntimePolicy, RequestScopedErrorRule } from '@/types/provider';
+import { parseConfigBoolean } from '@/utils/configBoolean';
 import { buildHeaderObject } from '@/utils/headers';
 import { isRecord } from '@/utils/helpers';
 import { readCredentialWeight } from '@/utils/credentialWeight';
@@ -154,6 +155,8 @@ export const normalizeRuntimePolicy = (
   const policy: ProviderRuntimePolicy = {};
   const retry = record?.['request-retry'];
   if (typeof retry === 'number' && Number.isSafeInteger(retry)) policy.requestRetry = retry;
+  const streamArgs = parseConfigBoolean(record?.['stream-function-call-arguments']);
+  if (streamArgs !== undefined) policy.streamFunctionCallArguments = streamArgs;
   const rules = record?.['request-scoped-errors'];
   if (Array.isArray(rules)) {
     policy.requestScopedErrors = rules.filter(isRecord).map((rule) => ({

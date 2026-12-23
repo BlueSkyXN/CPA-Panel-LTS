@@ -57,7 +57,214 @@
     "placeholder": "留空時使用範本內容",
     "reset": "還原預設值"
   },
+  "live_requests": {
+    "title": "即時請求",
+    "description": "查看目前執行個體中尚未結束的請求。暫停只會停止更新畫面，不影響請求執行。",
+    "pause": "暫停",
+    "resume": "繼續更新",
+    "refresh": "重新整理",
+    "sampled": "取樣時間",
+    "status": {
+      "live": "約每 2 秒更新",
+      "loading": "正在讀取請求…",
+      "paused": "已暫停更新",
+      "hidden": "頁面隱藏，已暫停更新",
+      "offline": "執行個體連線已中斷",
+      "stopped": "已停止自動更新"
+    },
+    "scope": "統計方式",
+    "measurements": "每列追蹤一次 Core 操作，嘗試次數按執行器呼叫計算。首包時間從操作開始算到 Core 轉送首個非空串流資料區塊，位元組數按轉送的資料區塊累計。TTFT 和 TTFA 從本次上游嘗試開始計時，分別記錄首次推理內容和首次可見回答。只顯示已測得的時間。",
+    "reasoning": "首次推理內容",
+    "answer": "首次可見回答",
+    "error": {
+      "unsupported": "此執行個體未提供即時請求。請檢查 Core 版本和執行模式後重新整理。",
+      "failed": "無法讀取即時請求。請檢查連線後重新整理。",
+      "invalid": "無法讀取這份快照。請檢查 Core 與面板版本是否相容，再重新整理。"
+    },
+    "metrics": {
+      "total": "進行中",
+      "queued": "排隊中",
+      "streaming": "串流輸出中",
+      "retrying": "重試中",
+      "active_accounts": "使用中的帳號"
+    },
+    "partial": "摘要涵蓋所有請求。清單顯示耗時最長的 {{rows}} / {{total}} 個請求和並行數最高的 {{accounts}} / {{active}} 個帳號。",
+    "empty": "目前沒有進行中的請求。",
+    "requests": "請求進度",
+    "concurrency": "帳號並行數",
+    "concurrency_hint": "只計算已分配給帳號、正在等候回應或接收串流輸出的執行嘗試。",
+    "no_accounts": "目前沒有使用中的帳號。",
+    "columns": {
+      "route": "請求模型與上游目標",
+      "stage": "階段與總耗時",
+      "account": "帳號與嘗試",
+      "output": "輸出與計時"
+    },
+    "operation": {
+      "execute": "非串流",
+      "stream": "串流",
+      "count": "計數"
+    },
+    "stage": {
+      "selecting": "選取帳號",
+      "queued": "排隊中",
+      "waiting": "等候回應",
+      "streaming": "串流輸出中",
+      "retrying": "重試中"
+    },
+    "start": "開始",
+    "attempts": "嘗試次數",
+    "account_changed": "已切換帳號",
+    "model_changed": "已切換模型",
+    "model_fallback": "已切換至備用模型",
+    "unassigned": "尚未分配帳號",
+    "first_byte": "首包耗時",
+    "last_activity": "距上次輸出",
+    "observation": {
+      "long": "總耗時較長",
+      "quiet": "較長時間無輸出",
+      "hint": "目前未處於串流輸出階段的請求總耗時達到 {{seconds}} 秒，或串流輸出間隔達到該時長時會顯示提示。提示僅依目前取樣，無法據此判定故障。"
+    },
+    "unknown": "未知",
+    "diagnostics": "檢視診斷"
+  },
+  "resource_diagnostics": {
+    "view": {
+      "title": "資源與路由",
+      "description": "查看目前執行個體中哪些帳號符合路由條件。診斷不會呼叫上游，也不會預測最終選用的帳號。",
+      "diagnostics": "診斷",
+      "access": "資源權限",
+      "key": "用戶端 Key",
+      "global": "整體",
+      "global_hint": "整體檢視忽略用戶端 Key 的權限限制。選取模型可查看帳號和流量控制規則。",
+      "key_hint": "已授權的帳號仍可能冷卻或停用。流量控制會另外檢查，可用的帳號也可能收到重新驗證提醒。",
+      "protocol": "入口協定",
+      "protocols": {
+        "any": "不限協定",
+        "responses": "OpenAI Responses",
+        "chat": "OpenAI Chat Completions",
+        "messages": "Anthropic Messages",
+        "gemini": "Gemini"
+      },
+      "model": "模型",
+      "model_hint": "選取或輸入模型，留空查看全部",
+      "query": "查詢",
+      "pending": "按一下查詢，查看新條件下的結果。",
+      "back": "返回模型清單",
+      "unsupported": "目前的執行個體未提供資源診斷。請檢查 Core 版本及執行模式。",
+      "invalid_query": "請檢查模型名稱和查詢條件後再試。",
+      "invalid_key": "所選 Key 已失效。請重新載入清單並選取 Key。",
+      "reset_key": "返回整體並重新整理",
+      "invalid_report": "無法讀取此診斷結果。請檢查 Core 和面板的版本是否相容。",
+      "failed": "診斷失敗。請檢查執行個體連線後重新整理。",
+      "accounts": "關聯帳號",
+      "models": "模型清單",
+      "sampled_at": "快照時間",
+      "registered": "已註冊帳號",
+      "authorized": "已授權",
+      "eligible": "符合條件",
+      "cooling": "冷卻中",
+      "disabled": "已停用",
+      "reauth_required": "重新驗證提醒",
+      "unknown": "狀態未知",
+      "next_retry_at": "最早重試時間",
+      "unresolved": "未解析到模型",
+      "granted": "已授權",
+      "denied": "未授權",
+      "reauth_hint": "憑證重新整理失敗，請檢查是否需要重新驗證。",
+      "target": "上游目標",
+      "no_targets": "暫無可顯示的目標。",
+      "request": "請求流量控制",
+      "attempt": "嘗試流量控制",
+      "matches": "符合的規則",
+      "blocking": "阻擋規則",
+      "flow": {
+        "unavailable": "暫無流量控制資料",
+        "disabled": "未啟用",
+        "incomplete": "條件不完整，無法判定",
+        "ready": "目前未阻擋",
+        "blocked": "目前阻擋"
+      },
+      "reason": {
+        "access_denied": "資源權限限制",
+        "model_policy": "模型政策限制",
+        "disabled": "帳號已停用",
+        "cooldown": "冷卻中",
+        "unavailable": "暫時無法使用",
+        "unsupported_protocol": "不支援此協定",
+        "unknown": "無法判定資格",
+        "unregistered": "尚未註冊模型"
+      },
+      "warning": {
+        "dynamic_scheduler": "動態排程可能改變實際路由。",
+        "partial": "部分資源或規則未納入快照，統計可能不完整。",
+        "protocol_unknown": "僅憑入口協定無法確認實際請求是否相容。",
+        "auto_unresolved": "無法預先確定 auto 會使用的模型。",
+        "no_route": "找不到已註冊的模型路由。",
+        "flow_unavailable": "目前的執行個體無法提供流量控制狀態。",
+        "unknown": "Core 傳回目前面板無法辨識的提示。"
+      },
+      "empty_page": "本頁已無資料，請返回上一頁。",
+      "no_accounts": "沒有關聯帳號。",
+      "no_models": "暫無已註冊模型。",
+      "previous": "上一頁",
+      "next": "下一頁",
+      "catalog_hint": "Key 依載入規則時的設定順序編號。若 Key 清單有變，請重新載入規則。",
+      "group_by": "檢視方式",
+      "by_model": "依模型",
+      "by_account": "依帳號",
+      "account_list": "帳號清單",
+      "registered_models": "已註冊模型",
+      "authorized_models": "已授權模型",
+      "eligible_models": "符合條件的模型",
+      "global_accounts_hint": "整體檢視忽略用戶端 Key 的權限限制，包含已停用及尚未註冊模型的帳號。",
+      "empty_accounts": "暫無帳號。"
+    },
+    "editor": {
+      "title": "資源存取權限",
+      "hint": "未列出的資源預設共用。一次請求符合多條規則時，用戶端 Key 須滿足所有規則。這些規則適用於獨立執行的 Core。",
+      "reload": "重新載入",
+      "models": "模型",
+      "auth-files": "驗證檔案",
+      "upstream-api-keys": "上游憑證",
+      "models_placeholder": "公開名稱或上游實際模型 ID",
+      "models_partial": "模型候選可能不完整，可直接輸入確切的模型 ID。",
+      "auth-files_placeholder": "只輸入檔名，例如 team.json",
+      "upstream-api-keys_placeholder": "只輸入 credential-id，請勿貼上金鑰",
+      "models_invalid": "請輸入完整模型名稱，不可包含萬用字元或控制字元。",
+      "auth-files_invalid": "請輸入 .json 檔名，不含目錄和萬用字元。",
+      "upstream-api-keys_invalid": "請輸入 1–64 個英文字母、數字、點、底線或連字號，以字母或數字開頭。",
+      "duplicate": "此資源已有規則，請在下方編輯。",
+      "empty": "尚未新增規則，所有資源預設共用。",
+      "add": "新增規則",
+      "allow": "僅允許選取的 Key",
+      "deny": "全部拒絕",
+      "shared": "共用",
+      "allowed": "已允許 {{total}} 個 Key",
+      "incomplete": "待選取 Key",
+      "unknown": "未列出的參照 · {{id}}…",
+      "choose_keys": "請勾選用戶端 Key，或明確選擇「全部拒絕」或「共用」。",
+      "no_keys": "目前沒有可選的用戶端 Key，已保留原有參照。",
+      "search": "搜尋用戶端 Key",
+      "remove_hint": "儲存後會移除此規則，其他符合的規則仍然生效。",
+      "deny_hint": "儲存後，所有用戶端 Key 都將無法使用此資源。",
+      "save": "檢查變更",
+      "review": "確認權限變更",
+      "cancel": "取消變更",
+      "discard": "重新載入將捨棄目前草稿，是否繼續？",
+      "dirty": "變更尚未儲存",
+      "saved": "規則已儲存並重新讀取確認。",
+      "conflict": "設定已變更，草稿已保留。請先核對草稿，再重新載入最新規則。",
+      "directory_partial": "目錄只列出部分用戶端 Key 或上游憑證。既有引用會保留。若要為未列出的 Key 新增授權，請編輯 YAML 設定。",
+      "load_error": "無法讀取完整規則或有效的 ETag。請檢查 Core 和連線後重新載入。",
+      "unsupported": "目前的 Core 未提供資源設定介面。",
+      "invalid": "Core 拒絕了規則。請確認獨立執行模式、資源名稱及已設定的 credential-id。",
+      "unverified": "Core 已接受寫入，但無法重新讀取確認結果。請重新載入規則核對。",
+      "save_error": "無法確認儲存結果。請檢查連線並重新載入規則後再試。"
+    }
+  },
   "analytics": {
+    "resources": "資源與路由",
     "capacity_error": "所選範圍超出精確分析容量，請縮小時間範圍或篩選條件；未進行抽樣或截斷。",
     "snapshot_expired": "查詢快照已失效，請重新整理以建立新快照。",
     "busy_error": "Core 正在處理其他分析，請稍後重試。",
@@ -783,23 +990,93 @@
   "codex_luna_reserve": {
     "recovery": {
       "title": "冷卻後先試一次",
-      "description": "需要開啟工作階段親和性並提供穩定的工作階段 ID。冷卻結束後，同一憑證和模型先放行一個請求，成功後恢復正常調度。"
+      "description": "此復原策略獨立於 Luna Reserve。開啟工作階段親和性並提供穩定的工作階段 ID 後，冷卻結束時先用原憑證和模型嘗試一次請求，成功後恢復正常調度。"
     },
     "enable": {
       "title": "允許使用 Luna Reserve",
-      "description": "允許直接請求 gpt-reserve。僅限符合資格的個人 Plus 或 Pro 帳號。Core 會在請求時核對一般額度和獨立的備用額度。"
+      "description": "可直接請求 gpt-reserve。僅支援本機個人 Plus 或 Pro 的 ChatGPT OAuth 憑證。Home 調度、上游 API Key、SIWC 和自訂上游網址均不適用。Core 會在送出前複查帳號和額度。"
     },
     "auto": {
       "title": "一般額度用盡後自動切換",
-      "description": "原模型的可用憑證都確認額度用盡，且其他備援模型未能傳回結果時，最後嘗試 gpt-reserve。已輸出內容的請求不會切換模型。"
+      "description": "原模型的所有適用憑證都因一般額度用盡而處於冷卻期時，Core 會在其他重試與備援之後嘗試 gpt-reserve。此選項不依賴 model-fallback.enabled。開始輸出後不再切換模型。"
     },
     "status": {
       "standby": "一般額度可用",
       "available": "備用額度可用，送出請求時複查",
       "exhausted": "備用額度已用盡",
-      "unknown": "尚未確認可用"
+      "unknown": "無法確認備用額度",
+      "expired": "額度視窗已過期，請重新整理額度"
     },
-    "requested": "原請求模型 {{model}}"
+    "requested": "原請求模型 {{model}}",
+    "mode": {
+      "off": "目前設定為關閉",
+      "manual": "目前設定為僅手動請求",
+      "auto": "目前設定為手動請求和自動切換",
+      "retained": "已保留自動切換設定，重新允許使用 Luna Reserve 後才會生效。"
+    },
+    "snapshot": "額度快照 {{time}}",
+    "diagnostics": {
+      "title": "Luna Reserve 判定",
+      "hint": "額度檢查不計入推論用量。實際送出情況請查看出站嘗試。",
+      "elapsed": "本次耗時 {{ms}} 毫秒",
+      "probe_status": "額度探測 HTTP {{status}}",
+      "mode": {
+        "manual": "手動請求",
+        "auto": "自動切換"
+      },
+      "source": {
+        "probe": "本次探測",
+        "cache": "沿用快取結果",
+        "shared": "等待並沿用其他請求的探測",
+        "local": "本機判定"
+      },
+      "result": {
+        "eligible": "通過檢查",
+        "ineligible": "不符合使用條件",
+        "probe_error": "探測失敗，資格未知",
+        "inconclusive": "無法確認資格",
+        "blocked": "本機已阻擋"
+      },
+      "reason": {
+        "invalid_response": "額度回應無效",
+        "missing_identity": "缺少帳號或使用者識別碼",
+        "identity_mismatch": "帳號或使用者不符",
+        "missing_plan": "未傳回方案",
+        "plan": "方案不符合條件",
+        "missing_ordinary_limit": "缺少一般額度狀態",
+        "ordinary_conflict": "一般額度資訊衝突",
+        "ordinary_available": "一般額度仍可用",
+        "missing_offer": "未傳回備用額度資格資訊",
+        "no_offer": "帳號未獲提供 Luna Reserve",
+        "missing_limits": "未傳回額外額度清單",
+        "reserve_conflict": "備用額度資訊衝突",
+        "no_reserve_bucket": "沒有獨立的備用額度項",
+        "missing_reserve_limit": "缺少備用額度狀態",
+        "expired_window": "額度視窗已過期",
+        "reserve_exhausted": "備用額度已用盡",
+        "executor_policy": "執行器策略不允許探測",
+        "response_too_large": "探測回應過大",
+        "timeout": "額度探測逾時",
+        "http_status": "額度服務傳回異常狀態",
+        "transport": "無法連線至額度服務或讀取回應",
+        "policy": "目前設定不允許使用",
+        "credential_changed": "憑證已變更或不再適用",
+        "cooldown": "此憑證的備用模型無法使用",
+        "canceled": "請求已取消",
+        "invalidated": "檢查結果已失效",
+        "request_policy": "請求策略不允許探測",
+        "auth_not_found": "找不到相符的憑證",
+        "auth_unavailable": "沒有可用憑證",
+        "model_cooldown": "模型仍處於冷卻期",
+        "resource_access_denied": "目前的 API Key 無權使用回退目標",
+        "continuity_observation_pending": "正在等候額度恢復檢查",
+        "trigger_not_matched": "原請求的錯誤不會觸發備用額度回退",
+        "pool_not_exhausted": "尚未確認所有適用憑證的常規額度均已用盡",
+        "reasoning_continuity": "目前的工作階段或推理狀態不允許切換模型",
+        "probe_budget": "自動回退的額度檢查已達時間上限",
+        "probe_capacity": "等候額度檢查名額逾時"
+      }
+    }
   },
   "codex_zcode_context_usage": {
     "title": "GLM 搜尋上下文校正",

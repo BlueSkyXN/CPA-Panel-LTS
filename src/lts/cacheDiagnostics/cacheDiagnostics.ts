@@ -3,6 +3,7 @@ import { isCacheDigest, readCacheRoute, readCacheRouteReference } from './cacheR
 import type {
   CacheObservation,
   CacheAttempt,
+  CacheDecision,
   CacheFieldDiff,
   CachePayload,
   CacheTrace,
@@ -79,6 +80,9 @@ function payload(value: unknown): CachePayload {
   };
 }
 
+export const isReserveDecision = (event: Pick<CacheDecision, 'layer' | 'method'>) =>
+  event.layer === 'account' && event.method === 'luna_reserve';
+
 export function decodeCacheTrace(value: unknown): CacheTrace | null {
   const r = object(value);
   if (
@@ -105,14 +109,24 @@ export function decodeCacheTrace(value: unknown): CacheTrace | null {
     events: list(r.events, 128).flatMap((v) => {
       const e = object(v);
       if (!e) return [];
+      const kind = { layer: text(e.layer), method: text(e.method) };
+      const status = count(e.http_status);
       return [
         {
           sequence: count(e.sequence) ?? 0,
           decision_id: text(e.decision_id),
           execution_id: text(e.execution_id),
           selection_id: text(e.selection_id),
-          layer: text(e.layer),
-          method: text(e.method),
+          ...kind,
+          ...(isReserveDecision(kind) && {
+            source_model: text(e.source_model),
+            target_model: text(e.target_model),
+            mode: text(e.mode),
+            check_source: text(e.check_source),
+            duration_ms: count(e.duration_ms),
+            http_status: status !== undefined && status >= 100 && status <= 599 && status !== 200
+              ? status : undefined,
+          }),
           result: text(e.result),
           reason: text(e.reason),
           auth_index: text(e.auth_index),

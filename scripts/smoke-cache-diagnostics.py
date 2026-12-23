@@ -138,13 +138,29 @@ class CacheHandler(smoke.MockCoreHandler):
             self.state.record("GET", path, parsed.query)
             if path.endswith("capabilities"):
                 payload_caps = {"version": 1, "recording_enabled": True, "trace_search_version": 1, "store": {"instance_id": INSTANCE, "active": 2}} if type(self).mode == "search" else {"version": 1}
+                if type(self).mode == "disabled":
+                    payload_caps["recording_enabled"] = False
                 self._send_json(payload_caps, status=404 if type(self).mode == "unsupported" else 200)
             elif path.endswith("traces"):
                 self._send_json(trace_search_page())
-            elif type(self).mode == "missing":
+            elif type(self).mode in ("missing", "disabled"):
                 self._send_json({"error": "unavailable"}, status=404)
             else:
                 value = trace(path.rsplit("/", 1)[-1])
+                if type(self).mode == "no-sends":
+                    value["attempts"] = []
+                    value["events"] = [{
+                        "sequence": 1, "layer": "account", "method": "luna_reserve",
+                        "decision_id": "blocked-before-pick", "mode": "auto", "check_source": "local",
+                        "result": "blocked", "reason": "auth_not_found", "target_model": "gpt-reserve",
+                    }]
+                elif type(self).mode in ("ready", "search") and value["id"] == TRACE:
+                    value["events"].append({
+                        "sequence": 3, "layer": "account", "method": "luna_reserve",
+                        "decision_id": "skipped-reserve", "mode": "auto", "check_source": "cache",
+                        "source_model": "gpt-5.6-sol", "target_model": "gpt-reserve", "auth_index": "C",
+                        "duration_ms": 0, "result": "probe_error", "reason": "http_status", "http_status": 503,
+                    })
                 if type(self).mode == "foreign": value["instance_id"] = "other-instance"
                 self._send_json(value)
             return
@@ -205,6 +221,11 @@ def main(argv: list[str] | None = None):
             row.click()
             panel = page.locator('[data-cache-diagnostics="ready"]')
             panel.wait_for()
+            decision = panel.locator('[data-reserve-result="probe_error"]')
+            decision.get_by_text("Check time 0 ms", exact=True).wait_for()
+            assert "Quota probe HTTP 503" in decision.inner_text()
+            assert "Cached result" in decision.inner_text() and "skipped-reserve" in decision.inner_text()
+            assert panel.locator("details[data-current-execution]").count() == 2
             disclosure = panel.locator('summary').first
             disclosure.focus()
             disclosure.press('Enter')
@@ -231,13 +252,18 @@ def main(argv: list[str] | None = None):
             panel.locator('dl').first.scroll_into_view_if_needed()
             page.screenshot(path=str(artifacts / "mobile.png"))
             if panel.bounding_box()["width"] > 390: raise AssertionError("Mobile diagnostics exceed the viewport")
+            decision.screenshot(path=str(artifacts / "reserve-mobile.png"))
             if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"):
                 raise AssertionError("diagnostic details overflow the document")
-            for mode, result in [("missing", "unavailable"), ("foreign", "unavailable"), ("unsupported", "unsupported")]:
+            for mode, result in [("missing", "unavailable"), ("disabled", "unavailable"),
+                                 ("foreign", "unavailable"), ("unsupported", "unsupported")]:
                 row.click()
                 CacheHandler.mode = mode
                 row.click()
                 page.locator(f'[data-cache-diagnostics="{result}"]').wait_for()
+                assert not page.locator('[data-reserve-result]').count()
+                if mode == "disabled":
+                    page.get_by_text("Usage recording is off.", exact=True).wait_for()
             CacheHandler.mode = "ready"
             page.set_viewport_size({"width": 1360, "height": 1000})
             page.goto(app_url + "?route=cache-details#/usage/events?range=all", wait_until="domcontentloaded")
@@ -248,12 +274,24 @@ def main(argv: list[str] | None = None):
             page.get_by_text("Outbound attempt 2 · WebSocket", exact=False).wait_for()
             page.get_by_role("button", name="Back to request events").click()
             page.wait_for_function("() => document.activeElement?.hasAttribute('data-cache-analysis-trigger')")
+            CacheHandler.mode = "legacy"
             page.goto(app_url + "?route=legacy-cache-analysis#/analytics/cache", wait_until="domcontentloaded")
             page.get_by_text("This Core can open a single diagnostic ID.", exact=True).wait_for()
             field = page.get_by_role("searchbox", name="Diagnostic record ID")
             field.fill(TRACE.upper())
             field.press("Enter")
             page.get_by_text("Outbound attempt 2 · WebSocket", exact=False).wait_for()
+            assert not page.locator("[data-reserve-result]").count()
+            CacheHandler.mode = "no-sends"
+            field.fill(BASELINE)
+            field.press("Enter")
+            blocked = page.locator('[data-reserve-result="blocked"]')
+            blocked.get_by_text("blocked-before-pick", exact=True).wait_for()
+            assert "No matching credential" in blocked.inner_text()
+            assert "Check time" not in blocked.inner_text() and "Credential" not in blocked.inner_text()
+            page.get_by_text("No outbound sends recorded.", exact=True).wait_for()
+            assert not page.locator("[data-current-execution]").count()
+            blocked.screenshot(path=str(artifacts / "reserve-no-send.png"))
 
             CacheHandler.mode = "search"
             state.requests.clear()
@@ -271,6 +309,7 @@ def main(argv: list[str] | None = None):
             page.locator('[data-testid="cache-trace-candidate"]').first.click()
             page.get_by_text("Outbound attempt 2 · WebSocket", exact=False).wait_for()
             page.locator('li[data-kind="changed"]').filter(has_text="reasoning.effort").wait_for()
+            page.locator('[data-reserve-result="probe_error"]').get_by_text("Quota probe HTTP 503").wait_for()
 
             page.goto(app_url + "?route=cache-mode-b#/usage/events?range=all", wait_until="domcontentloaded")
             shared_row = page.locator('tr[data-request-row-expanded]').filter(has_text="gpt-5.6-shared").first
