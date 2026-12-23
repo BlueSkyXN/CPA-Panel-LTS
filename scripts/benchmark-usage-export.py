@@ -49,6 +49,7 @@ def measure(browser, app, api, state):
             }""")
             before = len(state.calls)
             with page.expect_download(timeout=120000) as pending:
+                page.get_by_test_id("events-export").click()
                 page.get_by_role("button", name=f"Export filtered {format}", exact=True).click()
             elapsed = page.evaluate("performance.now() - window.exportMeasurement.start")
             page.wait_for_timeout(100)

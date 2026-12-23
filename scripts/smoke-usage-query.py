@@ -76,8 +76,7 @@ def check_restored_uf_without_capability(page, requests):
         page.reload()
         page.get_by_role("status").filter(has_text="requires a Core update").first.wait_for()
         assert page.locator('[data-testid="usage-events-workspace"] tbody tr').count() == 0
-        for fmt in ["CSV", "JSON"]:
-            assert page.get_by_role("button", name=f"Export filtered {fmt}").is_disabled()
+        assert page.get_by_test_id("events-export").is_disabled()
         assert not any(path.endswith(("/usage/query/details", "/usage/query/export")) for path in requests[start:])
         page.get_by_test_id("events-more-filters").click()
         page.get_by_label("Tier", exact=True).click()
@@ -125,6 +124,8 @@ def browser_check(api, app_url, count):
             assert len(payload["items"]) == 100 and payload["total"] == count
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').first.inner_text() != first
             assert page.locator('[data-testid="usage-events-workspace"] tbody tr').count() == 100
+            page.get_by_label("Table view", exact=True).click()
+            page.get_by_role("option", name="Full view", exact=True).click()
             page.get_by_test_id("events-more-filters").click()
             page.get_by_label("Tier", exact=True).click()
             with page.expect_response(lambda resp: resp.url.endswith("/usage/query/details") and

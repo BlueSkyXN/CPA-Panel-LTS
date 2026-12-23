@@ -916,3 +916,46 @@ test('shows the failure status code badge and reason on failed request events', 
   assert.match(markup, /data-request-result="success"/);
   assert.equal((markup.match(/data-failure-status=/g) ?? []).length, 1);
 });
+
+test('workspace uses the page window even when the inline card saved All Time', async () => {
+  await i18n.changeLanguage('en');
+  const key = 'cpa-request-event-filters-v1';
+  sessionStorageValues.set(key, JSON.stringify({ timeRange: 'all' }));
+  try {
+    const details = [0, 2].map((hour) => ({
+      timestamp: new Date(Date.UTC(2026, 7, 17, hour)).toISOString(),
+      tokens: { input_tokens: 5, total_tokens: 5 },
+      latency_ms: 6000,
+      failed: false,
+    }));
+    const render = (workspace, pageTimeRange) => renderToStaticMarkup(
+      createElement(RequestEventsDetailsCard, {
+        workspace, pageTimeRange, loading: false,
+        usage: { apis: { app: { models: { 'model-a': { details } } } } },
+        referenceNowMs: Date.UTC(2026, 7, 17, 2, 30),
+        priceProfile: pricingModule.createDefaultPriceProfileV3(),
+        requestApiKeys: [], geminiKeys: [], claudeConfigs: [], codexConfigs: [],
+        vertexConfigs: [], openaiProviders: [],
+      })
+    );
+    const single = render(true, '1h');
+    assert.equal((single.match(/data-request-row-expanded=/g) ?? []).length, 1);
+    assert.match(single, />6\.00 s</);
+    assert.doesNotMatch(single, /data-performance-summary|data-compaction-count|Follow Page/);
+    assert.equal((render(true, '3h').match(/data-request-row-expanded=/g) ?? []).length, 2);
+    assert.equal((render(false, '1h').match(/data-request-row-expanded=/g) ?? []).length, 2);
+  } finally {
+    sessionStorageValues.delete(key);
+  }
+});
+
+test('workspace presentation distinguishes zero, small costs and missing duration', async () => {
+  const { eventCost, eventDuration } = await vite.ssrLoadModule('/src/components/usage/eventDisplay.ts');
+  assert.equal(eventCost(0, 'en'), '$0.0000');
+  assert.equal(eventCost(0.000001, 'en'), '<$0.0001');
+  assert.equal(eventCost(7.7389076, 'en', 2), '$7.74');
+  assert.equal(eventDuration(null), '—');
+  assert.equal(eventDuration(0), '0 ms');
+  assert.equal(eventDuration(874), '874 ms');
+  assert.equal(eventDuration(1010), '1.01 s');
+});

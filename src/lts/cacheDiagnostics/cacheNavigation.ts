@@ -1,4 +1,5 @@
 import type { CacheTraceLocation, CacheTraceRow } from '@/types/cacheDiagnostics';
+import type { ExecutionFilter } from '@/utils/usage/execution';
 import type { UsageQuerySession } from '@/types/usageQuery';
 import { isRecord } from '@/utils/helpers';
 import { decodeTraceLocation, decodeTraceRow } from './cacheDiagnostics';
@@ -15,6 +16,7 @@ export interface CacheEventsView {
   navigation: EventQueryNavigation | null;
   page: number;
   cachePreset: boolean;
+  execution?: ExecutionFilter;
   selectedRowId: string;
   scrollTop: number;
 }
