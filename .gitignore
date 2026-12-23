@@ -22,6 +22,17 @@ __pycache__/
 *.py[cod]
 local/
 skills
+# 仅跟踪 Panel 的维护 Skill，其他本机 Agent 文件继续忽略。
+!/.agents/
+/.agents/**
+!/.agents/skills/
+!/.agents/skills/cpa-lts-review/
+!/.agents/skills/cpa-lts-review/SKILL.md
+!/.agents/skills/cpa-lts-review/agents/
+!/.agents/skills/cpa-lts-review/agents/openai.yaml
+!/.agents/skills/cpa-lts-review/scripts/
+!/.agents/skills/cpa-lts-review/scripts/list-settings.mjs
+
 # Local helper userscripts
 /scripts/*.user.js
 !/scripts/codex-quota-compass.user.js

@@ -8,7 +8,8 @@
 
 | 目标 | 文档 | 作用 |
 |---|---|---|
-| 了解仓库有哪些功能、哪些不能退化 | [feature-map.md](./feature-map.md) | 人类可读的完整功能地图和维护边界 |
+| 确定 Core 与 Panel 的分工、发现未对接能力 | [panel-maintenance.md](./panel-maintenance.md) · [维护 Skill](../../.agents/skills/cpa-lts-review/SKILL.md) | 覆盖判定、开发阶段比对、选题、交互验收和交付 |
+| 了解仓库有哪些功能、哪些不能退化 | [feature-map.md](./feature-map.md) | 主要功能和维护边界 |
 | 理解完整 usage、计价、导入导出和 `Fast → Std` | [usage-statistics.md](./usage-statistics.md) | protected usage 行为契约与排障说明 |
 | 检查机器可执行的 feature marker | [panel-feature-contracts.yaml](./panel-feature-contracts.yaml) | 路由、文件、API、locale、marker 和验证命令的 canonical registry |
 | 检查最小不可删除面 | [panel-protected-deltas.yaml](./panel-protected-deltas.yaml) | 完整 usage、Core 兼容、发布资产和本地定制的 protected delta |
@@ -25,9 +26,9 @@
 | `lts-maintained` | 上游已弃用或由下游独有，但 `CPA-Core-LTS` 仍支持 | 由 LTS 独立维护；上游删除不是删除理由 |
 | `coexist` | 已接受的上游或新增产品面 | 可以演进，但不能替代或削弱 protected 能力 |
 | `shared` | Panel 与 Core 共享的管理能力 | 随兼容契约演进，变更时同时核对 Core |
-| `experimental` | 可选且依赖后端 capability 的能力 | 当前 registry 没有登记此状态的 feature；不得把未登记实验面写成稳定能力 |
+| `experimental` | 可选且依赖后端 capability 的能力 | 按实际能力门控，并验证不支持时的行为 |
 
-当前 registry 共登记 12 个 feature：2 个 `protected`、2 个 `lts-maintained`、3 个 `coexist`、5 个 `shared`。完整清单见 [feature-map.md](./feature-map.md)。
+当前条目和维护属性以 [功能登记表](./panel-feature-contracts.yaml) 为准。功能是否完整对接另按[覆盖判定](./panel-maintenance.md#覆盖判定)核实。
 
 ## 文档与事实的分层
 

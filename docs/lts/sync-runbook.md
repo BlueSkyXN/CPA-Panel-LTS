@@ -1,5 +1,11 @@
 # CPA-Panel-LTS upstream handling runbook
 
+## 每次同步的能力与体验检查
+
+按[维护方法](./panel-maintenance.md)记录 Panel、配套 Core 和本次上游差异的起止提交。Core 改动从配置路径、继承层级、接口和状态字段反查 Panel。上游 Panel 改动把组件、样式、文案与测试放在一起看，分别判断功能、交互和视觉效果。给出复用、适配、延期或拒绝的依据，延期项注明复查条件。
+
+使用[维护 Skill](../../.agents/skills/cpa-lts-review/SKILL.md)查漏时，分开报告已验证的等价实现、尚存的用户影响和未验证范围。提取工具缺少相关层级时直接核对源代码。以下历史 intake 只说明当次决策。
+
 ## Flow V3 与外观维护补充
 
 同步 config、API client、locale、layout 时必须保留 `local-flow-control-config`：schema3 能力门禁、三个默认关闭开关、草稿/实际策略分离、最后有效策略提示、显式迁移、未知 YAML 与注释保留、只读预览及有界观察。浏览器不实现第二套放行算法，不以 Flow 摘要替代完整 usage。指南见 [flow-control.md](flow-control.md)。
