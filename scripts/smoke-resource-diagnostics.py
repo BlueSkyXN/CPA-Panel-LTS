@@ -33,7 +33,8 @@ def configure(api):
         "name": "local-fixture",
         "base-url": "http://127.0.0.1:1/v1",
         "keys": [{"api-key": secrets.token_hex(16), "credential-id": name} for name in ("east", "west")],
-        "models": [{"alias": MODEL, "name": "upstream-text"}, {"name": "shared-model"}],
+        "models": [{"alias": MODEL, "name": "upstream-text"}, {"name": "shared-model"}]
+                  + [{"name": f"model-{i:02d}"} for i in range(30)],
     }])
     core.write_config(api, "/config/flow-control", {
         "version": 3, "enabled": True, "rules": [
@@ -89,6 +90,34 @@ def check_workspace(page, api, guest, artifacts):
         assert write.value.status == status
         assert core.ETAG_PATTERN.match(write.value.request.headers.get("if-match", ""))
 
+    # The editor must still offer page one when opened from page two.
+    results.get_by_role("button", name="Next", exact=True).press("Enter")
+    expect(results.locator("h2")).to_be_focused()
+    expect(results.get_by_role("button", name=MODEL)).to_have_count(0)
+    page.get_by_test_id("resource-access").click()
+    field = editor.get_by_role("combobox")
+    field.click()
+    options = page.locator(".autocomplete-dropdown [role=option]")
+    expect(options).to_have_count(32)
+    expect(options.first).to_have_text(MODEL)
+    for _ in range(14):
+        field.press("ArrowDown")
+    assert field.evaluate("""e => {
+        const list = document.getElementById(e.getAttribute('aria-controls'));
+        const item = document.getElementById(e.getAttribute('aria-activedescendant'));
+        const box = list.getBoundingClientRect(), option = item.getBoundingClientRect();
+        return list.contains(item) && list.scrollTop > 0 && option.top >= box.top && option.bottom <= box.bottom;
+    }""")
+    for props in ({"isComposing": True}, {"keyCode": 229}):
+        field.dispatch_event("keydown", {"key": "Enter", **props})
+        expect(field).to_have_value("")
+        expect(field).to_have_attribute("aria-expanded", "true")
+    field.press("Enter")
+    expect(field).to_have_value("model-12")
+    field.fill("bad*")
+    expect(field).to_have_attribute("aria-invalid", "true")
+    assert field.evaluate("""e => document.getElementById(e.getAttribute('aria-describedby')).textContent.length > 0""")
+
     for language in ("zh-CN", "zh-TW", "ru", "en"):
         catalog = Path(__file__).resolve().parents[1] / "src/lts/i18n" / f"{language}.lts.json"
         labels = json.loads(catalog.read_text())["resource_diagnostics"]["view"]
@@ -99,6 +128,7 @@ def check_workspace(page, api, guest, artifacts):
         results.get_by_role("button", name=MODEL).wait_for()
         select_key(1)
         results.get_by_role("button", name=MODEL).click()
+        expect(results.locator("h2")).to_be_focused()
         expect(results).to_contain_text("upstream-text")
         expect(results).to_contain_text("caller-check")
         expect(results).to_contain_text("account-check")
@@ -123,8 +153,13 @@ def check_workspace(page, api, guest, artifacts):
     editor.locator("[data-rule] label").filter(has_text="API Key 1").first.click()
     expect(save).to_be_enabled()
     capture("permissions")
+    save.press("Enter")
+    page.get_by_role("dialog").wait_for()
+    page.keyboard.press("Escape")
+    expect(save).to_be_focused()
     review_and_save(200)
     expect(save).to_be_disabled()
+    expect(editor.get_by_role("status")).to_be_focused()
     rules = core.request_json(api, ACCESS)
     assert rules["models"][MODEL] == [refs[0]["ref"]]
     page.get_by_test_id("resource-diagnostics").click()
@@ -151,6 +186,7 @@ def check_workspace(page, api, guest, artifacts):
         rule.click()
     editor.locator("[data-mode=deny]").click()
     capture("permissions-mobile")
+    assert editor.locator("button").evaluate_all("items => items.every(b => b.offsetHeight >= 44)")
     # Simulate another administrator writing after this page's GET.
     core.write_config(api, "/config/access/resource-allowlists", {"models": {MODEL: [refs[1]["ref"]]}})
     review_and_save(412)
@@ -168,7 +204,7 @@ def check_workspace(page, api, guest, artifacts):
     page.unroute("**" + REPORT)
     page.get_by_role("button", name="Retry", exact=True).click()
     expect(results.locator("li")).to_have_count(2)
-    expect(results.locator("li").first).to_contain_text("Authorized models 2")
+    expect(results.locator("li").first).to_contain_text("Authorized models 32")
     page.get_by_test_id("resource-access").click()
     expect(editor.locator("[data-mode=deny]")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Reload", exact=True).click()
@@ -177,7 +213,7 @@ def check_workspace(page, api, guest, artifacts):
     expect(save).to_be_disabled()
     with page.expect_response(lambda r: r.url.endswith(REPORT) and r.request.method == "POST"):
         page.get_by_test_id("resource-diagnostics").click()
-    expect(results.locator("li").first).to_contain_text("Authorized models 2")
+    expect(results.locator("li").first).to_contain_text("Authorized models 32")
 
 
 def main():
@@ -201,7 +237,7 @@ def main():
         with core.run_static_server(port), sync_playwright() as pw:
             browser = launch_chromium(pw, headless=True)
             try:
-                context = browser.new_context(locale="en-US", viewport={"width": 1440, "height": 960})
+                context = browser.new_context(locale="en-US", has_touch=True, viewport={"width": 1440, "height": 960})
                 context.add_init_script("""if (!localStorage.getItem('cli-proxy-language'))
                     localStorage.setItem('cli-proxy-language',JSON.stringify({state:{language:'en'},version:0}));""")
                 page = PanelBrowser(context.new_page())

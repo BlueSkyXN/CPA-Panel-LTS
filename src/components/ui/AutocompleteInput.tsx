@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -50,10 +51,15 @@ export function AutocompleteInput({
   className = '',
   wrapperClassName = '',
   wrapperStyle,
-  id,
+  id: providedId,
   rightElement,
   onCommit,
 }: AutocompleteInputProps) {
+  const uid = useId();
+  const id = providedId ?? uid;
+  const listId = `${uid}-options`;
+  const hintId = hint ? `${uid}-hint` : undefined;
+  const errorId = error ? `${uid}-error` : undefined;
   const [isOpen, setIsOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   // Only narrow the list while the user is typing; reopening shows every option again.
@@ -70,6 +76,8 @@ export function AutocompleteInput({
   const filteredOptions = filterAutocompleteOptions(normalizedOptions, value, isTyping);
   const showDropdown = isOpen && filteredOptions.length > 0 && !disabled;
   const dropdownReady = showDropdown && dropdownStyle !== null;
+  const activeId =
+    dropdownReady && filteredOptions[highlightedIndex] ? `${listId}-${highlightedIndex}` : undefined;
   const pageTransitionLayer = usePageTransitionLayer();
   const isCurrentLayer = pageTransitionLayer ? pageTransitionLayer.isCurrentLayer : true;
 
@@ -79,12 +87,10 @@ export function AutocompleteInput({
     setIsOpen(true);
   };
 
-  useEffect(() => {
-    if (!dropdownReady) return;
-    dropdownRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView({ block: 'nearest' });
-  }, [dropdownReady]);
+  useLayoutEffect(() => {
+    if (!activeId) return;
+    dropdownRef.current?.children[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeId, highlightedIndex]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -144,7 +150,8 @@ export function AutocompleteInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (disabled) return;
+    // 输入法选词期间的方向键、回车和退出键由输入法处理。
+    if (disabled || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -157,7 +164,7 @@ export function AutocompleteInput({
       e.preventDefault();
       setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
     } else if (e.key === 'Enter') {
-      if (isOpen && highlightedIndex >= 0 && highlightedIndex < filteredOptions.length) {
+      if (activeId) {
         e.preventDefault();
         handleSelect(filteredOptions[highlightedIndex].value);
       } else if (isOpen) {
@@ -182,6 +189,13 @@ export function AutocompleteInput({
       <div style={{ position: 'relative' }} ref={inputWrapRef}>
         <input
           id={id}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={dropdownReady}
+          aria-controls={dropdownReady ? listId : undefined}
+          aria-activedescendant={activeId}
+          aria-invalid={!!error}
+          aria-describedby={[errorId, hintId].filter(Boolean).join(' ') || undefined}
           className={`input ${className}`.trim()}
           value={value}
           onChange={handleInputChange}
@@ -238,6 +252,8 @@ export function AutocompleteInput({
           createPortal(
             <div
               ref={dropdownRef}
+              id={listId}
+              aria-label={label || placeholder}
               className="autocomplete-dropdown"
               role="listbox"
               style={{
@@ -252,8 +268,9 @@ export function AutocompleteInput({
               {filteredOptions.map((opt, index) => (
                 <div
                   key={`${opt.value}-${index}`}
+                  id={`${listId}-${index}`}
                   role="option"
-                  aria-selected={opt.value === value}
+                  aria-selected={index === highlightedIndex}
                   onMouseDown={(e) => {
                     // keep input focus so the click completes before any blur
                     e.preventDefault();
@@ -269,7 +286,7 @@ export function AutocompleteInput({
                     flexDirection: 'column',
                     fontSize: '0.9rem',
                   }}
-                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onMouseMove={() => setHighlightedIndex(index)}
                 >
                   <span style={{ fontWeight: opt.value === value ? 600 : 500 }}>{opt.value}</span>
                   {opt.label && opt.label !== opt.value && (
@@ -283,8 +300,8 @@ export function AutocompleteInput({
             document.body
           )}
       </div>
-      {hint && <div className="hint">{hint}</div>}
-      {error && <div className="error-box">{error}</div>}
+      {hint && <div id={hintId} className="hint">{hint}</div>}
+      {error && <div id={errorId} className="error-box">{error}</div>}
     </div>
   );
 }

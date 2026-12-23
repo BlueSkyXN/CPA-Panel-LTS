@@ -82,8 +82,10 @@ function Workspace({ generation }: { generation: number }) {
             <Button
               type="button"
               data-testid="live-refresh"
-              disabled={!active || loading}
-              onClick={monitor.refresh}
+              disabled={!active}
+              aria-disabled={loading}
+              aria-busy={loading}
+              onClick={loading ? undefined : monitor.refresh}
             >
               {t('live_requests.refresh')}
             </Button>

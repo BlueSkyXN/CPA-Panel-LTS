@@ -228,6 +228,7 @@
       "auth-files": "Auth file",
       "upstream-api-keys": "Upstream credential",
       "models_placeholder": "Public name or upstream model ID",
+      "models_partial": "Model suggestions may be incomplete. You can enter the exact model ID.",
       "auth-files_placeholder": "File name, e.g. team.json",
       "upstream-api-keys_placeholder": "Enter the credential-id only. Never paste an API key.",
       "models_invalid": "Enter an exact model name without wildcards or control characters.",

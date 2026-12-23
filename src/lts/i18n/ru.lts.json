@@ -228,6 +228,7 @@
       "auth-files": "Файл авторизации",
       "upstream-api-keys": "Учётные данные провайдера",
       "models_placeholder": "Публичное имя или ID модели провайдера",
+      "models_partial": "Список моделей может быть неполным. Вы можете ввести точный ID модели.",
       "auth-files_placeholder": "Имя файла, например team.json",
       "upstream-api-keys_placeholder": "Введите credential-id. Не вставляйте сам ключ.",
       "models_invalid": "Укажите точное имя модели без подстановочных и управляющих символов.",

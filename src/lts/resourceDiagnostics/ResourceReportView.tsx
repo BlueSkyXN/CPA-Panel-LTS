@@ -156,6 +156,7 @@ function AccountRow({ account, scoped }: { account: Account; scoped: boolean }) 
 }
 
 type Props = {
+  headingRef?: React.Ref<HTMLHeadingElement>;
   report: ResourceReport;
   detail: boolean;
   scoped: boolean;
@@ -163,7 +164,7 @@ type Props = {
   onPage: (offset: number) => void;
 };
 
-export function ResourceReportView({ report, detail, scoped, onInspect, onPage }: Props) {
+export function ResourceReportView({ report, detail, scoped, onInspect, onPage, headingRef }: Props) {
   const { t } = useTranslation(undefined, { keyPrefix: prefix });
   const { offset, limit, total } = report;
   const notices = new Set(
@@ -178,7 +179,7 @@ export function ResourceReportView({ report, detail, scoped, onInspect, onPage }
   return (
     <section className={styles.results} data-testid="resource-results">
       <div className={styles.line}>
-        <h2>
+        <h2 ref={headingRef} tabIndex={-1}>
           {t(report.accountView ? 'account_list' : detail ? 'accounts' : 'models')}
           {!incompleteEmpty && ` · ${total}`}
         </h2>

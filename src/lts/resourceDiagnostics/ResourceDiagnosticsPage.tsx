@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { Button } from '@/components/ui/Button';
@@ -58,6 +58,9 @@ function Workspace({ generation, connected }: { generation: number; connected: b
   const [draft, setDraft] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
   const [result, setResult] = useState<Result>();
+  const focusRequest = useRef<ResourceQuery | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const errorMessage = useRef<HTMLDivElement>(null);
   const invalidateDiagnostics = useCallback(() => {
     // 即使旧请求仍在进行，也要用新的查询标识隔离保存或重新加载之前的结果。
     setQuery((last) => ({ ...last }));
@@ -94,8 +97,18 @@ function Workspace({ generation, connected }: { generation: number; connected: b
     return () => controller.abort();
   }, [generation, loading, query]);
 
+  useEffect(() => {
+    if (!current || focusRequest.current !== current.query) return;
+    focusRequest.current = null;
+    // 请求期间用户可能已转向筛选框。只在原操作控件消失后接回焦点。
+    if (ready && !changed && document.activeElement === document.body) {
+      (current.error ? errorMessage : heading).current?.focus();
+    }
+  }, [changed, current, ready]);
+
   function submit(next: ResourceQuery) {
     const request = { ...next, model: next.model.trim() };
+    focusRequest.current = request;
     if (!request.model && !request.view) setInventoryOffset(request.offset);
     else if (draft.key_ref !== query.key_ref || draft.protocol !== query.protocol)
       setInventoryOffset(0);
@@ -139,7 +152,7 @@ function Workspace({ generation, connected }: { generation: number; connected: b
       />
       {tab !== 'initial' && catalog && (
         <div hidden={!editing}>
-          <ResourceAccessEditor models={catalog.models} onRulesChanged={invalidateDiagnostics} />
+          <ResourceAccessEditor active={editing} onRulesChanged={invalidateDiagnostics} />
         </div>
       )}
       {!editing && (
@@ -268,7 +281,7 @@ function Workspace({ generation, connected }: { generation: number; connected: b
           ) : loading ? (
             <p role="status">{shared('common.loading')}</p>
           ) : current?.error ? (
-            <div role="alert" className={styles.line}>
+            <div role="alert" ref={errorMessage} tabIndex={-1} className={styles.line}>
               <span>{t(current.error)}</span>
               {unsupported && (
                 <Button type="button" variant="secondary" onClick={() => submit(query)}>
@@ -284,6 +297,7 @@ function Workspace({ generation, connected }: { generation: number; connected: b
           ) : (
             current?.report && (
               <ResourceReportView
+                headingRef={heading}
                 report={current.report}
                 detail={Boolean(query.model)}
                 scoped={Boolean(query.key_ref)}
