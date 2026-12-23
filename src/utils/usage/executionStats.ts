@@ -10,7 +10,7 @@ type Row = {
   latencyMs: number | null;
   inputTokens: number;
   outputTokens: number;
-  reasoningTokens: number;
+  reasoningTokens: number | null;
   cacheReadTokens: number;
   cacheWriteTokens: number;
   totalTokens: number;
@@ -43,7 +43,7 @@ export function localExecutionStats(rows: Row[]) {
       tokens: sum((r) => r.totalTokens),
       input: sum((r) => r.inputTokens),
       output: sum((r) => r.outputTokens),
-      reasoning: sum((r) => r.reasoningTokens),
+      reasoning: sum((r) => r.reasoningTokens ?? 0),
       cache_read: sum((r) => r.cacheReadTokens),
       cache_write: sum((r) => r.cacheWriteTokens),
       latency_ms: sum((r) => r.latencyMs ?? 0),

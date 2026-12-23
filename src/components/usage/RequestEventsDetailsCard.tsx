@@ -78,7 +78,12 @@ import {
   getUsageCacheTokenCounts,
   getUsageNonCacheReadInputTokenCount,
 } from '@/utils/usage/cacheTokens';
-import { normalizeReasoningEffort } from '@/utils/usage/reasoningEffort';
+import {
+  normalizeReasoningEffort,
+  observedReasoningTokens,
+  readReasoningObservation,
+  type ReasoningObservation,
+} from '@/utils/usage/reasoningEffort';
 import { EventActionMenu } from './EventActionMenu';
 import { eventCost, eventDuration } from './eventDisplay';
 import { ExecutionFilters, ExecutionInsights } from './ExecutionInsights';
@@ -131,6 +136,7 @@ function saveStoredEventFilters(filters: Record<string, string>) {
     optionalSessionStorage.setItem(REQUEST_EVENT_FILTERS_STORAGE_KEY, JSON.stringify(saved));
   } catch { /* Keep the selection in memory when storage is unavailable. */ }
 }
+const DEFAULT_EFFORT_FILTER = '__reasoning_effort_default__';
 const REASONING_EFFORT_LEGACY_UNKNOWN_FILTER = '__reasoning_effort_legacy_unknown__';
 const REASONING_EFFORT_RAW_FILTER_PREFIX = '__reasoning_effort_raw__:';
 const RESULT_SUCCESS_FILTER = '__result_success__';
@@ -485,7 +491,9 @@ type RequestEventRow = {
   performanceOutputTokens: number | null;
   performanceReasoningTokens: number | null;
   tokenBreakdown: UsageDetail['token_breakdown'];
-  reasoningTokens: number;
+  reasoningTokens: number | null;
+  reasoningTokensLabel: string;
+  reasoningObservation?: ReasoningObservation;
   cacheReadTokens: number;
   cacheWriteTokens: number;
   cacheRate: number | null;
@@ -514,7 +522,7 @@ const getRequestEventNumericValue = (
     case 'displayedOutputTokens':
       return row.displayedOutputTokens ?? Number.NaN;
     case 'reasoningTokens':
-      return row.reasoningTokens;
+      return row.reasoningTokens ?? Number.NaN;
     case 'cacheReadTokens':
       return row.cacheReadTokens;
     case 'cacheWriteTokens':
@@ -844,8 +852,9 @@ export function RequestEventsDetailsCard({
       source: initialAnalyticsFilters.source?.value ?? ALL_FILTER,
       serviceTier:
         initialAnalyticsFilters.tier ? SERVICE_TIER_FILTER_VALUES[initialAnalyticsFilters.tier] : ALL_FILTER,
-      reasoningEffort:
-        initialAnalyticsFilters.effort === undefined
+      reasoningEffort: initialAnalyticsFilters.effortDefault
+        ? DEFAULT_EFFORT_FILTER
+        : initialAnalyticsFilters.effort === undefined
           ? ALL_FILTER
           : getReasoningEffortFilterValue(normalizeReasoningEffort(initialAnalyticsFilters.effort)),
       ...(initialResultFailed ? { result: RESULT_FAILED_FILTER } : {}),
@@ -897,6 +906,9 @@ export function RequestEventsDetailsCard({
   const supportsRequestedUltrafast = !querySession || querySession.service_tier_version === 2;
   const reportProfile = useMemo(() => preparePriceProfile(priceProfile), [priceProfile]);
   const unavailableTier = !supportsRequestedUltrafast && serviceTierFilter === SERVICE_TIER_FILTER_VALUES.ultrafast;
+  const supportsReasoning = !querySession || querySession.reasoning_observation_version === 1;
+  const unavailableDefault = !supportsReasoning && reasoningEffortFilter === DEFAULT_EFFORT_FILTER;
+  const unavailableFilter = unavailableTier || unavailableDefault;
   const supportsCacheStates = !querySession || querySession.cache_observation_version === 1;
   const [cacheReadState, setCacheReadState] = useState((restoreCacheView ? persisted.cacheReadState : initialCacheReadState) ?? persisted.cacheReadState);
   const [cacheWriteState, setCacheWriteState] = useState((restoreCacheView ? persisted.cacheWriteState : initialCacheWriteState) ?? persisted.cacheWriteState);
@@ -1295,7 +1307,7 @@ export function RequestEventsDetailsCard({
     const duration = preset in PAGE_TIME_RANGE_MS ? PAGE_TIME_RANGE_MS[preset as UsagePresetTimeRange] : 0;
     return now > 0 && duration > 0 ? { startMs: now - duration, endMs: now } : null;
   }, [timeRangeFilter, pageTimeRange, pageTimeRangeCustom, referenceNowMs, timeRangeClockMs]);
-  const remote = useUsageQueryDetails(unavailableTier ? null : querySession, queryWindow ? { from_ms: queryWindow.startMs, to_ms: queryWindow.endMs } : {}, (options) => {
+  const remote = useUsageQueryDetails(unavailableFilter ? null : querySession, queryWindow ? { from_ms: queryWindow.startMs, to_ms: queryWindow.endMs } : {}, (options) => {
     const filter: UsageQueryFilter = supportsExecution ? { ...executionFilter } : {};
     // 筛选是用户意图：窗口收窄后 options 可能不再包含已选值（该窗口内无流量）。
     // 此时仍然下推，由服务端返回真实的 0 条；丢掉条件会造成"筛选失效、
@@ -1343,9 +1355,13 @@ export function RequestEventsDetailsCard({
       if (!flow) return null;
       filter.tier_flow = flow;
     }
-    if (reasoningEffortFilter !== ALL_FILTER) {
-      const effort = reasoningEffortFilter === REASONING_EFFORT_LEGACY_UNKNOWN_FILTER ? '' : decodeURIComponent(reasoningEffortFilter.slice(REASONING_EFFORT_RAW_FILTER_PREFIX.length));
-      filter.effort = effort;
+    if (reasoningEffortFilter === DEFAULT_EFFORT_FILTER) {
+      filter.effort_default = true;
+    } else if (reasoningEffortFilter === REASONING_EFFORT_LEGACY_UNKNOWN_FILTER) {
+      filter.effort = '';
+      if (supportsReasoning) filter.effort_default = false;
+    } else if (reasoningEffortFilter !== ALL_FILTER) {
+      filter.effort = decodeURIComponent(reasoningEffortFilter.slice(REASONING_EFFORT_RAW_FILTER_PREFIX.length));
     }
     if (resultFilter !== ALL_FILTER) filter.failed = resultFilter === RESULT_FAILED_FILTER;
     if (cacheFilter !== ALL_FILTER) filter.cached = cacheFilter === CACHE_PRESENT_FILTER;
@@ -1452,6 +1468,9 @@ export function RequestEventsDetailsCard({
     };
     const tierLabels = { ultrafast: t('usage_stats.request_events_tier_ultrafast'), fast: t('usage_stats.request_events_tier_fast'), std: t('usage_stats.request_events_tier_standard') };
     const legacyEffortLabel = t('usage_stats.request_events_effort_legacy_unknown');
+    const defaultEffortLabel = t('usage_stats.request_events_effort_default');
+    const missingTokensLabel = t('usage_stats.request_events_reasoning_absent');
+    const invalidTokensLabel = t('usage_stats.request_events_reasoning_invalid');
     const sourceCache = new Map<string, ReturnType<typeof resolveSourceDisplay>>();
     const baseRows = details.map((detail, index) => {
       const timestamp = detail.timestamp;
@@ -1534,18 +1553,27 @@ export function RequestEventsDetailsCard({
         t('usage_stats.cyber_program_response', { value: cyberProgramLabel }),
       ].join('\n');
       const reasoningEffort = normalizeReasoningEffort(detail.reasoning_effort);
-      const reasoningEffortFilterValue = getReasoningEffortFilterValue(reasoningEffort);
-      const reasoningEffortLabel =
-        reasoningEffort ?? legacyEffortLabel;
+      const reasoningObservation = readReasoningObservation(
+        detail.reasoning_observation, reasoningEffort, detail.tokens?.reasoning_tokens
+      );
+      const isDefault = reasoningObservation?.effort === 'absent';
+      const reasoningEffortFilterValue = isDefault
+        ? DEFAULT_EFFORT_FILTER
+        : getReasoningEffortFilterValue(reasoningEffort);
+      const reasoningEffortLabel = reasoningEffort ?? (isDefault ? defaultEffortLabel : legacyEffortLabel);
       const inputTokens = Math.max(toNumber(detail.tokens?.input_tokens), 0);
       const outputTokens = Math.max(toNumber(detail.tokens?.output_tokens), 0);
-      const reasoningTokens = Math.max(toNumber(detail.tokens?.reasoning_tokens), 0);
+      const reasoningTokens = observedReasoningTokens(detail.tokens?.reasoning_tokens, reasoningObservation);
+      const reasoningTokensLabel = reasoningTokens?.toLocaleString() ?? (
+        reasoningObservation?.tokens === 'absent' ? missingTokensLabel :
+        reasoningObservation?.tokens === 'invalid' ? invalidTokensLabel : legacyEffortLabel
+      );
       const { cacheReadTokens, cacheWriteTokens } = getUsageCacheTokenCounts(detail.tokens);
       const nonCacheReadInputTokens = getUsageNonCacheReadInputTokenCount(detail.tokens);
       const performanceTokens = resolvePerformanceTokens(detail.tokens, detail.token_breakdown);
       const performanceOutputTokens = performanceTokens.outputTokens;
-      const performanceReasoningTokens = performanceTokens.reasoningTokens;
-      const displayedOutputTokens = performanceTokens.nonReasoningTokens;
+      const performanceReasoningTokens = reasoningTokens === null ? null : performanceTokens.reasoningTokens;
+      const displayedOutputTokens = reasoningTokens === null ? null : performanceTokens.nonReasoningTokens;
       const cacheEvidence = readCacheObservation(detail.cache_observation);
       const observedRead = cacheEvidence?.read.value;
       const cacheRate = !cacheEvidence
@@ -1641,6 +1669,8 @@ export function RequestEventsDetailsCard({
         performanceReasoningTokens,
         tokenBreakdown: detail.token_breakdown,
         reasoningTokens,
+        reasoningTokensLabel,
+        reasoningObservation,
         cacheReadTokens,
         cacheWriteTokens,
         cacheRate,
@@ -1871,10 +1901,12 @@ export function RequestEventsDetailsCard({
 
   const reasoningEffortOptions = useMemo(() => {
     const optionMap = new Map<string, string>();
-    if (querySession)
-      // 同上：query 模式只提供可下推的服务端值，避免选中后只能过滤当前页。
+    if (querySession) {
+      // query 模式只提供可下推的服务端值，避免选中后只能过滤当前页。
+      if (supportsReasoning && remote.options?.has_default_effort)
+        optionMap.set(DEFAULT_EFFORT_FILTER, t('usage_stats.request_events_effort_default'));
       (remote.options?.efforts ?? []).forEach((effort) => optionMap.set(getReasoningEffortFilterValue(effort || null), effort || t('usage_stats.request_events_effort_legacy_unknown')));
-    else
+    } else
       timeScopedRows.forEach((row) => {
         if (!optionMap.has(row.reasoningEffortFilterValue)) {
           optionMap.set(row.reasoningEffortFilterValue, row.reasoningEffortLabel);
@@ -1882,10 +1914,13 @@ export function RequestEventsDetailsCard({
       });
     if (reasoningEffortFilter !== ALL_FILTER && !optionMap.has(reasoningEffortFilter)) {
       const legacy = reasoningEffortFilter === REASONING_EFFORT_LEGACY_UNKNOWN_FILTER;
-      const raw = legacy
+      const isDefault = reasoningEffortFilter === DEFAULT_EFFORT_FILTER;
+      const raw = legacy || isDefault
         ? null
         : decodeURIComponent(reasoningEffortFilter.slice(REASONING_EFFORT_RAW_FILTER_PREFIX.length));
-      optionMap.set(reasoningEffortFilter, raw || t('usage_stats.request_events_effort_legacy_unknown'));
+      optionMap.set(reasoningEffortFilter, isDefault
+        ? t('usage_stats.request_events_effort_default')
+        : raw || t('usage_stats.request_events_effort_legacy_unknown'));
     }
 
     return [
@@ -1894,7 +1929,7 @@ export function RequestEventsDetailsCard({
         .sort(([, left], [, right]) => left.localeCompare(right, i18n.language))
         .map(([value, label]) => ({ value, label })),
     ];
-  }, [i18n.language, t, timeScopedRows, querySession, remote.options, reasoningEffortFilter]);
+  }, [i18n.language, t, timeScopedRows, querySession, remote.options, reasoningEffortFilter, supportsReasoning]);
 
   const resultOptions = useMemo(
     () => [
@@ -2503,6 +2538,8 @@ export function RequestEventsDetailsCard({
       'failure_status',
       'failure_reason',
       'requested_model',
+      'reasoning_effort_state',
+      'reasoning_tokens_state',
     ];
 
     const csvRows = exportRows.map((row) =>
@@ -2551,7 +2588,7 @@ export function RequestEventsDetailsCard({
         row.outputTokens,
         row.performanceOutputTokens ?? '',
         row.displayedOutputTokens ?? '',
-        row.reasoningTokens,
+        row.reasoningTokens ?? '',
         row.cacheReadTokens,
         row.cacheReadTokens,
         row.cacheWriteTokens,
@@ -2562,6 +2599,8 @@ export function RequestEventsDetailsCard({
         row.failureStatus ?? '',
         row.failureReason ?? '',
         row.requestedModel ?? '',
+        row.reasoningObservation?.effort ?? 'unknown',
+        row.reasoningObservation?.tokens ?? 'unknown',
       ]
         .map((value) => encodeCsv(value))
         .join(',')
@@ -2618,6 +2657,7 @@ export function RequestEventsDetailsCard({
       resolved_service_tier: row.resolvedServiceTier.tier,
       service_tier_evidence: row.resolvedServiceTier.evidence,
       reasoning_effort: row.reasoningEffort,
+      reasoning_observation: row.reasoningObservation,
       failed: row.failed,
       failure_status: row.failureStatus,
       failure_reason: row.failureReason,
@@ -2646,7 +2686,7 @@ export function RequestEventsDetailsCard({
         output_tokens: row.outputTokens,
         tps_output_tokens: row.performanceOutputTokens,
         non_reasoning_output_tokens: row.displayedOutputTokens,
-        reasoning_tokens: row.reasoningTokens,
+        reasoning_tokens: row.reasoningTokens ?? 0,
         cached_tokens: row.cacheReadTokens,
         cache_read_tokens: row.cacheReadTokens,
         cache_creation_tokens: row.cacheWriteTokens,
@@ -3036,12 +3076,12 @@ export function RequestEventsDetailsCard({
       )}
     </div>
   );
-  const executionControls = supportsExecution && !unavailableTier && (
+  const executionControls = supportsExecution && !unavailableFilter && (
     <ExecutionFilters value={executionFilter} onChange={setExecutionFilter} />
   );
   const analysisButtons = (
     <div className={styles.eventAnalysisButtons}>
-      {!unavailableTier &&
+      {!unavailableFilter &&
         (['performance', 'compression'] as const).map((kind) =>
           kind === 'compression' && !supportsExecution ? null : (
             <Button
@@ -3432,12 +3472,12 @@ export function RequestEventsDetailsCard({
           {executionControls}
         </details>
       )}
-      {supportsExecution && !unavailableTier && (!workspace || analysis === 'compression') && (
+      {supportsExecution && !unavailableFilter && (!workspace || analysis === 'compression') && (
         <ExecutionInsights session={querySession} range={queryWindow ?? null} filter={remote.appliedFilter}
           rows={filteredRows} profile={priceProfile} />
       )}
-      {workspace && !unavailableTier && analysis === 'performance' && performanceSummaryGrid}
-      {!workspace && !unavailableTier && (
+      {workspace && !unavailableFilter && analysis === 'performance' && performanceSummaryGrid}
+      {!workspace && !unavailableFilter && (
         <details className={styles.eventMetrics} open>
           <summary>{t('usage_stats.event_metrics')}</summary>
           {performanceSummaryGrid}
@@ -3451,8 +3491,10 @@ export function RequestEventsDetailsCard({
         </details>
       )}
 
-      {unavailableTier ? (
-        <div className={styles.hint} role="status">{t('usage_stats.request_events_tier_ultrafast_upgrade')}</div>
+      {unavailableFilter ? (
+        <div className={styles.hint} role="status">
+          {t(unavailableDefault ? 'usage_stats.request_events_default_upgrade' : 'usage_stats.request_events_tier_ultrafast_upgrade')}
+        </div>
       ) : loading && timeScopedRows.length === 0 ? (
         <div className={styles.hint}>{t('common.loading')}</div>
       ) : remote.error && timeScopedRows.length === 0 ? null : timeScopedRows.length === 0 ? (
@@ -4052,7 +4094,7 @@ export function RequestEventsDetailsCard({
                       {columnVisibility.reasoningTokens && (
                         <td className={styles.requestEventsTokenCell}>
                           <span className={styles.requestEventsTokenValue} data-zero={row.reasoningTokens === 0}>
-                            {row.reasoningTokens.toLocaleString()}
+                            {row.reasoningTokensLabel}
                           </span>
                         </td>
                       )}
@@ -4224,7 +4266,7 @@ export function RequestEventsDetailsCard({
                                   [eventKeys + 'cache_read_tokens', cacheReadTokensLabel],
                                   [eventKeys + 'cache_write_tokens', cacheWriteTokensLabel],
                                   [eventKeys + 'request_events_total_output_tokens', row.outputTokens.toLocaleString()],
-                                  [eventKeys + 'reasoning_tokens', row.reasoningTokens.toLocaleString()],
+                                  [eventKeys + 'reasoning_tokens', row.reasoningTokensLabel],
                                 ].map(([label, value]) => (
                                   <span key={String(label)} className={styles.requestEventsDetailItem}>
                                     {t(label)}: {value}

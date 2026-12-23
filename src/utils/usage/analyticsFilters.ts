@@ -5,7 +5,7 @@ import { normalizeAuthIndex, normalizeUsageSourceId, type UsageDetail } from '@/
 import { resolveSourceDisplay, type SourceInfoMap } from '@/utils/sourceResolver';
 import { resolveUsageDetailServiceTier } from './pricing/usagePricing';
 import { isServiceTierFlow, serviceTierFlow, type ServiceTierFlow } from './serviceTier';
-import { normalizeReasoningEffort } from './reasoningEffort';
+import { normalizeReasoningEffort, readReasoningObservation } from './reasoningEffort';
 
 export interface AnalyticsSourceSelection {
   value: string;
@@ -18,12 +18,14 @@ export interface AnalyticsFilters {
   source?: AnalyticsSourceSelection;
   tier?: ServiceTierFlow;
   effort?: string;
+  effortDefault?: true;
 }
 
 export interface AnalyticsFilterOptions {
   models: string[];
   identities: UsageQueryIdentity[];
   efforts?: string[];
+  has_default_effort?: boolean;
 }
 
 const identityKey = (identity: UsageQueryIdentity) =>
@@ -72,7 +74,13 @@ export function analyticsQueryFilter(
   const filter: UsageQueryFilter = {};
   if (filters.model !== undefined) filter.model = filters.model;
   if (filters.tier !== undefined) filter.tier_flow = filters.tier;
-  if (filters.effort !== undefined) filter.effort = filters.effort.trim().toLowerCase();
+  if (filters.effortDefault) {
+    if (!options.has_default_effort) return { filter, empty: true };
+    filter.effort_default = true;
+  } else if (filters.effort !== undefined) {
+    filter.effort = filters.effort.trim().toLowerCase();
+    if (filter.effort === '' && options.has_default_effort) filter.effort_default = false;
+  }
   if (filters.source) {
     const selected = new Set(filters.source.identities.map(identityKey));
     filter.identities = options.identities.filter((id) =>
@@ -87,9 +95,15 @@ export function matchesAnalyticsFilters(detail: UsageDetail, filters: AnalyticsF
   if (filters.model !== undefined && detail.__modelName !== filters.model) return false;
   if (filters.tier !== undefined && serviceTierFlow(resolveUsageDetailServiceTier(detail)) !== filters.tier)
     return false;
-  if (filters.effort !== undefined &&
-      (normalizeReasoningEffort(detail.reasoning_effort)?.toLowerCase() ?? '') !== filters.effort.trim().toLowerCase())
-    return false;
+  if (filters.effortDefault || filters.effort !== undefined) {
+    const observation = readReasoningObservation(
+      detail.reasoning_observation, detail.reasoning_effort, detail.tokens?.reasoning_tokens
+    );
+    if (Boolean(filters.effortDefault) !== (observation?.effort === 'absent')) return false;
+    if (filters.effort !== undefined &&
+        (normalizeReasoningEffort(detail.reasoning_effort)?.toLowerCase() ?? '') !== filters.effort.trim().toLowerCase())
+      return false;
+  }
   return (
     !filters.source ||
     filters.source.identities.some(
@@ -104,6 +118,7 @@ export function legacyAnalyticsOptions(usage: unknown): AnalyticsFilterOptions {
   const models = new Set<string>();
   const identities = new Map<string, UsageQueryIdentity>();
   const efforts = new Set<string>();
+  let hasDefaultEffort = false;
   if (isRecord(usage) && isRecord(usage.apis)) {
     for (const api of Object.values(usage.apis)) {
       if (!isRecord(api) || !isRecord(api.models)) continue;
@@ -112,9 +127,15 @@ export function legacyAnalyticsOptions(usage: unknown): AnalyticsFilterOptions {
         for (const detail of data.details) {
           if (!isRecord(detail) || typeof detail.timestamp !== 'string') continue;
           models.add(model);
-          efforts.add(normalizeReasoningEffort(
+          const effort = normalizeReasoningEffort(
             detail.reasoning_effort ?? detail.reasoningEffort ?? detail.ReasoningEffort
-          )?.toLowerCase() ?? '');
+          );
+          const observation = readReasoningObservation(
+            detail.reasoning_observation, effort,
+            isRecord(detail.tokens) ? detail.tokens.reasoning_tokens : undefined
+          );
+          if (observation?.effort === 'absent') hasDefaultEffort = true;
+          else efforts.add(effort?.toLowerCase() ?? '');
           const identity = {
             source: typeof detail.source === 'string' ? detail.source : '',
             auth_index:
@@ -125,7 +146,10 @@ export function legacyAnalyticsOptions(usage: unknown): AnalyticsFilterOptions {
       }
     }
   }
-  return { models: [...models].sort(), identities: [...identities.values()], efforts: [...efforts].sort() };
+  return {
+    models: [...models].sort(), identities: [...identities.values()], efforts: [...efforts].sort(),
+    ...(hasDefaultEffort && { has_default_effort: true }),
+  };
 }
 
 export function readAnalyticsNavigationState(state: unknown): AnalyticsFilters | null {
@@ -134,6 +158,8 @@ export function readAnalyticsNavigationState(state: unknown): AnalyticsFilters |
   if (filters.model !== undefined && typeof filters.model !== 'string') return null;
   if (filters.tier !== undefined && !isServiceTierFlow(filters.tier)) return null;
   if (filters.effort !== undefined && typeof filters.effort !== 'string') return null;
+  if (filters.effortDefault !== undefined && (filters.effortDefault !== true || filters.effort !== undefined))
+    return null;
   if (filters.source !== undefined) {
     const source = filters.source;
     if (

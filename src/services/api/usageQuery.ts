@@ -100,6 +100,8 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
     (v.analytics_version !== undefined &&
       (!number(v.analytics_version) || !Number.isSafeInteger(v.analytics_version))) ||
     (v.execution_version !== undefined && !Number.isSafeInteger(v.execution_version)) ||
+    (v.reasoning_observation_version !== undefined &&
+      (!Number.isSafeInteger(v.reasoning_observation_version) || Number(v.reasoning_observation_version) < 1)) ||
     (v.cache_observation_version !== undefined &&
       (!Number.isSafeInteger(v.cache_observation_version) || Number(v.cache_observation_version) < 1)) ||
     (v.max_analytics_rows !== undefined && !number(v.max_analytics_rows))
@@ -167,6 +169,7 @@ export function decodeUsageQueryDetails(v: unknown): UsageQueryDetails {
     if (
       !isRecord(o) ||
       !isUsageQueryMetrics(o.metrics) ||
+      (o.has_default_effort !== undefined && typeof o.has_default_effort !== 'boolean') ||
       !['models', 'apis', 'auth_indices', 'efforts'].every((k) => strings(o[k])) ||
       !Array.isArray(o.identities) ||
       !o.identities.every(
