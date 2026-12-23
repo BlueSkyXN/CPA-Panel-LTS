@@ -472,7 +472,12 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
   },
   {
     canonicalModel: 'claude-opus-5-5',
-    aliases: ['claude-opus-5.5', 'anthropic/claude-opus-5-5', 'anthropic/claude-opus-5.5'],
+    aliases: [
+      'claude-opus-5.5',
+      'anthropic/claude-opus-5-5',
+      'anthropic/claude-opus-5.5',
+      'claude-opus-5-6',
+    ],
     currency: 'USD',
     standard: { short: rateCard(4, 0.2, 5, 20) },
     sourceUrl: ANTHROPIC_PRICING_SOURCE_URL,
@@ -757,7 +762,7 @@ export const PRICE_CATALOG: readonly PriceCatalogEntry[] = [
   // DeepSeek 按记录中的模型版本使用峰时价。tx- 路由沿用对应模型价，origin- 单独定价。
   {
     canonicalModel: 'deepseek-flash',
-    aliases: ['deepseek-v4.1-flash', 'tx-deepseek-v4-1-flash'],
+    aliases: ['deepseek-v4.1-flash', 'deepseek-v4.1-flash:1214', 'tx-deepseek-v4-1-flash'],
     currency: 'USD',
     standard: { short: rateCard(0.3, 0.006, undefined, 1.2) },
     sourceUrl: DEEPSEEK_PRICING_SOURCE_URL,
