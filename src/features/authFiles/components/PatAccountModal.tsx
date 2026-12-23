@@ -16,6 +16,8 @@ import {
   normalizeAccountExtraModels,
   type AccountFormProvider,
 } from '../patProviders';
+import styles from './CredentialDialog.module.scss';
+import { IconShield } from '@/components/ui/icons';
 import { CodingPlanLocalCredentialsHelp } from './CodingPlanLocalCredentialsHelp';
 import { AUTH_FILE_ICONS, parsePriorityValue } from '@/features/authFiles/constants';
 import {
@@ -230,7 +232,13 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
   return (
     <Modal
       open
-      title={t(file ? 'pat_accounts.update' : 'pat_accounts.add')}
+      className={styles.dialog}
+      title={
+        <span className={styles.title}>
+          <IconShield size={22} />
+          {t(file ? 'pat_accounts.update' : 'pat_accounts.add')}
+        </span>
+      }
       onClose={onClose}
       closeDisabled={saving}
       width={520}
@@ -249,183 +257,197 @@ export function PatAccountModal({ file, onClose, onSaved }: Props) {
         </>
       }
     >
-      <div className="form-group">
-        <Select
-          value={provider}
-          options={[
-            { value: 'codebuddy', label: 'CodeBuddy' },
-            { value: 'qoder', label: 'Qoder' },
-            {
-              value: 'ollama-cloud',
-              label: 'Ollama Cloud',
-              iconSrc: AUTH_FILE_ICONS['ollama-cloud'],
-            },
-            { value: 'zcode-coding-plan', label: t('auth_files.filter_zcode-coding-plan') },
-          ]}
-          ariaLabel={t('pat_accounts.provider')}
-          disabled={Boolean(file) || saving}
-          onChange={(value) => {
-            if (isAccountFormProvider(value)) {
-              setProvider(value);
-              setPat('');
-              setDeviceId('');
-              setExtraModels('');
-              setConfig(undefined);
-              setError('');
-            }
-          }}
-          fullWidth
-        />
-      </div>
-      <Input
-        label={t('pat_accounts.label')}
-        value={label}
-        maxLength={120}
-        disabled={saving}
-        onChange={(e) => setLabel(e.target.value)}
-      />
-      <Input
-        label={usesApiKey ? t('pat_accounts.api_key_label') : 'PAT'}
-        type="password"
-        value={pat}
-        autoComplete="new-password"
-        spellCheck={false}
-        autoCapitalize="none"
-        autoCorrect="off"
-        disabled={saving}
-        onChange={(e) => setPat(e.target.value)}
-        hint={t(
-          file && usesApiKey ? 'pat_accounts.keep_api_key_hint' : `pat_accounts.hint_${provider}`
+      <div className={styles.stack}>
+        <div className={styles.inset}>
+          <strong>{t('pat_accounts.provider')}</strong>
+          <Select
+            value={provider}
+            options={[
+              { value: 'codebuddy', label: 'CodeBuddy' },
+              { value: 'qoder', label: 'Qoder' },
+              { value: 'ollama-cloud', label: 'Ollama Cloud' },
+              { value: 'zcode-coding-plan', label: t('auth_files.filter_zcode-coding-plan') },
+            ].map((option) => ({ ...option, iconSrc: AUTH_FILE_ICONS[option.value] }))}
+            ariaLabel={t('pat_accounts.provider')}
+            disabled={Boolean(file) || saving}
+            onChange={(value) => {
+              if (isAccountFormProvider(value)) {
+                setProvider(value);
+                setPat('');
+                setDeviceId('');
+                setExtraModels('');
+                setConfig(undefined);
+                setError('');
+              }
+            }}
+            fullWidth
+          />
+          {file && provider !== 'ollama-cloud' && (
+            <p className={styles.detail}>
+              {t(
+                provider === 'zcode-coding-plan'
+                  ? 'pat_accounts.zcode_edit_hint'
+                  : 'pat_accounts.replace_hint',
+                { name: file.name }
+              )}
+            </p>
+          )}
+          {config?.region && (
+            <div className={styles.totals}>
+              <span className={styles.badge}>
+                {t(`pat_accounts.local_credentials.${config.region}`)}
+              </span>
+              <span className={styles.badge}>ZCode · v{config.version}</span>
+            </div>
+          )}
+          {config && (
+            <p className={styles.detail}>
+              {t('pat_accounts.configuration', {
+                mode: config.transport,
+                endpoint: config.endpoint || '—',
+              })}
+            </p>
+          )}
+        </div>
+        {provider === 'zcode-coding-plan' && (
+          <div className={styles.notice} role="status">
+            {config && !config.hostLoggingAcknowledged && (
+              <>
+                <strong>{t('credential_ui.saved_not_ready')}</strong>
+                <p>{t('pat_accounts.coding_plan_logging_required')}</p>
+              </>
+            )}
+            <p>{t('pat_accounts.coding_plan_single_account_hint')}</p>
+          </div>
         )}
-      />
-      {provider === 'zcode-coding-plan' && (
+        {enabled && !config && !configError && !accountLoadError && (
+          <p role="status">{t('pat_accounts.loading')}</p>
+        )}
+        {(!enabled || configError || accountLoadError) && (
+          <div className="error-box" role="alert">
+            {t(
+              accountLoadError && !configError
+                ? 'pat_accounts.account_load_failed'
+                : `pat_accounts.${configError || 'plugin_unavailable'}`
+            )}
+            {enabled && (
+              <Button variant="secondary" size="sm" onClick={() => setRetry((value) => value + 1)}>
+                {t('pat_accounts.retry')}
+              </Button>
+            )}
+          </div>
+        )}
         <Input
-          label={t('pat_accounts.device_id_label')}
+          label={t('pat_accounts.label')}
+          value={label}
+          maxLength={120}
+          disabled={saving}
+          onChange={(e) => setLabel(e.target.value)}
+        />
+        <Input
+          label={usesApiKey ? t('pat_accounts.api_key_label') : 'PAT'}
           type="password"
-          value={deviceId}
+          value={pat}
           autoComplete="new-password"
           spellCheck={false}
+          autoCapitalize="none"
+          autoCorrect="off"
           disabled={saving}
-          onChange={(e) => setDeviceId(e.target.value)}
-          hint={t('pat_accounts.device_id_hint')}
-        />
-      )}
-      {provider === 'zcode-coding-plan' && (
-        <Input
-          label={t('pat_accounts.extra_models_label')}
-          value={extraModels}
-          placeholder="glm-5.3-highspeed, glm-5.3-flashx"
-          autoComplete="off"
-          spellCheck={false}
-          disabled={saving || !config?.supportsExtraModels}
-          onChange={(e) => setExtraModels(e.target.value)}
+          onChange={(e) => setPat(e.target.value)}
           hint={t(
-            config && !config.supportsExtraModels
-              ? 'pat_accounts.extra_models_upgrade'
-              : 'pat_accounts.extra_models_hint'
+            file && usesApiKey ? 'pat_accounts.keep_api_key_hint' : `pat_accounts.hint_${provider}`
           )}
         />
-      )}
-      {provider === 'zcode-coding-plan' && <CodingPlanLocalCredentialsHelp />}
-      {!file && (
-        <details style={{ margin: '12px 0' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-            {t('pat_accounts.advanced_options')}
-          </summary>
-          <div style={{ display: 'grid', gap: 4, marginTop: 8 }}>
-            <Input
-              label={t('auth_files.prefix_label')}
-              value={prefix}
-              placeholder={t('auth_files.prefix_placeholder')}
-              hint={t('auth_files.prefix_hint')}
-              disabled={saving}
-              onChange={(e) => setPrefix(e.target.value)}
-            />
-            <Input
-              label={t('auth_files.priority_label')}
-              value={priority}
-              type="number"
-              step="1"
-              placeholder={t('auth_files.priority_placeholder')}
-              hint={t('auth_files.priority_hint')}
-              disabled={saving}
-              onChange={(e) => setPriority(e.target.value)}
-            />
-            <Input
-              label={t('auth_files.weight_label')}
-              value={weight}
-              type="number"
-              min={0}
-              max={MAX_CREDENTIAL_WEIGHT}
-              placeholder="1"
-              hint={t('auth_files.weight_hint')}
-              error={weightError || undefined}
-              disabled={saving}
-              onChange={(e) => {
-                setWeight(e.target.value);
-                setWeightError('');
-              }}
-            />
-            <Input
-              label={t('auth_files.note_label')}
-              value={note}
-              placeholder={t('auth_files.note_placeholder')}
-              hint={t('auth_files.note_hint')}
-              disabled={saving}
-              onChange={(e) => setNote(e.target.value)}
-            />
+        {provider === 'zcode-coding-plan' && (
+          <Input
+            label={t('pat_accounts.device_id_label')}
+            type="password"
+            value={deviceId}
+            autoComplete="new-password"
+            spellCheck={false}
+            disabled={saving}
+            onChange={(e) => setDeviceId(e.target.value)}
+            hint={t('pat_accounts.device_id_hint')}
+          />
+        )}
+        {provider === 'zcode-coding-plan' && (
+          <Input
+            label={t('pat_accounts.extra_models_label')}
+            value={extraModels}
+            placeholder="glm-5.3-highspeed, glm-5.3-flashx"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={saving || !config?.supportsExtraModels}
+            onChange={(e) => setExtraModels(e.target.value)}
+            hint={t(
+              config && !config.supportsExtraModels
+                ? 'pat_accounts.extra_models_upgrade'
+                : 'pat_accounts.extra_models_hint'
+            )}
+          />
+        )}
+        {provider === 'zcode-coding-plan' && (
+          <CodingPlanLocalCredentialsHelp
+            key={config?.region}
+            startCollapsed
+            initialRegion={config?.region === 'zai' ? 'zai' : 'bigmodel'}
+          />
+        )}
+        {!file && (
+          <details className={styles.disclosure}>
+            <summary>{t('pat_accounts.advanced_options')}</summary>
+            <div className={styles.stack}>
+              <Input
+                label={t('auth_files.prefix_label')}
+                value={prefix}
+                placeholder={t('auth_files.prefix_placeholder')}
+                hint={t('auth_files.prefix_hint')}
+                disabled={saving}
+                onChange={(e) => setPrefix(e.target.value)}
+              />
+              <Input
+                label={t('auth_files.priority_label')}
+                value={priority}
+                type="number"
+                step="1"
+                placeholder={t('auth_files.priority_placeholder')}
+                hint={t('auth_files.priority_hint')}
+                disabled={saving}
+                onChange={(e) => setPriority(e.target.value)}
+              />
+              <Input
+                label={t('auth_files.weight_label')}
+                value={weight}
+                type="number"
+                min={0}
+                max={MAX_CREDENTIAL_WEIGHT}
+                placeholder="1"
+                hint={t('auth_files.weight_hint')}
+                error={weightError || undefined}
+                disabled={saving}
+                onChange={(e) => {
+                  setWeight(e.target.value);
+                  setWeightError('');
+                }}
+              />
+              <Input
+                label={t('auth_files.note_label')}
+                value={note}
+                placeholder={t('auth_files.note_placeholder')}
+                hint={t('auth_files.note_hint')}
+                disabled={saving}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
+          </details>
+        )}
+        <p className={styles.detail}>{t('pat_accounts.storage_hint')}</p>
+        {error && (
+          <div className="error-box" role="alert">
+            {error}
           </div>
-        </details>
-      )}
-      <p className="hint">{t('pat_accounts.storage_hint')}</p>
-      {provider === 'zcode-coding-plan' && (
-        <p className="hint">{t('pat_accounts.coding_plan_single_account_hint')}</p>
-      )}
-      {provider === 'zcode-coding-plan' && config && !config.hostLoggingAcknowledged && (
-        <p className="hint" role="status">
-          {t('pat_accounts.coding_plan_logging_required')}
-        </p>
-      )}
-      {file && provider !== 'ollama-cloud' && (
-        <p className="hint">
-          {t(
-            provider === 'zcode-coding-plan'
-              ? 'pat_accounts.zcode_edit_hint'
-              : 'pat_accounts.replace_hint',
-            { name: file.name }
-          )}
-        </p>
-      )}
-      {config && (
-        <p className="hint" style={{ overflowWrap: 'anywhere' }}>
-          {t('pat_accounts.configuration', {
-            mode: config.transport,
-            endpoint: config.endpoint || '—',
-          })}
-        </p>
-      )}
-      {enabled && !config && !configError && !accountLoadError && (
-        <p role="status">{t('pat_accounts.loading')}</p>
-      )}
-      {(!enabled || configError || accountLoadError) && (
-        <div className="error-box" role="alert">
-          {t(
-            accountLoadError && !configError
-              ? 'pat_accounts.account_load_failed'
-              : `pat_accounts.${configError || 'plugin_unavailable'}`
-          )}
-          {enabled && (
-            <Button variant="secondary" size="sm" onClick={() => setRetry((value) => value + 1)}>
-              {t('pat_accounts.retry')}
-            </Button>
-          )}
-        </div>
-      )}
-      {error && (
-        <div className="error-box" role="alert">
-          {error}
-        </div>
-      )}
+        )}
+      </div>
     </Modal>
   );
 }

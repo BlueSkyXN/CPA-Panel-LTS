@@ -2,7 +2,7 @@ import { useMemo, type Ref } from 'react';
 import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { yaml } from '@codemirror/lang-yaml';
 import { search, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
-import { keymap } from '@codemirror/view';
+import { keymap, type EditorView } from '@codemirror/view';
 import { useThemeStore } from '@/stores/useThemeStore';
 
 type ConfigSourceEditorProps = {
@@ -11,6 +11,7 @@ type ConfigSourceEditorProps = {
   editorRef?: Ref<ReactCodeMirrorRef>;
   editable: boolean;
   placeholder: string;
+  onReady?: (view: EditorView) => void;
 };
 
 export default function ConfigSourceEditor({
@@ -19,6 +20,7 @@ export default function ConfigSourceEditor({
   editorRef,
   editable,
   placeholder,
+  onReady,
 }: ConfigSourceEditorProps) {
   const dark = useThemeStore((state) => state.theme === 'aurora-nebula');
   const extensions = useMemo(
@@ -29,6 +31,7 @@ export default function ConfigSourceEditor({
   return (
     <CodeMirror
       ref={editorRef}
+      onCreateEditor={onReady}
       value={value}
       onChange={onChange}
       extensions={extensions}

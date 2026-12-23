@@ -14,7 +14,7 @@ import iconDevin from '@/assets/icons/devin.svg';
 import iconMeta from '@/assets/icons/meta.svg';
 import { oauthApi, type OAuthProvider } from '@/services/api/oauth';
 import { vertexApi, type VertexImportResponse } from '@/services/api/vertex';
-import { copyToClipboard } from '@/utils/clipboard';
+import { AuthorizationSteps } from '@/features/authFiles/components/AuthorizationSteps';
 import { getErrorMessage, isRecord } from '@/utils/helpers';
 import {
   createOAuthAttempts,
@@ -574,38 +574,16 @@ export function OAuthPage() {
     }
   };
 
-  const copyLink = async (url?: string) => {
-    if (!url) return;
-    const copied = await copyToClipboard(url);
-    showNotification(
-      t(copied ? 'notification.link_copied' : 'notification.copy_failed'),
-      copied ? 'success' : 'error'
-    );
-  };
-
   const submitCallback = async (provider: OAuthProvider) => {
     const attempt = attempts.current.get(provider);
     if (!attempt?.isCurrent()) return;
     const callbackInput = (states[provider]?.callbackUrl || '').trim();
-    if (!callbackInput) {
-      showNotification(
-        t(
-          provider === 'xai'
-            ? 'auth_login.xai_callback_required'
-            : 'auth_login.oauth_callback_required'
-        ),
-        'warning'
-      );
-      return;
-    }
-    const redirectUrl = resolveCallbackUrl(provider, callbackInput, states[provider]?.state);
+    const redirectUrl = callbackInput && resolveCallbackUrl(provider, callbackInput, states[provider]?.state);
     if (!redirectUrl) {
-      showNotification(
-        t(
-          provider === 'xai' ? 'auth_login.xai_callback_state_missing' : 'auth_login.missing_state'
-        ),
-        'warning'
-      );
+      const message = !callbackInput
+        ? t(provider === 'xai' ? 'auth_login.xai_callback_required' : 'auth_login.oauth_callback_required')
+        : t(provider === 'xai' ? 'auth_login.xai_callback_state_missing' : 'auth_login.missing_state');
+      updateProviderState(provider, { callbackStatus: 'error', callbackError: message });
       return;
     }
     updateProviderState(provider, {
@@ -750,13 +728,19 @@ export function OAuthPage() {
                   </span>
                 }
                 extra={
-                  <Button onClick={() => startAuth(provider.id)} loading={state.polling}>
-                    {loginButtonLabel}
-                  </Button>
+                  state.polling && state.url ? (
+                    <span className={styles.waiting} role="status">
+                      {t(getAuthKey(provider.id, 'oauth_status_waiting'))}
+                    </span>
+                  ) : (
+                    <Button onClick={() => startAuth(provider.id)} loading={state.polling}>
+                      {loginButtonLabel}
+                    </Button>
+                  )
                 }
               >
                 <div className={styles.cardContent}>
-                  <div className={styles.cardHint}>{t(provider.hintKey)}</div>
+                  {!state.url && <div className={styles.cardHint}>{t(provider.hintKey)}</div>}
                   {provider.id === 'gemini-cli' && (
                     <div className={styles.geminiProjectField}>
                       <Input
@@ -781,105 +765,33 @@ export function OAuthPage() {
                       <code className={styles.proxyValue}>{maskProxyUrl(state.proxyUrl)}</code>
                     </p>
                   )}
-                  {state.url && (
-                    <div className={styles.authUrlBox}>
-                      <div className={styles.authUrlLabel}>{t(provider.urlLabelKey)}</div>
-                      <div className={styles.authUrlValue}>{state.url}</div>
-                      <div className={styles.authUrlActions}>
-                        <Button variant="secondary" size="sm" onClick={() => copyLink(state.url!)}>
-                          {t(getAuthKey(provider.id, 'copy_link'))}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => window.open(state.url, '_blank', 'noopener,noreferrer')}
-                        >
-                          {t(getAuthKey(provider.id, 'open_link'))}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  {state.userCode && (
-                    <div className={styles.authUrlBox}>
-                      <div className={styles.authUrlLabel}>
-                        {t('alignment_quota.device_code')}
-                      </div>
-                      <div className={styles.authUrlValue}>{state.userCode}</div>
-                      <div className={styles.authUrlActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={async () => {
-                            const copied = await copyToClipboard(state.userCode!);
-                            showNotification(
-                              t(copied ? 'notification.link_copied' : 'notification.copy_failed'),
-                              copied ? 'success' : 'error'
-                            );
-                          }}
-                        >
-                          {t('auth_login.copilot_user_code_copy')}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  {(provider.id === 'devin' || provider.id === 'meta') && state.state && state.status !== 'success' && <Button variant="secondary" onClick={() => resetProviderAttempt(provider.id)}>{t('common.cancel')}</Button>}
-                  {canSubmitCallback && (
-                    <div className={styles.callbackSection}>
-                      <Input
-                        label={t(
-                          provider.id === 'xai'
-                            ? 'auth_login.xai_callback_label'
-                            : 'auth_login.oauth_callback_label'
-                        )}
-                        hint={t(
-                          provider.id === 'xai'
-                            ? 'auth_login.xai_callback_hint'
-                            : 'auth_login.oauth_callback_hint'
-                        )}
-                        value={state.callbackUrl || ''}
-                        onChange={(e) =>
-                          updateProviderState(provider.id, {
-                            callbackUrl: e.target.value,
-                            callbackStatus: undefined,
-                            callbackError: undefined,
-                          })
-                        }
-                        placeholder={t(
-                          provider.id === 'xai'
-                            ? 'auth_login.xai_callback_placeholder'
-                            : 'auth_login.oauth_callback_placeholder'
-                        )}
-                      />
-                      <div className={styles.callbackActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => submitCallback(provider.id)}
-                          loading={state.callbackSubmitting}
-                        >
-                          {t('auth_login.oauth_callback_button')}
-                        </Button>
-                      </div>
-                      {state.callbackStatus === 'success' && state.status === 'waiting' && (
-                        <div className="status-badge success">
-                          {t('auth_login.oauth_callback_status_success')}
-                        </div>
-                      )}
-                      {state.callbackStatus === 'error' && (
-                        <div className="status-badge error">
-                          {t('auth_login.oauth_callback_status_error')} {state.callbackError || ''}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {state.status && state.status !== 'idle' && (
-                    <div className={statusBadgeClassName}>
+                  {state.status && state.status !== 'idle' && !(state.polling && state.url) && (
+                    <div className={statusBadgeClassName} role="status">
                       {state.status === 'success'
                         ? t(getAuthKey(provider.id, 'oauth_status_success'))
                         : state.status === 'error'
                           ? `${t(getAuthKey(provider.id, 'oauth_status_error'))} ${state.error || ''}`
                           : t(getAuthKey(provider.id, 'oauth_status_waiting'))}
                     </div>
+                  )}
+                  {state.url && state.status !== 'success' && (
+                    <AuthorizationSteps
+                      url={state.url}
+                      userCode={state.userCode}
+                      copyLabel={t(getAuthKey(provider.id, 'copy_link'))}
+                      callback={canSubmitCallback ? {
+                        xai: provider.id === 'xai',
+                        value: state.callbackUrl || '',
+                        onChange: (callbackUrl) => updateProviderState(provider.id, {callbackUrl, callbackStatus: undefined, callbackError: undefined}),
+                        onSubmit: () => void submitCallback(provider.id),
+                        loading: state.callbackSubmitting,
+                        submitted: state.callbackStatus === 'success' && state.status === 'waiting',
+                        error: state.callbackStatus === 'error' ? state.callbackError || t('credential_ui.callback_failed') : undefined,
+                      } : undefined}
+                    />
+                  )}
+                  {(provider.id === 'devin' || provider.id === 'meta') && state.state && state.status !== 'success' && (
+                    <Button variant="secondary" onClick={() => resetProviderAttempt(provider.id)}>{t('common.cancel')}</Button>
                   )}
                   {state.status === 'success' && (
                     <div className={styles.successActions}>

@@ -112,6 +112,7 @@ export function PluginsPage() {
   const [deletingID, setDeletingID] = useState('');
   const [openingConfigID, setOpeningConfigID] = useState('');
   const configRequestSeq = useRef(0);
+  const formRef = useRef<HTMLDivElement>(null);
   const listRequestSeq = useRef(0);
   const storeBusy = usePluginStoreBusy();
   const installedBusy = useInstalledPluginBusy();
@@ -419,6 +420,15 @@ export function PluginsPage() {
 
     if (Object.keys(errors).length > 0) {
       setDraft({ ...draft, errors });
+      // 错误文案插入后再定位，避免固定底栏挡住输入框下方的提示。
+      const form = formRef.current;
+      requestAnimationFrame(() => {
+        if (!form || form !== formRef.current) return;
+        const field = form.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        (field.closest('[data-plugin-field], .form-group') ?? field).scrollIntoView({ block: 'center' });
+      });
       showNotification(t('plugin_management.validation_failed'), 'warning');
       return;
     }
@@ -528,14 +538,18 @@ export function PluginsPage() {
     const value = draft.values[field.name];
     const textValue = typeof value === 'string' ? value : '';
     const errorText = draft.errors[field.name];
+    const id = `plugin-field-${field.name}`;
+    const describedBy = [field.description && `${id}-hint`, errorText && `${id}-error`]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
     if (fieldType === 'boolean') {
       return (
-        <div key={field.name} className={styles.fieldRow}>
+        <div key={field.name} className={styles.fieldRow} data-plugin-field>
           <div className={styles.fieldText}>
             <div className={styles.fieldLabel}>{field.name}</div>
             {field.description ? (
-              <div className={styles.fieldDescription}>{field.description}</div>
+              <div className={styles.fieldDescription} id={`${id}-hint`}>{field.description}</div>
             ) : null}
           </div>
           <Select
@@ -549,17 +563,20 @@ export function PluginsPage() {
               handleFieldBooleanChange(field.name, nextValue === '' ? '' : nextValue === 'true')
             }
             ariaLabel={field.name}
+            ariaInvalid={Boolean(errorText)}
+            ariaDescribedBy={describedBy}
           />
+          {errorText && <div role="alert" id={`${id}-error`} className={styles.fieldError}>{errorText}</div>}
         </div>
       );
     }
 
     if (fieldType === 'enum' && field.enumValues.length > 0) {
       return (
-        <div key={field.name} className={styles.formField}>
-          <label htmlFor={`plugin-field-${field.name}`}>{field.name}</label>
+        <div key={field.name} className={styles.formField} data-plugin-field>
+          <label htmlFor={id}>{field.name}</label>
           <Select
-            id={`plugin-field-${field.name}`}
+            id={id}
             value={textValue}
             options={[
               { value: '', label: t('plugin_management.inherit_config') },
@@ -574,27 +591,31 @@ export function PluginsPage() {
               }))
             }
             placeholder={t('plugin_management.select_placeholder')}
+            ariaInvalid={Boolean(errorText)}
+            ariaDescribedBy={describedBy}
           />
-          {field.description ? <div className={styles.fieldHint}>{field.description}</div> : null}
-          {errorText ? <div className={styles.fieldError}>{errorText}</div> : null}
+          {field.description ? <div id={`${id}-hint`} className={styles.fieldHint}>{field.description}</div> : null}
+          {errorText ? <div role="alert" id={`${id}-error`} className={styles.fieldError}>{errorText}</div> : null}
         </div>
       );
     }
 
     if (fieldType === 'array' || fieldType === 'object') {
       return (
-        <div key={field.name} className={styles.formField}>
-          <label htmlFor={`plugin-field-${field.name}`}>{field.name}</label>
+        <div key={field.name} className={styles.formField} data-plugin-field>
+          <label htmlFor={id}>{field.name}</label>
           <textarea
-            id={`plugin-field-${field.name}`}
+            id={id}
             className={styles.textarea}
+            aria-invalid={Boolean(errorText)}
+            aria-describedby={describedBy}
             value={textValue}
             onChange={handleFieldTextChange(field.name)}
             placeholder={fieldType === 'array' ? '[]' : '{}'}
             spellCheck={false}
           />
-          {field.description ? <div className={styles.fieldHint}>{field.description}</div> : null}
-          {errorText ? <div className={styles.fieldError}>{errorText}</div> : null}
+          {field.description ? <div id={`${id}-hint`} className={styles.fieldHint}>{field.description}</div> : null}
+          {errorText ? <div role="alert" id={`${id}-error`} className={styles.fieldError}>{errorText}</div> : null}
         </div>
       );
     }
@@ -602,7 +623,7 @@ export function PluginsPage() {
     return (
       <Input
         key={field.name}
-        id={`plugin-field-${field.name}`}
+        id={id}
         label={field.name}
         value={textValue}
         onChange={handleFieldTextChange(field.name)}
@@ -931,7 +952,7 @@ export function PluginsPage() {
         }
       >
         {draft && editingPlugin ? (
-          <div className={styles.configForm} inert={savingConfig}>
+          <div className={styles.configForm} ref={formRef} inert={savingConfig}>
             <section className={styles.formSection}>
               <h3>{t('plugin_management.base_settings')}</h3>
               <div className={styles.fieldRow}>

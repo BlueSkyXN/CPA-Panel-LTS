@@ -338,3 +338,26 @@
     transition: none;
   }
 }
+
+.sourceInfo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  select { width: auto; max-width: 100%; min-width: 0; font-size: 13px; }
+  span { flex: 1 1 220px; min-width: 0; }
+}
+.sourceError {
+  text-align: start;
+  background: color-mix(in srgb, var(--error-color) 8%, var(--bg-primary));
+  color: var(--error-color);
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  cursor: pointer;
+  padding: 8px 12px;
+  font: inherit;
+}

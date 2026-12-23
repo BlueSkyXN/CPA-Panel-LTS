@@ -172,8 +172,24 @@ def main():
             page.get_by_role("button", name=re.compile(r"^(Login|Connect)$", re.I)).click()
             page.wait_for_url(re.compile(r".*#/$"))
             page.goto(base + "#/auth-files")
+
+            def provider_icon(control):
+                icon = control.locator("img")
+                icon.wait_for(state="visible")
+                icon.evaluate("img => img.decode()")
+                return icon.get_attribute("src")
+
             page.get_by_role("button", name="Add plugin account", exact=True).click()
             dialog = page.get_by_role("dialog", name="Add plugin account")
+            provider = dialog.get_by_role("button", name="Provider", exact=True)
+            provider.click()
+            logos = {
+                name: provider_icon(page.get_by_role("option", name=name, exact=True))
+                for name in ("CodeBuddy", "Qoder", "Ollama Cloud", "ZCode")
+            }
+            assert len(set(logos.values())) == len(logos)
+            provider.press("Escape")
+            assert provider_icon(provider) == logos["CodeBuddy"]
             dialog.get_by_label("Account label").fill("Fixture account")
             dialog.get_by_label("PAT", exact=True).fill(secrets_used[0])
             dialog.get_by_role("button", name="Save", exact=True).click()
@@ -184,6 +200,7 @@ def main():
             auths[name]["priority"] = 7
             page.get_by_role("button", name="Update credentials", exact=True).click()
             dialog = page.get_by_role("dialog", name="Update credentials")
+            assert provider_icon(dialog.get_by_role("button", name="Provider", exact=True)) == logos["CodeBuddy"]
             assert dialog.get_by_label("PAT", exact=True).input_value() == ""
             dialog.get_by_label("PAT", exact=True).fill(secrets_used[1])
             dialog.get_by_role("button", name="Save", exact=True).click()
@@ -203,6 +220,7 @@ def main():
             dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_role("button", name="Provider", exact=True).click()
             page.get_by_role("option", name="Qoder", exact=True).click()
+            assert provider_icon(dialog.get_by_role("button", name="Provider", exact=True)) == logos["Qoder"]
             dialog.get_by_label("PAT", exact=True).fill("invalid-fixture")
             dialog.get_by_role("button", name="Save", exact=True).click()
             dialog.get_by_text("Enter a valid single-line PAT. Qoder PATs must start with pt-.", exact=True).wait_for()
@@ -222,7 +240,7 @@ def main():
             button("Plugins 2").wait_for()
             assert button("All 2").count() == 1
             assert button("CodeBuddy 1").get_attribute("aria-pressed") == "true"
-            button("Refresh all credentials").click()
+            button("CodeBuddy · Refresh page quota (1)").click()
             page.get_by_text("73.125", exact=True).wait_for()
             assert quota_calls == ["codebuddy"] and not summary_calls
             button("Qoder 1").click()
@@ -241,7 +259,7 @@ def main():
             page.set_viewport_size({"width": 1440, "height": 1000})
             button("CodeBuddy 1").click()
             quota_rejected = True
-            button("Refresh all credentials").click()
+            button("CodeBuddy · Refresh page quota (1)").click()
             page.get_by_text(re.compile("Credential rejected; update PAT")).first.wait_for()
             assert not page.get_by_text("73.125", exact=True).count()
             assert quota_calls == ["codebuddy", "qoder", "codebuddy"]
@@ -261,6 +279,11 @@ def main():
             models_dialog = page.get_by_role("dialog").filter(has_text="Supported models")
             models_dialog.get_by_test_id("auth-file-model-item").last.wait_for()
             assert models_dialog.get_by_test_id("auth-file-model-item").count() == 14
+            first_model = models_dialog.get_by_test_id("auth-file-model-item").first
+            assert first_model.evaluate("el => el.tagName === 'BUTTON' && el.tabIndex === 0")
+            first_model.focus()
+            first_model.press("Tab")
+            assert models_dialog.get_by_test_id("auth-file-model-item").nth(1).evaluate("el => document.activeElement === el")
             desktop_layout = models_dialog.evaluate("""dialog => {
                 const rows = [...dialog.querySelectorAll('[data-testid="auth-file-model-item"]')];
                 const typeRightEdges = rows.map(row => row.lastElementChild?.getBoundingClientRect().right ?? 0);
@@ -319,6 +342,11 @@ def main():
             dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_role("button", name="Provider", exact=True).click()
             page.get_by_role("option", name="ZCode", exact=True).click()
+            assert provider_icon(dialog.get_by_role("button", name="Provider", exact=True)) == logos["ZCode"]
+            notice = dialog.get_by_text("You can save this account, but requests are blocked", exact=True)
+            notice.wait_for()
+            assert notice.evaluate("el => el.getBoundingClientRect().bottom <= el.closest('.modal-body').getBoundingClientRect().bottom")
+            assert not dialog.locator("details[open]").count()
             dialog.get_by_label("Account label").fill("ZCode fixture")
             dialog.get_by_label("API key", exact=True).fill("zcode-fixture.synthetic-secret")
             dialog.get_by_label("Extra models", exact=True).fill(" glm-5.3-highspeed, glm-5.3-flashx, glm-5.3-highspeed ")
@@ -390,6 +418,7 @@ def main():
             dialog = page.get_by_role("dialog", name="Add plugin account")
             dialog.get_by_role("button", name="Provider", exact=True).click()
             page.get_by_role("option", name="Ollama Cloud", exact=True).click()
+            assert provider_icon(dialog.get_by_role("button", name="Provider", exact=True)) == logos["Ollama Cloud"]
             dialog.get_by_label("Account label").fill("Ollama fixture")
             dialog.get_by_label("API key", exact=True).fill("invalid key with space")
             dialog.get_by_role("button", name="Save", exact=True).click()

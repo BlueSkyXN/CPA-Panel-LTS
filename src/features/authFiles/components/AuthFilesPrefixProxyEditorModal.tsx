@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -31,6 +32,7 @@ export type AuthFilesPrefixProxyEditorModalProps = {
 
 export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEditorModalProps) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const {
     disableControls,
     modelPolicySupported,
@@ -86,7 +88,7 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
             }}
             disabled={editor?.saving === true || !updatedText}
           >
-            {t('common.copy')}
+            {t('credential_ui.copy_json')}
           </Button>
           <Button
             onClick={onSave}
@@ -115,36 +117,6 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
           ) : (
             <>
               {editor.error && <div className={styles.prefixProxyError}>{editor.error}</div>}
-              <div className={styles.prefixProxyJsonWrapper}>
-                <label className={styles.prefixProxyLabel}>
-                  {t('auth_files.prefix_proxy_info_label')}
-                </label>
-                <textarea
-                  className={styles.prefixProxyTextarea}
-                  rows={8}
-                  readOnly
-                  value={editor.fileInfoText}
-                />
-              </div>
-              <div className={styles.prefixProxyJsonWrapper}>
-                <label className={styles.prefixProxyLabel}>
-                  {editor.json
-                    ? t('auth_files.prefix_proxy_source_label')
-                    : t('auth_files.prefix_proxy_invalid_content_label')}
-                </label>
-                {editor.json ? (
-                  <textarea
-                    className={styles.prefixProxyTextarea}
-                    rows={10}
-                    readOnly
-                    value={previewText}
-                  />
-                ) : (
-                  <pre className={styles.prefixProxyInvalidContentPreview}>
-                    {invalidContentPreview}
-                  </pre>
-                )}
-              </div>
               {editor.json && (
                 <div className={styles.prefixProxyFields}>
                   <Input
@@ -160,26 +132,28 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
                     disabled={disableControls || editor.saving || !editor.json}
                     onChange={(proxyUrl) => onChange('proxyUrl', proxyUrl)}
                   />
-                  <Input
-                    label={t('auth_files.priority_label')}
-                    value={editor.priority}
-                    placeholder={t('auth_files.priority_placeholder')}
-                    hint={t('auth_files.priority_hint')}
-                    disabled={disableControls || editor.saving || !editor.json}
-                    onChange={(e) => onChange('priority', e.target.value)}
-                  />
-                  <Input
-                    label={t('auth_files.weight_label')}
-                    value={editor.weight}
-                    type="number"
-                    step="1"
-                    max={MAX_CREDENTIAL_WEIGHT}
-                    placeholder="1"
-                    hint={t('auth_files.weight_hint')}
-                    error={editor.weightError ?? undefined}
-                    disabled={disableControls || editor.saving || !editor.json}
-                    onChange={(e) => onChange('weight', e.target.value)}
-                  />
+                  <div className={styles.routingFields}>
+                    <Input
+                      label={t('auth_files.priority_label')}
+                      value={editor.priority}
+                      placeholder={t('auth_files.priority_placeholder')}
+                      hint={t('auth_files.priority_hint')}
+                      disabled={disableControls || editor.saving || !editor.json}
+                      onChange={(e) => onChange('priority', e.target.value)}
+                    />
+                    <Input
+                      label={t('auth_files.weight_label')}
+                      value={editor.weight}
+                      type="number"
+                      step="1"
+                      max={MAX_CREDENTIAL_WEIGHT}
+                      placeholder="1"
+                      hint={t('auth_files.weight_hint')}
+                      error={editor.weightError ?? undefined}
+                      disabled={disableControls || editor.saving || !editor.json}
+                      onChange={(e) => onChange('weight', e.target.value)}
+                    />
+                  </div>
                   {supportsAuthFileWebsockets(editor.providerKey) && (
                     <div className="form-group">
                       <label>{t('auth_files.websockets_label')}</label>
@@ -205,9 +179,11 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
                     </div>
                   )}
                   <div className="form-group">
-                    <label>{t('auth_files.headers_label')}</label>
+                    <label htmlFor={`${fieldId}-headers`}>{t('auth_files.headers_label')}</label>
                     <textarea
                       className={`input ${editor.headersError ? styles.prefixProxyTextareaInvalid : ''}`}
+                      id={`${fieldId}-headers`}
+                      aria-describedby={editor.headersError ? `${fieldId}-headers-error ${fieldId}-headers-help` : `${fieldId}-headers-help`}
                       value={editor.headersText}
                       placeholder={t('auth_files.headers_placeholder')}
                       rows={4}
@@ -215,8 +191,8 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
                       disabled={disableControls || editor.saving || !editor.json}
                       onChange={(e) => onChange('headersText', e.target.value)}
                     />
-                    {editor.headersError && <div className="error-box">{editor.headersError}</div>}
-                    <div className="hint">{t('auth_files.headers_hint')}</div>
+                    {editor.headersError && <div role="alert" id={`${fieldId}-headers-error`} className="error-box">{editor.headersError}</div>}
+                    <div id={`${fieldId}-headers-help`} className="hint">{t('auth_files.headers_hint')}</div>
                   </div>
                   {modelPolicySupported && (
                     <>
@@ -281,6 +257,30 @@ export function AuthFilesPrefixProxyEditorModal(props: AuthFilesPrefixProxyEdito
                   />
                 </div>
               )}
+              <details className={styles.previewDisclosure} key={editor.fileName} open={!editor.json}>
+                <summary>{t('credential_ui.inspect_json')}</summary>
+                <div className={styles.prefixProxyJsonWrapper}>
+                  <label className={styles.prefixProxyLabel} htmlFor={`${fieldId}-info`}>
+                    {t('auth_files.prefix_proxy_info_label')}
+                  </label>
+                  <textarea id={`${fieldId}-info`} className={styles.prefixProxyTextarea} rows={6} readOnly value={editor.fileInfoText} />
+                </div>
+                <div className={styles.prefixProxyJsonWrapper}>
+                  {editor.json ? (
+                    <>
+                      <label className={styles.prefixProxyLabel} htmlFor={`${fieldId}-preview`}>
+                        {t('auth_files.prefix_proxy_source_label')}
+                      </label>
+                      <textarea id={`${fieldId}-preview`} className={styles.prefixProxyTextarea} rows={8} readOnly value={previewText} />
+                    </>
+                  ) : (
+                    <>
+                      <strong>{t('auth_files.prefix_proxy_invalid_content_label')}</strong>
+                      <pre className={styles.prefixProxyInvalidContentPreview}>{invalidContentPreview}</pre>
+                    </>
+                  )}
+                </div>
+              </details>
             </>
           )}
         </div>

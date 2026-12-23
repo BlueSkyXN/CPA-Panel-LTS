@@ -26,6 +26,7 @@ import {
   listSiwcTargets,
 } from '../siwcBinding';
 import { ProviderIcon } from './ProviderIcon';
+import { Step, AuthorizationAddress } from './AuthorizationSteps';
 import styles from './SiwcBindDialog.module.scss';
 
 type Phase = 'idle' | 'starting' | 'wait' | 'ok' | 'error' | 'unsupported' | 'expired';
@@ -33,15 +34,6 @@ type Feedback = 'invalid_callback' | 'callback_failed' | 'submitted' | 'toggle_f
 type View = 'pick' | 'manage' | 'flow' | 'failed' | 'success';
 const COPIED_RESET_MS = 1400;
 const CALLBACK_PLACEHOLDER = 'http://127.0.0.1:1455/auth/callback?code=…&state=…';
-
-const splitAuthUrl = (url: string): { host: string; rest: string } => {
-  try {
-    const parsed = new URL(url);
-    return { host: parsed.host, rest: `${parsed.pathname}${parsed.search}${parsed.hash}` };
-  } catch {
-    return { host: '', rest: url };
-  }
-};
 
 /** Brand heading: provider glyph, title and a one-line method caption. */
 function Heading({ title, caption }: { title: string; caption: string }) {
@@ -197,26 +189,6 @@ function PickerRows({
         );
       })}
     </div>
-  );
-}
-
-function Step({ title, titleFor, children }: { title: string; titleFor?: string; children: ReactNode }) {
-  return (
-    <li className={styles.step}>
-      <span className={styles.stepIndex} aria-hidden="true" />
-      <div className={styles.stepBody}>
-        <div className={styles.stepHead}>
-          {titleFor ? (
-            <label className={styles.stepTitle} htmlFor={titleFor}>
-              {title}
-            </label>
-          ) : (
-            <span className={styles.stepTitle}>{title}</span>
-          )}
-        </div>
-        {children}
-      </div>
-    </li>
   );
 }
 
@@ -480,7 +452,6 @@ export function SiwcBindDialog({
   // is still valid server-side, so pasting the callback recovers without a restart.
   const callbackDisabled = !session;
   const url = session?.url;
-  const urlParts = url ? splitAuthUrl(url) : null;
   const onCallbackChange = (event: ChangeEvent<HTMLInputElement>) => {
     setCallback(event.target.value);
     if (callbackError) setFeedback('');
@@ -500,12 +471,9 @@ export function SiwcBindDialog({
   const steps = session && (
     <ol className={styles.steps}>
       <Step title={t('siwc.step_open')}>
-        <div className={styles.urlField} aria-busy={!urlParts}>
-          {urlParts ? (
-            <span className={styles.urlText} title={url}>
-              <span className={styles.urlHost}>{urlParts.host}</span>
-              <span className={styles.urlRest}>{urlParts.rest}</span>
-            </span>
+        <div className={styles.urlField} aria-busy={!url}>
+          {url ? (
+            <AuthorizationAddress url={url} />
           ) : (
             <span className={styles.urlSkeleton} aria-label={t('siwc.starting')} />
           )}

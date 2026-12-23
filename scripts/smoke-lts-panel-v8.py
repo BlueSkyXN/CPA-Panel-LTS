@@ -70,6 +70,34 @@ def run():
                     print('SEARCH DIAGNOSTIC',page.evaluate("({same:window.__configSearchNode===document.querySelector('input[type=search]'),value:document.querySelector('input[type=search]')?.value,hash:location.hash})"))
                     raise
         print('PASS repeated config field navigation')
+        base['locate_config_field'](page, 'usageDetailMaxRecords', 'observability.usage.usage-detail-max-records')
+        limit = page.get_by_label('Maximum retained usage records', exact=True)
+        limit.fill('2500')
+        base['locate_config_field'](page, 'codexModelFallbackEnabled', 'upstream.codex.model-fallback.enabled')
+        page.get_by_role('group', name='Enable model fallback').get_by_role('button', name='On', exact=True).click()
+        expect(page.get_by_test_id('codex-draft-summary')).not_to_be_visible()
+        page.get_by_role('button', name='Add fallback rule').click()
+        page.get_by_label('Source model', exact=True).fill('model-a')
+        page.get_by_label('Targets in order, one per line', exact=True).fill('model-b\nmodel-c')
+        page.get_by_role('button', name='Source File Editor', exact=True).click()
+        editor = page.locator('.cm-content')
+        content = editor.evaluate('el => el.cmView.rootView.view.state.doc.toString()')
+        assert 'usage-detail-max-records: 2500' in content and 'from: model-a' in content
+        assert content.index('model-b', content.index('from: model-a')) < content.index('model-c', content.index('from: model-a'))
+        page.get_by_role('button', name='Visual Editor', exact=True).click()
+        base['locate_config_field'](page, 'usageDetailMaxRecords', '用量明细保留上限')
+        expect(limit).to_have_value('2500')
+        page.get_by_role('searchbox').fill('access.resource-allowlists')
+        page.get_by_role('button', name=re.compile('Resource allowlists')).click()
+        page.get_by_text('access.resource-allowlists is absent.', exact=False).wait_for()
+        editor.evaluate('''el => {
+          const view=el.cmView.rootView.view;
+          view.dispatch({changes:{from:view.state.doc.length, insert:'\\ninvalid: [broken\\n'}});
+        }''')
+        page.get_by_role('button', name=re.compile('Check YAML at line')).click()
+        assert editor.evaluate('el => el.contains(document.activeElement)')
+        assert not state.config_yaml_puts
+        print('PASS typed settings, ordered fallback, draft materialization, YAML sections and error location')
         page.goto(app+'/#/auth-files')
         def open_siwc():
             card=page.get_by_test_id('auth-file-card').filter(has=page.get_by_text('siwc-ui.json',exact=True))
@@ -143,7 +171,7 @@ def run():
         print('PASS SIWC invalid callback, failed-poll recovery, toggle readback, late-start cancellation')
         page.goto(app+'/#/quota')
         for title in ('Claude Quota','Plugin Quota'):
-            page.locator('div.card').filter(has=page.get_by_text(title,exact=True)).get_by_role('button',name=re.compile('Refresh all',re.I)).click()
+            page.locator('div.card').filter(has=page.get_by_text(title,exact=True)).get_by_role('button',name=re.compile(r'Refresh page quota \(1\)',re.I)).click()
         page.get_by_text('Synthetic credit balance',exact=True).wait_for()
         expect(page.get_by_text('$12.50',exact=False).first).to_be_visible()
         expect(page.get_by_text('$1.25',exact=False).first).to_be_visible()

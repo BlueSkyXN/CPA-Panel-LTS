@@ -79,3 +79,10 @@ test('all pages provide localized task guidance and shared decision help', () =>
   assert.equal(nav.CONFIG_FIELDS.codexAbnormalReasoningRetryHedgeDelayMs.defaultReference, '1000 ms');
   assert.equal(nav.CONFIG_FIELDS.codexAbnormalReasoningRetryMaxRetries.defaultReference, '2');
 });
+
+test('search accepts canonical v8 paths and existing aliases',()=>{
+  for (const [key,field] of [
+    ['server.host','host'], ['logging-to-file','loggingToFile'], ['observability.logs.request-log','requestLog'],
+    ['upstream.codex.model-fallback.enabled','codexModelFallbackEnabled'], ['用量明细保留上限','usageDetailMaxRecords'],
+  ]) assert.equal(nav.searchConfigFields(key,i18n.t)[0]?.field,field);
+});

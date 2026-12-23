@@ -1,3 +1,5 @@
+import { CORE_FIELDS, CORE_FIELD_IDS, type CoreFieldId } from '@/types/coreConfigFields';
+import { canonicalYamlKey } from '@/utils/v8VisualProjection';
 import type { TFunction } from 'i18next';
 import type { VisualConfigValues } from '@/types/visualConfig';
 
@@ -29,7 +31,13 @@ export type ConfigFieldMeta = {
   advanced?: boolean;
   aliases?: string[];
 };
+const coreFieldMeta = Object.fromEntries(CORE_FIELD_IDS.map((id) => [id, {
+  labelKey: `core_config.fields.${id}`,
+  yamlKey: CORE_FIELDS[id].path,
+  fullWidth: ['multiline', 'mappings', 'triggers', 'tools'].includes(CORE_FIELDS[id].kind),
+}])) as Record<CoreFieldId, ConfigFieldMeta>;
 export const CONFIG_FIELDS = {
+  ...coreFieldMeta,
   host: {
     labelKey: 'config_management.visual.sections.server.host',
     yamlKey: 'host',
@@ -673,6 +681,7 @@ export const CONFIG_DOMAINS = [
           'rmDisableAutoUpdatePanel',
           'rmPanelRepo',
           'githubToken',
+          'managementBaseUrl',
         ],
       },
       {
@@ -687,6 +696,18 @@ export const CONFIG_DOMAINS = [
           'googleUltraClientVersion',
         ],
       },
+      {
+        id: 'limits',
+        fields: ['apiRequestBodyMaxBytes', 'responseCompressionEnabled', 'responseCompressionMinBytes', 'shutdownTimeout', 'trustedProxies'],
+      },
+      {
+        id: 'discovery',
+        fields: ['discoveryEnabled', 'discoveryServiceName', 'discoveryServiceType', 'discoveryAuthRequired', 'discoveryAdvertiseManagement', 'discoverySubtypes', 'discoveryInterfacesInclude', 'discoveryInterfacesExclude'],
+      },
+      {
+        id: 'storage',
+        fields: ['kvStoreDisabled', 'kvStorePath', 'kvStoreThoughtSignatureTtl', 'kvStoreSyncMode', 'kvStoreSyncInterval', 'kvStoreTtlRefreshThreshold'],
+      },
     ],
   },
   {
@@ -699,11 +720,15 @@ export const CONFIG_DOMAINS = [
       },
       {
         id: 'logging',
-        fields: ['loggingToFile', 'logsMaxTotalSizeMb', 'errorLogsMaxFiles'],
+        fields: ['loggingToFile', 'logsMaxTotalSizeMb', 'errorLogsMaxFiles', 'requestLog', 'pprofEnable', 'pprofAddr'],
       },
       {
         id: 'usage',
-        fields: ['usageStatisticsEnabled', 'redisUsageQueueRetentionSeconds'],
+        fields: ['usageStatisticsEnabled', 'redisUsageQueueRetentionSeconds', 'usageDetailMaxRecords'],
+      },
+      {
+        id: 'snapshots',
+        fields: ['inFlightSnapshotInterval', 'inFlightStaleAfter', 'inFlightStagingRetention', 'inFlightMaxPartBytes', 'inFlightMaxPartCount', 'inFlightMaxRevisionBytes', 'inFlightMaxAggregateGroups', 'inFlightMaxDetails', 'inFlightMaxStringBytes'],
       },
     ],
   },
@@ -737,6 +762,8 @@ export const CONFIG_DOMAINS = [
           'maxRetryInterval',
           'transientErrorCooldownSeconds',
           'disableCooling',
+          'routingCooldownStatusCode',
+          'routingCooldownSaveCooldownStatus',
         ],
       },
       {
@@ -751,6 +778,10 @@ export const CONFIG_DOMAINS = [
           'streaming.bootstrapRetries',
           'streaming.nonstreamKeepaliveInterval',
         ],
+      },
+      {
+        id: 'concurrency',
+        fields: ['concurrencyMaxLimit', 'concurrencyCpaHeartbeatTimeout', 'concurrencyCpaCancelBound', 'concurrencyReclaimGrace', 'concurrencyCleanupInterval', 'concurrencyReleaseFlushInterval', 'concurrencyReleaseMaxBackoff', 'concurrencyBusyRetryMin', 'concurrencyBusyRetryMax'],
       },
     ],
   },
@@ -781,6 +812,18 @@ export const CONFIG_DOMAINS = [
           'codexCompaction',
         ],
       },
+      {
+        id: 'claude-runtime',
+        fields: ['claudeModelLevelCooling', 'claudeToolSearch', 'claudeServerSideFallback', 'claudeUpstreamRequestCompression', 'claudeSessionDatePinDays', 'claudeOauthIncludeCreateApiKey', 'clientClaudeShowCodexCommentary'],
+      },
+      {
+        id: 'claude-identity',
+        fields: ['claudeDisableClaudeCloakMode', 'claudeDisableCloakingModelList', 'claudeCloakEntrypoint', 'claudeCloakCallerSystemAsReminder', 'claudeCloakSystemPromptPrefixFile', 'claudeCloakSystemPromptPrefix'],
+      },
+      {
+        id: 'claude-headers',
+        fields: ['claudeHeaderDefaultsTimezone', 'claudeHeaderDefaultsClientRequestId', 'claudeHeaderDefaultsInjectDiagnostics', 'claudeHeaderDefaultsNativeEntrypoints', 'claudeHeaderDefaultsAnthropicBetaStrip', 'claudeHeaderDefaultsAnthropicBetaAppend'],
+      },
     ],
   },
   {
@@ -794,6 +837,8 @@ export const CONFIG_DOMAINS = [
           'codexRateLimitContinuityEnabled',
           'codexLunaReserveEnabled',
           'codexLunaReserveAutoFallback',
+          'codexRateLimitContinuityObservationWindowSeconds',
+          'codexModelLevelCooling',
         ],
       },
       { id: 'context', fields: ['codexZcodeContextUsage'] },
@@ -843,6 +888,22 @@ export const CONFIG_DOMAINS = [
           'codexAbnormalReasoningRetryClientUsageAggregation',
         ],
       },
+      {
+        id: 'client',
+        fields: ['clientCodexEnableApplyPatch', 'clientCodexExtraUserAgents', 'clientCodexWebSearchResultCacheEnabled', 'clientCodexWebSearchResultCacheTtl', 'clientCodexWebSearchResultCacheLimit', 'codexClientMetadataMode', 'codexClientMetadataWorkspacePolicy', 'codexDesktopToolOverlayEnabled', 'codexDesktopToolOverlayTools', 'codexSigninWithChatgptIdentifier'],
+      },
+      {
+        id: 'models',
+        fields: ['codexModelFallbackEnabled', 'codexModelFallbackTriggers', 'codexModelFallbackReasoningContinuity', 'codexModelFallbackMappings', 'codexModelFallbackGlobalTargets'],
+      },
+      {
+        id: 'transport',
+        fields: ['codexWebsocketCompression', 'codexUpstreamRequestCompression', 'codexUpstreamRequestCompressionMinBytes', 'codexStreamBootstrapBuffering', 'codexStreamBootstrapTimeout', 'codexDisableCodexCloaking', 'codexOrphanDelegationCompatibility', 'codexResponseSteering'],
+      },
+      {
+        id: 'media',
+        fields: ['codexLiveMediaRelayEnabled', 'codexLiveMediaRelayMaxSessions', 'codexLiveMediaRelayDisablePrivateRemoteIps', 'codexLiveMediaRelayPublicIp', 'codexLiveMediaRelayUdpPortMin', 'codexLiveMediaRelayUdpPortMax'],
+      },
     ],
   },
   {
@@ -862,11 +923,23 @@ export const CONFIG_DOMAINS = [
       },
       {
         id: 'devin',
-        fields: ['devinSensitiveWords', 'devinSensitiveWordsReplace', 'devinSensitivePatternsReplace'],
+        fields: ['devinSensitiveWords', 'devinSensitiveWordsReplace', 'devinSensitivePatternsReplace', 'devinModelLevelCooling'],
       },
       {
         id: 'images',
-        fields: ['disableImageGeneration', 'gptImage2BaseModel', 'codexVideo'],
+        fields: ['disableImageGeneration', 'gptImage2BaseModel', 'codexVideo', 'multimediaVideoResultAuthCacheTtl'],
+      },
+      {
+        id: 'connections',
+        fields: ['metaConnectionPoolEnabled', 'metaConnectionPoolIdleConnTimeout', 'metaConnectionPoolMaxIdleConnsPerHost', 'xaiInjectXSearch'],
+      },
+      {
+        id: 'antigravity-session',
+        fields: ['antigravityRefreshMode', 'antigravityRefreshLead', 'antigravityTosPauseWindow', 'antigravitySkipRefreshOnTosViolation', 'antigravityAicodeEndpointMode', 'antigravityUserAgentPlatform', 'antigravityStrictHubEnvelope', 'antigravityPreserveStreamUsageMetadata'],
+      },
+      {
+        id: 'antigravity-pool',
+        fields: ['antigravityConnectionPoolEnabled', 'antigravityConnectionPoolIdleConnTimeout', 'antigravityConnectionPoolMaxIdleConnsPerHost', 'antigravityConnectionPoolReuseWithinTurn', 'antigravityConnectionPoolShareWithProbes', 'antigravityGzipRequestMinBytes'],
       },
     ],
   },
@@ -898,7 +971,7 @@ export const CONFIG_DOMAINS = [
     pages: [
       {
         id: 'runtime',
-        fields: ['pluginsEnabled'],
+        fields: ['pluginsEnabled', 'pluginsDir'],
       },
       {
         id: 'sources',
@@ -1009,9 +1082,11 @@ export function searchConfigFields(query: string, t: TFunction): ConfigSearchRes
         String(t(meta.labelKey, { lng: 'en' })),
         String(t(meta.labelKey, { lng: 'zh-CN' })),
       ].map((s) => s.toLocaleLowerCase());
-      const keys = meta.yamlKey.toLowerCase();
+      const yamlKey = canonicalYamlKey(meta.yamlKey);
+      const keys = yamlKey.toLowerCase();
       const haystack = [
         keys,
+        meta.yamlKey.toLowerCase(),
         ...labels,
         ...(meta.aliases ?? []).map((s) => s.toLocaleLowerCase()),
       ].join(' ');
@@ -1022,8 +1097,8 @@ export function searchConfigFields(query: string, t: TFunction): ConfigSearchRes
           field,
           location,
           label,
-          yamlKey: meta.yamlKey,
-          score: keys === needle ? 0 : labels.includes(needle) ? 1 : keys.includes(needle) ? 2 : 3,
+          yamlKey,
+          score: keys === needle || meta.yamlKey === needle ? 0 : labels.includes(needle) ? 1 : keys.includes(needle) ? 2 : 3,
         },
       ];
     })

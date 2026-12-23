@@ -37,6 +37,7 @@ import {
   isRuntimeOnlyAuthFile,
   normalizeProviderKey,
 } from '@/features/authFiles/constants';
+import { CredentialRecoveryDialog } from '@/features/authFiles/components/CredentialRecoveryDialog';
 import { AuthFileCard } from '@/features/authFiles/components/AuthFileCard';
 import { AuthFileActionsMenu } from '@/features/authFiles/components/AuthFileActionsMenu';
 import {
@@ -103,7 +104,11 @@ export function AuthFilesPage() {
   const requestedProvider = normalizeProviderKey(searchParams.get('provider') || '');
 
   const [runtimeAction, setRuntimeAction] = useState<CredentialActionTarget | null>(null);
+  const [recovery, setRecovery] = useState<{ file: AuthFileItem; revision: number } | null>(null);
   const [siwcTarget, setSiwcTarget] = useState<AuthFileItem | null>(null);
+  useEffect(() => {
+    if (!isCurrentLayer) setRecovery(null);
+  }, [isCurrentLayer]);
   const [filter, setFilter] = useState<'all' | string>('all');
   const [patTarget, setPatTarget] = useState<AuthFileItem | null | undefined>(undefined);
   const supportsPat = useAuthStore((s) => s.pluginSupportKnown && s.supportsPlugin);
@@ -933,6 +938,7 @@ export function AuthFilesPage() {
                     codexRemoteCloudConnectSummary={codexRemoteCloudConnectSummaryCache.get(
                       file.name
                     )}
+                    onRecover={(file) => setRecovery({ file, revision: apiClient.getConnectionRevision() })}
                     onBindSiwc={setSiwcTarget}
                     onRuntimeAction={(file, action) => setRuntimeAction({ action, files: [file], revision: apiClient.getConnectionRevision() })}
                     onShowModels={showModels}
@@ -1147,6 +1153,16 @@ export function AuthFilesPage() {
           )
         : null}
       {runtimeAction && <CredentialActionDialog target={runtimeAction} onClose={() => setRuntimeAction(null)} onMutated={(names) => { invalidateDerivedCaches(names); void loadFiles({ background: true }); }} />}
+      {recovery && isCurrentLayer && (
+        <CredentialRecoveryDialog
+          {...recovery}
+          onClose={() => setRecovery(null)}
+          onSaved={() => {
+            invalidateDerivedCaches([recovery.file.name]);
+            void loadFiles({ background: true });
+          }}
+        />
+      )}
       {siwcTarget && <SiwcBindDialog key={siwcTarget.name} file={siwcTarget} onClose={() => setSiwcTarget(null)} onSaved={() => { invalidateDerivedCaches([siwcTarget.name]); void loadFiles({ background: true }); }} />}
     </div>
   );

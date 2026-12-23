@@ -1,3 +1,5 @@
+import { CORE_FIELD_IDS } from '@/types/coreConfigFields';
+import { readCoreFields, validateCoreFields, writeCoreFields } from '@/utils/coreConfigValues';
 import { literalDraftFromMap, serializeLiteralDraft } from '@/components/providers/sensitiveReplacementDraft';
 import {
   projectConfigForVisual,
@@ -474,6 +476,7 @@ export function getVisualConfigValidationErrors(
 ): VisualConfigValidationErrors {
   const dirtyFields = changedFields ?? new Set<string>();
   return {
+    ...validateCoreFields(values, dirtyFields),
     ...flowControlValidation(values, dirtyFields),
     antigravitySensitiveWordsReplace:
       dirtyFields.has('antigravitySensitiveWordsReplace') &&
@@ -1904,6 +1907,7 @@ function getNextDirtyFields(
 
   (
     [
+      ...CORE_FIELD_IDS,
       'rmDisableAutoUpdatePanel',
       'errorLogsMaxFiles',
       'usageStatisticsEnabled',
@@ -2297,6 +2301,7 @@ export function useVisualConfig() {
       );
 
       const newValues: VisualConfigValues = {
+        ...readCoreFields(document),
         host: typeof parsed.host === 'string' ? parsed.host : '',
         port: String(parsed.port ?? ''),
         maxRequestBodyBytes: String(rawMaxRequestBodyBytes ?? ''),
@@ -3384,6 +3389,7 @@ export function useVisualConfig() {
           deleteIfMapEmpty(doc, ['payload']);
         }
 
+        writeCoreFields(doc, values, dirtyFields);
         return applyVisualProjection(currentYaml, before, doc);
       } catch (error: unknown) {
         if (error instanceof VisualConfigApplyError) throw error;

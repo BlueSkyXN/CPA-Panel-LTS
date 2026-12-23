@@ -2515,6 +2515,23 @@ def run_plugin_config_patch_smoke(page: Any, app_url: str) -> None:
     config_dialog = page.get_by_role("dialog", name="Configure Mock Resource Plugin")
     config_dialog.wait_for()
     config_dialog.get_by_label("label", exact=True).fill("updated-label")
+    advanced = config_dialog.get_by_label("advanced", exact=True)
+    baseline = advanced.input_value()
+    advanced.fill("{")
+    config_dialog.get_by_role("button", name="Save", exact=True).click()
+    page.wait_for_function("document.activeElement?.matches('textarea[aria-invalid=true]')")
+    assert advanced.evaluate("""node => {
+        const error = document.getElementById(node.id + '-error');
+        let container = node.parentElement;
+        while (container && !['auto', 'scroll'].includes(getComputedStyle(container).overflowY)) {
+          container = container.parentElement;
+        }
+        const viewport = container.getBoundingClientRect();
+        return node.getAttribute('aria-describedby').split(' ').includes(error.id)
+          && error.getBoundingClientRect().top >= viewport.top - 1
+          && error.getBoundingClientRect().bottom <= viewport.bottom + 1;
+    }""")
+    advanced.fill(baseline)
     enabled_toggle = config_dialog.get_by_label("Enabled", exact=True)
     enabled_toggle.evaluate("(element) => { if (element.checked) element.click(); }")
     with page.expect_response(

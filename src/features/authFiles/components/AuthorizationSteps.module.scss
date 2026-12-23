@@ -1,0 +1,62 @@
+.flow {
+  --siwc-block: var(--bg-primary);
+  min-width: 0;
+  background: color-mix(in srgb, var(--text-primary) 4%, var(--bg-primary));
+  padding: 16px;
+  border-radius: 14px;
+  :global(.btn) {
+    border-radius: 999px;
+    height: auto;
+    min-height: 34px;
+  }
+  :global(.form-group) {
+    margin: 0;
+  }
+  :global(.hint) {
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+}
+.line,
+.code {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  min-width: 0;
+}
+.line > :first-child {
+  flex: 1 1 275px;
+  min-width: 0;
+}
+.line > :global(.btn) {
+  min-height: 38px;
+  white-space: normal;
+}
+.code {
+  font-size: 13px;
+  align-items: center;
+  output {
+    font: 600 16px monospace;
+    letter-spacing: 0.05em;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 540px) {
+  .flow {
+    padding: 12px;
+  }
+  .line > :first-child {
+    flex-basis: 100%;
+  }
+  .line > :global(.btn) {
+    width: 100%;
+  }
+}
+
+.optional {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-top: -5px;
+}

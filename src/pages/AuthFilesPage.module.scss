@@ -1466,12 +1466,26 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
-  max-height: 60vh;
-  overflow: auto;
+  min-width: 0;
+}
+
+.previewDisclosure {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--bg-primary));
+  summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+  .prefixProxyJsonWrapper { margin-top: 14px; }
 }
 
 .authFileEditorModal,
 .authFileModelsModal {
+  border-radius: 18px;
+  :global(.modal-footer) {
+    background: color-mix(in srgb, var(--text-primary) 4%, var(--bg-primary));
+    gap: 8px;
+  }
+  :global(.modal-footer .btn) { border-radius: 999px; min-height: 36px; height: auto; }
   :global(.modal-header) {
     min-width: 0;
     padding-right: 64px;
@@ -1566,10 +1580,23 @@
   box-sizing: border-box;
 }
 
+.routingFields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  padding: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text-primary) 4%, var(--bg-primary));
+}
+
 .prefixProxyFields {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: $spacing-sm;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-md;
+
+  :global(.form-group > label) { font-size: 13px; line-height: 1.5; }
+  :global(.hint) { line-height: 1.55; overflow-wrap: anywhere; }
+  :global(.input) { font-size: 14px; }
 
   :global(.form-group) {
     margin: 0;
@@ -2031,7 +2058,12 @@
 
 .modelItem {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto auto auto;
+  text-align: start;
+  font: inherit;
+  width: 100%;
+  color: var(--text-primary);
+  &:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   align-items: center;
   gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
@@ -2076,6 +2108,13 @@
   white-space: nowrap;
 }
 
+.modelCopy {
+  grid-column: -2;
+  grid-row: 1;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
 .modelItemExcluded {
   opacity: 0.6;
   background-color: var(--bg-tertiary);
@@ -2110,7 +2149,7 @@
   }
 
   .modelItem {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .modelDisplayName {

@@ -69,7 +69,9 @@ export function AuthFileModelsModal(props: AuthFileModelsModalProps) {
           {models.map((model) => {
             const excludedModel = isModelExcluded(model.id, fileType, excluded);
             return (
-              <div
+              <button
+                type="button"
+                aria-label={t('system_info.copy_value', { value: model.id })}
                 key={model.id}
                 className={`${styles.modelItem} ${excludedModel ? styles.modelItemExcluded : ''}`}
                 data-testid="auth-file-model-item"
@@ -95,7 +97,8 @@ export function AuthFileModelsModal(props: AuthFileModelsModalProps) {
                     {t('auth_files.models_excluded_badge', { defaultValue: '已禁用' })}
                   </span>
                 )}
-              </div>
+                <span className={styles.modelCopy} aria-hidden="true">{t('common.copy')}</span>
+              </button>
             );
           })}
         </div>

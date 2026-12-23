@@ -19,6 +19,10 @@ def main():
     app_port, api_port = smoke.find_free_port(), smoke.find_free_port()
     state = smoke.MockCoreState()
     files = smoke.build_auth_files_payload()["files"]
+    files.extend(
+        {"name": f"quota-{i}.json", "auth_index": f"synthetic-{i}", "type": "codex", "disabled": False}
+        for i in range(8 - sum(file["type"] == "codex" for file in files))
+    )
     files.extend([
         {"name": "disabled-claude.json", "type": "claude", "disabled": True},
         {"name": "runtime-gemini.json", "type": "gemini-cli", "runtime_only": True},
@@ -70,10 +74,22 @@ def main():
             expect(sections).to_have_count(2)
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
             page.screenshot(path=str(output / "quota-visibility-mobile.png"), full_page=True, animations="disabled")
+            codex = page.locator("div.card").filter(has=page.get_by_role("button", name=re.compile(r"Codex.*Refresh page quota")))
+            paged = page.get_by_role("button", name=re.compile(r"Codex.*Refresh page quota"))
+            expect(paged).to_be_visible()
+            expect(codex.get_by_role("article")).to_have_count(3)
+            expect(paged).to_have_accessible_name(re.compile(r"Refresh page quota \(3\)"))
+            codex.get_by_role("button", name="Show all", exact=True).click()
+            grouped = page.get_by_role("button", name=re.compile(r"Codex.*Refresh group quota \(8\)"))
+            expect(grouped).to_be_visible()
+            group_card = page.locator("div.card").filter(has=grouped)
+            expect(group_card.get_by_role("article")).to_have_count(8)
+            group_card.get_by_role("button", name="Paged", exact=True).click()
+            expect(paged).to_be_visible()
             page.set_viewport_size({"width": 1440, "height": 1000})
 
             files.clear()
-            page.get_by_role("button", name="Refresh all credentials", exact=True).first.click()
+            page.get_by_role("button", name=re.compile(r"Refresh page quota \(\d+\)")).first.click()
             expect(sections).to_have_count(0)
             files.append({"name": "kimi-fixture.json", "type": "kimi", "disabled": False})
             page.goto(base + "#/")

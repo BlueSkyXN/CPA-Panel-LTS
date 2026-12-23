@@ -22,7 +22,11 @@ def run():
                   auth_index=f'synthetic-{provider}', source='file')
              for provider in ['codex', 'claude', 'devin', 'meta']]
     calls, claims = [], []
-    mode = {'claimed': False}
+    files[0].update(requires_sign_in=True, next_action='sign_in')
+    files[1].update(reauth_required=True)
+    mode = {'claimed': False, 'recovery': None}
+    recovery_starts = []
+    delayed = []
 
     def intercept(route):
         req = route.request
@@ -43,9 +47,23 @@ def run():
             return send({'status': 'ok', 'auth_index': body['auth_index'], 'models': []})
         if path.endswith('/credentials/download'):
             route.fulfill(json={'dca_token': 'dca:synthetic-not-for-display'}, headers={'Access-Control-Allow-Origin': '*'}); return
+        if path.endswith('/oauth/auth-url') and method == 'POST':
+            recovery_starts.append(body)
+            payload = {'status': 'ok', 'url': 'https://auth.example.test/authorize?' + 'x' * 200,
+                       'state': 'recovery-state'}
+            if mode['recovery'] == 'delay':
+                delayed.append((route, payload))
+                return
+            return send(payload)
         if path.endswith('/oauth/auth-url'):
             provider = parse_qs(urlparse(req.url).query)['provider'][0]
             return send({'status': 'ok', 'url': 'https://auth.example.test/authorize', 'state': f'{provider}-state', 'user_code': 'SYNTHETIC-DEVICE' if provider == 'meta' else None})
+        if path.endswith('/oauth/status') and parse_qs(urlparse(req.url).query).get('state') == ['recovery-state']:
+            if mode['recovery'] == 'unloaded':
+                return send({'status': 'ok', 'saved': True, 'adopted': False, 'adoption_error': 'synthetic-not-for-display'})
+            if mode['recovery'] == 'adopted':
+                return send({'status': 'ok', 'saved': True, 'adopted': True})
+            return send({'status': 'wait'})
         if path.endswith('/oauth/status'):
             return send({'status': 'wait'})
         if path.endswith('/oauth/session'):
@@ -85,12 +103,48 @@ def run():
         page.get_by_role('button', name=re.compile(r'^(Connect|Login)$')).click()
         page.wait_for_url(re.compile(r'.*/#/$'))
         page.goto(app + '/#/auth-files')
+        recover = page.get_by_role('button', name='Sign in to this account again', exact=True)
+        expect(recover).to_have_count(1)
+        for result in ['unloaded', 'adopted', 'delay']:
+            mode['recovery'] = 'delay' if result == 'delay' else None
+            recover.click()
+            dialog = page.get_by_role('dialog').last
+            expect(dialog).to_contain_text('codex-alignment.json')
+            if result == 'delay':
+                for _ in range(50):
+                    if delayed: break
+                    page.wait_for_timeout(50)
+                assert delayed
+                dialog.get_by_role('button', name='Close', exact=True).last.click()
+                route, payload = delayed.pop()
+                with page.expect_response(lambda r: r.request.method == 'DELETE' and 'state=recovery-state' in r.url):
+                    route.fulfill(json=payload, headers={'Access-Control-Allow-Origin': '*'})
+                break
+            callback = dialog.get_by_label('Callback URL', exact=True)
+            callback.fill('http://localhost/callback?state=wrong&code=example')
+            before = len([p for _,p,_ in calls if p.endswith('/oauth/callback')])
+            callback.press('Enter')
+            expect(callback).to_have_attribute('aria-invalid','true')
+            assert len([p for _,p,_ in calls if p.endswith('/oauth/callback')]) == before
+            redirect = 'http://localhost/callback?state=recovery-state&code=example'
+            callback.fill(redirect)
+            with page.expect_response(lambda r: r.url.endswith('/oauth/callback')):
+                callback.press('Enter')
+            assert [body for _,p,body in calls if p.endswith('/oauth/callback')][-1] == {'redirect_url':redirect}
+            mode['recovery'] = result
+            expect(dialog).to_contain_text('could not load' if result == 'unloaded' else 'saved and loaded')
+            assert 'synthetic-not-for-display' not in dialog.inner_text()
+            dialog.get_by_role('button', name='Close', exact=True).last.click()
+        assert recovery_starts == [{'name':'codex-alignment.json','auth_index':'synthetic-codex','is_webui':True}]*3
+        print('PASS targeted sign-in, callback identity, adoption and late cancellation')
+
         def open_action(label, provider='codex'):
             card = page.get_by_test_id('auth-file-card').filter(has=page.get_by_text(f'{provider}-alignment.json', exact=True))
             card.get_by_role('button', name=re.compile('More', re.I)).click()
             page.get_by_text(label, exact=True).click()
             return page.get_by_role('dialog').last
         dialog = open_action('Refresh tokens')
+        expect(dialog).to_contain_text('codex-alignment.json')
         assert not any(path.endswith('/credentials/refresh') for _, path, _ in calls)
         dialog.get_by_role('button', name='Close', exact=True).last.click()
         dialog = open_action('Refresh tokens')
@@ -134,6 +188,8 @@ def run():
         before = sum(path.endswith('/oauth/callback') for _, path, _ in calls)
         card.get_by_role('button', name='Submit Callback URL', exact=True).click()
         assert sum(path.endswith('/oauth/callback') for _, path, _ in calls) == before
+        expect(callback).to_have_attribute('aria-invalid', 'true')
+        assert callback.evaluate("el => el.getAttribute('aria-describedby').includes(el.id+'-error')")
         callback.fill('http://localhost:1234/callback?state=devin-state&code=synthetic')
         card.get_by_role('button', name='Submit Callback URL', exact=True).click()
         page.wait_for_timeout(100)
@@ -151,15 +207,14 @@ def run():
         dialog = open_action(labels['title'], 'claude')
         expect(dialog).to_contain_text('Synthetic grant')
         assert not claims
+        expect(dialog.get_by_role('button', name=labels['use'], exact=True)).to_be_disabled()
+        dialog.get_by_role('radio', name=re.compile('Synthetic grant')).check()
         dialog.get_by_role('button', name=labels['use'], exact=True).click()
-        page.get_by_role('dialog').last.get_by_role('button', name=labels['confirm'], exact=True).click()
         expect(dialog).to_contain_text(labels['unknown'])
         dialog.get_by_role('button', name=labels['retry'], exact=True).click()
-        page.get_by_role('dialog').last.get_by_role('button', name=labels['retry'], exact=True).click()
-        page.wait_for_timeout(100)
+        expect(dialog).to_have_count(0)
         assert len(claims) == 2 and claims[0]['request_id'] == claims[1]['request_id']
         assert not any(path.endswith('/routing/cooldown/reset') and body.get('auth_index') == 'synthetic-claude' for _, path, body in calls if body)
-        dialog.get_by_role('button', name='Close', exact=True).click()
         print('PASS Claude explicit confirmation and same-id ambiguous retry without unrelated cooldown reset')
 
         page.goto(app + '/#/ai-providers?provider=meta')

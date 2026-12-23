@@ -65,6 +65,7 @@ export type AuthFileCardProps = {
   onToggleStatus: (file: AuthFileItem, enabled: boolean) => void;
   onToggleSelect: (name: string) => void;
   onUpdatePat?: (file: AuthFileItem) => void;
+  onRecover?: (file: AuthFileItem) => void;
   onBindSiwc?: (file: AuthFileItem) => void;
   onRuntimeAction?: (file: AuthFileItem, action: 'refresh' | 'cooldown') => void;
 };
@@ -139,10 +140,11 @@ export function AuthFileCard(props: AuthFileCardProps) {
   const statusData =
     (authIndexKey && statusBarCache.get(authIndexKey)) ||
     statusBarDataFromRecentRequests(recentBuckets);
-  const reauthRequired = file.reauthRequired === true;
-  const rawStatusMessage = reauthRequired
-    ? t('auth_files.reauth_required')
-    : getAuthFileStatusMessage(file);
+  const rawStatusMessage = file.requiresSignIn
+    ? t('credential_ui.signin_needed')
+    : file.reauthRequired
+      ? t('auth_files.reauth_required')
+      : getAuthFileStatusMessage(file);
   const hasStatusWarning = hasAuthFileStatusWarning(file);
 
   const priorityValue = parsePriorityValue(file.priority);
@@ -293,6 +295,15 @@ export function AuthFileCard(props: AuthFileCardProps) {
             <div className={styles.healthStatusMessage} title={rawStatusMessage}>
               <IconInfo className={styles.messageIcon} size={14} />
               <span>{rawStatusMessage}</span>
+            </div>
+          )}
+
+          {file.requiresSignIn && !isRuntimeOnly && props.onRecover && (
+            <div>
+              <Button size="sm" variant="secondary" disabled={disableControls} aria-haspopup="dialog"
+                onClick={() => props.onRecover?.(file)}>
+                {t('credential_ui.recover')}
+              </Button>
             </div>
           )}
 

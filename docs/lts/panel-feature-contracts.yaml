@@ -9,6 +9,60 @@ status_definitions:
   experimental: Optional surface that may be gated or hidden when backend support is missing.
 
 features:
+  - id: v8-visual-settings
+    status: shared
+    reason: The visual editor reads the canonical Core tree, preserves unmanaged nodes and exposes structured sections in YAML.
+    routes:
+      - /config
+    panel_files:
+      - src/types/coreConfigFields.ts
+      - src/utils/coreConfigValues.ts
+      - src/hooks/useVisualConfig.ts
+      - src/components/config/CoreConfigField.tsx
+      - src/components/config/configNavigation.ts
+      - src/components/config/configSourceNavigation.ts
+      - src/components/config/coreConfigFields.test.mjs
+      - src/services/api/configFile.ts
+      - src/pages/ConfigPage.tsx
+    core_endpoints:
+      - /v8/management/config.yaml
+    required_markers:
+      - observability.usage.usage-detail-max-records
+      - upstream.codex.model-fallback.mappings
+      - server.response-compression.enabled
+      - readCoreFields
+      - writeCoreFields
+      - findConfigKey
+    validation:
+      - npm run test:config
+      - npm run smoke:config
+      - python3 scripts/smoke-lts-panel-v8.py
+
+  - id: credential-targeted-sign-in
+    status: coexist
+    reason: An explicit sign-in request can be resolved on the existing credential while preserving the server's provider selection.
+    routes:
+      - /auth-files
+    panel_files:
+      - src/features/authFiles/components/AuthFileCard.tsx
+      - src/features/authFiles/components/CredentialRecoveryDialog.tsx
+      - src/features/authFiles/components/AuthorizationSteps.tsx
+      - src/services/api/authFiles.ts
+      - src/services/api/oauth.ts
+    core_endpoints:
+      - /v8/management/oauth/auth-url
+      - /v8/management/oauth/status
+      - /v8/management/oauth/callback
+      - /v8/management/oauth/session
+    required_markers:
+      - requires_sign_in
+      - next_action
+      - captureCredentialRecovery
+      - adoption_error
+    validation:
+      - npm run test:auth-files
+      - npm run smoke:v8-alignment
+
   - id: standalone-auto-model-config
     status: lts-maintained
     reason: Global auto selection is opt-in and the administrator's candidate order must survive a configuration edit.

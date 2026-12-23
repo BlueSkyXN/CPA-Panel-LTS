@@ -10,10 +10,10 @@ import {
 } from '../codingPlanLocalCredentials';
 import styles from './CodingPlanLocalCredentialsHelp.module.scss';
 
-export function CodingPlanLocalCredentialsHelp() {
+export function CodingPlanLocalCredentialsHelp({ startCollapsed = false, initialRegion = 'bigmodel' }: { startCollapsed?: boolean; initialRegion?: 'bigmodel' | 'zai' }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(isMacOSClient);
-  const [region, setRegion] = useState<keyof typeof CODING_PLAN_MAC_API_KEY_COMMANDS>('bigmodel');
+  const [open, setOpen] = useState(() => !startCollapsed && isMacOSClient());
+  const [region, setRegion] = useState<keyof typeof CODING_PLAN_MAC_API_KEY_COMMANDS>(initialRegion);
   const [copyStatus, setCopyStatus] = useState('');
 
   const copyCommand = async (command: string) => {
