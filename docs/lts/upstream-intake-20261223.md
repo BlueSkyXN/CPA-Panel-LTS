@@ -4,7 +4,7 @@
 
 | 上游提交 | 分类 | 处理依据 |
 | --- | --- | --- |
-| [98adea31](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/commit/98adea3111c90721ad458d7c9b547376e2829b9e) | `reject` | 只更新 APIKEY.FUN 预置域名、配套文案及测试。按[商业中立约定](panel-protected-deltas.yaml)跳过，保留通用的自定义地址配置。 |
+| [98adea31](https://github.com/router-for-me/Cli-Proxy-API-Management-Center/commit/98adea3111c90721ad458d7c9b547376e2829b9e) | `reject` | 只更新赞助商的预置域名、配套文案及测试。按[商业中立约定](panel-protected-deltas.yaml)跳过，保留通用的自定义地址配置。 |
 
 ## 配套 Core 更新
 
