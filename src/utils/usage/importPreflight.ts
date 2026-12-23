@@ -2,6 +2,7 @@ import { isExecution, type Execution } from './execution';
 import { readCacheObservation } from '@/lts/cacheDiagnostics/cacheDiagnostics';
 import { normalizeTokenAccounting, tokenAccountingMatches } from './tokenAccounting';
 import { normalizeOutputTiming } from './performance';
+import { readReasoningObservation } from './reasoningEffort';
 export type UsageImportPreflightIssue =
   | 'usage_version_unsupported'
   | 'usage_shape_invalid'
@@ -505,6 +506,21 @@ const collectUsageDetailEntries = (
           return { entries: [], issue: 'usage_shape_invalid' };
         }
 
+        if (strictImportedTokens && hasCacheFieldAlias(detailValue, /^reasoning_observation$/iu)) {
+          return { entries: [], issue: 'usage_shape_invalid' };
+        }
+        if (strictImportedTokens && hasOwn(detailValue, 'reasoning_observation')) {
+          const o = detailValue.reasoning_observation;
+          if (version !== 3 || !isRecord(o) ||
+              Object.keys(o).some((key) => !['version', 'effort', 'tokens'].includes(key)) ||
+              ['effort', 'tokens'].some((key) => hasOwn(o, key) && (typeof o[key] !== 'string' || !o[key]))) {
+            return { entries: [], issue: 'usage_shape_invalid' };
+          }
+          if (!readReasoningObservation(o, detailValue.reasoning_effort,
+              isRecord(detailValue.tokens) ? detailValue.tokens.reasoning_tokens : undefined)) {
+            return { entries: [], issue: 'usage_v3_token_contract_invalid' };
+          }
+        }
         if (strictImportedTokens && hasCacheObservationAlias(detailValue)) {
           return { entries: [], issue: 'usage_shape_invalid' };
         }

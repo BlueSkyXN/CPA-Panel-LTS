@@ -743,6 +743,35 @@ test('analytics drilldown overrides stored filters and combines tier with exact 
   sessionStorageValues.delete(storageKey);
 });
 
+test('request events distinguish default effort, unknown history, missing reads and reported zero', async () => {
+  await i18n.changeLanguage('zh-CN');
+  const details = [
+    {},
+    { reasoning_observation: { version: 1, effort: 'absent', tokens: 'absent' } },
+    { reasoning_effort: 'xhigh', reasoning_observation: { version: 1, effort: 'present', tokens: 'present' } },
+    { reasoning_effort: 'max', reasoning_observation: { version: 1, effort: 'present', tokens: 'invalid' } },
+  ].map((extra) => ({
+    timestamp: '2026-10-08T00:00:00Z', source: 'synthetic-source', failed: false,
+    tokens: { input_tokens: 10, output_tokens: 5, total_tokens: 15, reasoning_tokens: 0 }, ...extra,
+  }));
+  const props = { usage: { apis: { app: { models: { 'model-a': { details } } } } },
+    loading: false, pageTimeRange: 'all', referenceNowMs: Date.parse('2026-10-08T01:00:00Z'),
+    priceProfile: pricingModule.createDefaultPriceProfileV3(), requestApiKeys: [], geminiKeys: [], claudeConfigs: [], codexConfigs: [], vertexConfigs: [], openaiProviders: [] };
+  for (const [initialAnalyticsFilters, effort, label] of [
+    [{ effortDefault: true }, '上游默认', '未上报'],
+    [{ effort: '' }, '历史 / 未知', '历史 / 未知'],
+    [{ effort: 'xhigh' }, 'xhigh', '0'],
+    [{ effort: 'max' }, 'max', '计量无效'],
+  ]) {
+    const html = renderToStaticMarkup(createElement(RequestEventsDetailsCard, { ...props, initialAnalyticsFilters }));
+    const body = html.slice(html.indexOf('<tbody'), html.indexOf('</tbody>'));
+    assert.equal((body.match(/data-request-cost-status=/g) ?? []).length, 1);
+    assert.ok(body.includes('>' + effort + '<'), effort);
+    assert.ok(body.includes('>' + label + '<'), label);
+  }
+  await i18n.changeLanguage('en');
+});
+
 test('transition drilldown keeps effort and excludes pure tiers from both conversion groups', async () => {
   await i18n.changeLanguage('en');
   const rows = [

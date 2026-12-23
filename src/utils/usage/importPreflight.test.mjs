@@ -796,6 +796,24 @@ test('accepts optional response cyber program without requiring it on legacy row
   }))).valid, false);
 });
 
+test('v3 reasoning evidence must agree with counters and effort before deduplication', () => {
+  const observed = { version: 1, effort: 'absent', tokens: 'present' };
+  const make = (observation, overrides = {}) => detail(v2Tokens(), { reasoning_observation: observation, ...overrides });
+  for (const tokens of ['present', 'absent', 'invalid']) {
+    assert.equal(analyzeUsageImport(v3Payload(make({ ...observed, tokens }))).valid, true);
+  }
+  assert.equal(analyzeUsageImport(v2Payload(make(observed))).valid, false);
+  for (const row of [
+    make(null), make({ ...observed, version: 2 }), make({ ...observed, tokens: null }),
+    make({ ...observed, Tokens: 'present' }), make({ version: 1 }), make({ ...observed, effort: 'present' }),
+    make(observed, { reasoning_effort: 'max' }),
+    make({ ...observed, tokens: 'absent' }, { tokens: v2Tokens({ reasoning_tokens: 1 }) }),
+    detail(v2Tokens(), { Reasoning_Observation: observed }),
+  ]) {
+    assert.equal(analyzeUsageImport(v3Payload(make(observed), row)).valid, false);
+  }
+});
+
 test('all archive versions validate cache observations regardless of field order', () => {
   const valid = { version: 1, read: { state: 'present', value: 0 }, write: { state: 'absent' } };
   for (const [index, make] of [v1Payload, v2Payload, v3Payload].entries()) {

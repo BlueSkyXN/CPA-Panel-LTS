@@ -1,0 +1,32 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - skip-changelog
+    authors:
+      - dependabot
+      - renovate
+  categories:
+    - title: 破坏性变更
+      labels:
+        - breaking-change
+        - breaking
+    - title: 上游同步
+      labels:
+        - upstream-sync
+    - title: 新增功能
+      labels:
+        - enhancement
+        - feat
+    - title: 问题修复
+      labels:
+        - bug
+        - fix
+    - title: 文档与维护
+      labels:
+        - documentation
+        - docs
+        - chore
+    - title: 变更记录
+      labels:
+        - "*"

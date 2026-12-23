@@ -190,6 +190,7 @@ export interface UsageDetail extends RequestSizeFields {
   diagnostics_id?: string;
   diagnostics_instance_id?: string;
   cache_observation?: unknown;
+  reasoning_observation?: unknown;
   __queryId?: string;
   timestamp: string;
   source: string;
@@ -863,6 +864,7 @@ export function collectUsageDetails(usageData: unknown): UsageDetail[] {
           effective_service_tier: extractEffectiveServiceTier(detailRaw),
           response_cyber_program: normalizeResponseCyberProgram(detailRaw.response_cyber_program),
           reasoning_effort: extractReasoningEffort(detailRaw),
+          reasoning_observation: detailRaw.reasoning_observation,
           latency_ms: latencyMs ?? undefined,
           ttfb_ms: ttfbMs ?? undefined,
           timing_version: timingVersion ?? undefined,
@@ -965,6 +967,7 @@ export function collectUsageDetailsWithEndpoint(usageData: unknown): UsageDetail
           effective_service_tier: extractEffectiveServiceTier(detailRaw),
           response_cyber_program: normalizeResponseCyberProgram(detailRaw.response_cyber_program),
           reasoning_effort: extractReasoningEffort(detailRaw),
+          reasoning_observation: detailRaw.reasoning_observation,
           latency_ms: latencyMs ?? undefined,
           ttfb_ms: ttfbMs ?? undefined,
           timing_version: timingVersion ?? undefined,

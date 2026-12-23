@@ -16,6 +16,7 @@ import {
 import styles from '@/pages/AnalyticsPage.module.scss';
 
 const ALL = '__all__';
+const DEFAULT_EFFORT = 'default-effort';
 
 export function AnalyticsFiltersBar({
   options,
@@ -92,11 +93,12 @@ export function AnalyticsFiltersBar({
       )
     ),
   ].sort();
+  const defaultLabel = t('usage_stats.request_events_effort_default');
   const activeFilterCount =
     Number(filters.model !== undefined) +
     Number(!!selected) +
     Number(filters.tier !== undefined) +
-    Number(filters.effort !== undefined);
+    Number(filters.effortDefault || filters.effort !== undefined);
   // 逐个可移除的条件标签：下钻到达本页时直接看到当前生效的条件并单独撤销。
   const tierLabels: Record<string, string> = {
     ultrafast: t('usage_stats.request_events_tier_ultrafast'),
@@ -127,13 +129,13 @@ export function AnalyticsFiltersBar({
           remove: () => onChange({ ...filters, tier: undefined }),
         }
       : null,
-    filters.effort !== undefined
+    filters.effortDefault || filters.effort !== undefined
       ? {
           key: 'effort',
           label: `${t('usage_stats.request_events_filter_effort')}: ${
-            filters.effort || t('usage_stats.request_events_effort_legacy_unknown')
+            filters.effortDefault ? defaultLabel : filters.effort || t('usage_stats.request_events_effort_legacy_unknown')
           }`,
-          remove: () => onChange({ ...filters, effort: undefined }),
+          remove: () => onChange({ ...filters, effort: undefined, effortDefault: undefined }),
         }
       : null,
   ].filter((tag): tag is { key: string; label: string; remove: () => void } => tag !== null);
@@ -192,16 +194,23 @@ export function AnalyticsFiltersBar({
       <div className={styles.filterField}>
         <span>{t('usage_stats.request_events_filter_effort')}</span>
         <Select
-          value={filters.effort === undefined ? ALL : `effort:${filters.effort}`}
+          value={filters.effortDefault ? DEFAULT_EFFORT : filters.effort === undefined ? ALL : `effort:${filters.effort}`}
           options={[
             { value: ALL, label: t('usage_stats.filter_all') },
+            ...(options?.has_default_effort || filters.effortDefault
+              ? [{ value: DEFAULT_EFFORT, label: defaultLabel }]
+              : []),
             ...efforts.map((effort) => ({
               value: `effort:${effort}`,
               label: effort || t('usage_stats.request_events_effort_legacy_unknown'),
             })),
           ]}
           onChange={(value) =>
-            onChange({ ...filters, effort: value === ALL ? undefined : value.slice(7) })
+            onChange({
+              ...filters,
+              effortDefault: value === DEFAULT_EFFORT ? true : undefined,
+              effort: value.startsWith('effort:') ? value.slice(7) : undefined,
+            })
           }
           ariaLabel={t('usage_stats.request_events_filter_effort')}
         />

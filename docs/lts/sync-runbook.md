@@ -529,8 +529,8 @@ When releasing:
 2. Run `npm run type-check`.
 3. Run `npm run lint`.
 4. Run `npm run build`.
-5. Create an annotated `v*-lts-*` tag. Its subject is the user-facing summary and its body must contain exactly one `Companion-Core: v*-lts-*` line. Do not use a lightweight tag, a placeholder summary, or release-time proximity as a compatibility signal.
+5. Create an annotated `v*-lts-*` tag. Release title is the bare version tag (`v1-lts-X.Y.Z`). The tag subject becomes the lead subtitle at the top of the Release body; optional body paragraphs/sections (using git-safe labels such as `升级须知：` / `本版变化：`, or Markdown `##` headings with `git tag -a --cleanup=verbatim`) are preserved, and the tag must contain exactly one `Companion-Core: v*-lts-*` line. Do not use a lightweight tag, a placeholder summary, or release-time proximity as a compatibility signal.
 6. Push only the exact intended tag, for example `v1-lts-0.0.3`.
-7. Confirm `.github/workflows/release.yml` wrote the Release body via `scripts/generate-lts-release-notes.sh` and that the GitHub release contains `management.html`.
-8. Read the published notes and confirm they show the tag summary, explicitly declared companion Core release, and `management.html` asset — not a raw commit dump.
+7. Confirm `.github/workflows/release.yml` wrote the Release title and body via `scripts/generate-lts-release-notes.sh` (with `.github/release.yml` PR categorization) and that the GitHub release contains `management.html`.
+8. Read the published notes and confirm they show the bare version title, lead subtitle, preserved tag notes, explicitly declared companion Core release, and `management.html` asset — not a raw commit dump.
 9. A manual dispatch for an existing Release preserves its title and body by default. Enable `rewrite_release_notes` only when replacing those fields is intentional.
