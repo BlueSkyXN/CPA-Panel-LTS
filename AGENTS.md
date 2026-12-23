@@ -20,6 +20,12 @@
 - 若目标路径上有多层 `AGENTS.md`，从浅到深读取，冲突时以更近的规则为准。
 - 不创建/修改 `AGENTS.override.md`，除非用户明确要求。
 
+## Panel 能力对齐与维护审查
+
+- 目标是让管理员能通过图形界面配置、操作和观察 Core 的有效能力。新增或变更配置、管理接口、供应商或插件时，按 [维护方法](docs/lts/panel-maintenance.md) 核对使用入口、读写或状态反馈、异常恢复与验证。仅支持 YAML 的能力仍是待办。
+- Core 提供配置事实，Panel 自主管理 UI。开发阶段比对定义和实际实现，保持单文件独立构建，不新增运行时通用 Schema 依赖。现有 capability gate 和插件元数据继续生效。
+- 做覆盖审计、上游体验对照或闲时维护任务时，读取 [cpa-lts-review](.agents/skills/cpa-lts-review/SKILL.md)。按当前任务授权区分只读、修复与提 PR，审计本身不授权写入。
+
 ## Directory map
 
 | Path | Responsibility | Local AGENTS.md | Read when |

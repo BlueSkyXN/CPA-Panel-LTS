@@ -2,7 +2,7 @@
 
 本文档是 [panel-feature-contracts.yaml](./panel-feature-contracts.yaml) 的人类可读视图。registry 仍是 feature 路由、文件、endpoint、marker 和验证命令的机器真相；本文档负责解释产品目的、保护理由、共存关系和维护边界。
 
-## 总览
+## 主要功能
 
 | Feature | 状态 | 主要入口 | 所有权与定位 |
 |---|---|---|---|
@@ -20,7 +20,7 @@
 | `auth-files-management` | `shared` | `/auth-files`、`/oauth` | auth-file、OAuth exclusion/alias、状态与 LTS cloud sidecar |
 | `quota-management` | `shared` | `/quota` | provider quota、Codex analytics/reset credits 和 LTS quota sidecar |
 
-当前没有登记 `experimental` feature。源码中出现实验字段或 UI 片段，不等于已经成为 LTS feature contract。
+完整条目和实验性功能见 [功能登记表](./panel-feature-contracts.yaml)。核查遗漏时还要从 Core 的配置定义和管理接口反向查找 Panel 入口，步骤见[维护方法](./panel-maintenance.md)。
 
 ## Protected：LTS 产品身份
 

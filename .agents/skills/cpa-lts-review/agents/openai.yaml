@@ -1,0 +1,4 @@
+interface:
+  display_name: "CPA Panel 维护审查"
+  short_description: "核对 Core 能力、Panel 管理入口与交互，定位可独立验证的遗漏和回归"
+  default_prompt: "使用 $cpa-lts-review 在当前 Panel 基线中核实一个尚未覆盖的管理能力，给出证据和验收步骤。"
