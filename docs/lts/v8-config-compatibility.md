@@ -30,6 +30,8 @@ Core 对 `/v8/management/config*` 的每个 PUT/PATCH/DELETE 都要求恰好一�
 
 ## Provider（Workbench）
 
+在支持 `account-id` 的 Core 上，可在「高级运行策略」中填写组默认账号标识，也可为单个 Key 指定覆盖值。清空单个 Key 的覆盖值后，它会继承组设置。该标识会出现在请求明细和导出的 CSV、JSON 中，请勿填写密钥或其他敏感信息。未携带 `account_id` 的旧明细仍按原字段展示。
+
 - 读：页面使用结构化配置视图；写操作直接读 `GET /v8/management/config/api-keys/{family}`，sponsor 快照读 `/config/api-keys`。Core 在子节点 JSON 视图同样注入 `auth_index`（官方拼写为 `auth-index`，两者都读），不再合并独立运行时列表；插件非 JSON YAML 不阻断 provider 管理。
 - 写：`PUT /v8/management/config/api-keys/{family}`，按官方原生层（ee79a794）以持久化组快照（`ProviderSource`）和 `sourceIndex` 定位目标，只写变化字段，保留组名、共享策略、显式 null 继承、未知字段与模型元数据；模型改名按 `sourceIndex` 保留 force-mapping 等元数据（F23）。写前剥离 `auth_index`/`auth-index`。
 - 目标已被他人修改时，基于旧快照的更新/删除在写请求前拒绝；读取与 PUT 之间的并发写由 Core 412 拒绝（F22）。

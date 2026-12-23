@@ -760,3 +760,65 @@ test('Claude key cache TTL preserves unrecognized cloak settings and clears the 
     assert.equal(cloak['cache-ttl'], ttl || undefined);
   }
 });
+
+test('account ID keeps group inheritance, explicit matching overrides and partial edits separate', async () => {
+  const { readRuntimePolicy, buildRuntimePolicy } = await vite.ssrLoadModule('/src/features/providers/runtimePolicy.ts');
+  core = installFakeV8Core(client.apiClient, { 'api-keys': {
+    gemini: [{ name: 'group', 'account-id': 'shared', keys: [
+      { 'api-key': 'fixture-a', future: 1 },
+      { 'api-key': 'fixture-b', 'account-id': 'own' },
+    ] }],
+  } });
+  const keys = async () => (await readConfig()).geminiApiKeys;
+  const group = () => core.doc['api-keys'].gemini[0];
+  const update = async (index, changes) => {
+    const key = (await keys())[index];
+    await providers.providersApi.updateGeminiKey(key.apiKey, key.baseUrl, { ...key, ...changes });
+  };
+  const [first, second] = await keys();
+  assert.equal(first.accountId, 'shared');
+  assert.equal(readRuntimePolicy(first).accountId, undefined);
+  assert.equal(readRuntimePolicy(second).accountId, 'own');
+  await update(0, { ...buildRuntimePolicy(readRuntimePolicy(first)), weight: 2 });
+  assert.equal(group().keys[0]['account-id'], undefined);
+  await update(0, buildRuntimePolicy({ ...readRuntimePolicy(first), accountId: ' shared ' }));
+  assert.equal(group().keys[0]['account-id'], 'shared');
+  await providers.providersApi.updateGroup('gemini', (await keys())[0].source, {
+    name: 'group', baseUrl: '', accountId: 'next',
+  });
+  assert.equal(group()['account-id'], 'next');
+  assert.equal((await keys())[0].accountId, 'shared');
+  await update(1, { accountId: undefined, weight: 3 });
+  assert.equal(group().keys[1]['account-id'], 'own');
+  await update(0, buildRuntimePolicy({ ...readRuntimePolicy(first), accountId: '' }));
+  assert.equal(group().keys[0]['account-id'], undefined);
+  assert.equal((await keys())[0].accountId, 'next');
+  assert.equal(group().keys[0].future, 1);
+  await providers.providersApi.updateGroup('gemini', (await keys())[0].source, {
+    name: 'group', baseUrl: '', inheritFields: ['account-id'],
+  });
+  assert.equal(group()['account-id'], undefined);
+  assert.equal(group().keys[1]['account-id'], 'own');
+});
+
+test('OpenAI-compatible keys retain their own account IDs through reorder and explicit clearing', async () => {
+  core = installFakeV8Core(client.apiClient, { 'api-keys': {
+    'openai-compatibility': [{ name: 'custom', 'base-url': 'https://example.test/v1',
+      'account-id': 'default-account', keys: [
+        { 'api-key': 'fixture-a', 'account-id': 'first', future: 1 },
+        { 'api-key': 'fixture-b', 'account-id': 'second', future: 2 },
+      ] }],
+  } });
+  const current = (await readConfig()).openaiCompatibility[0];
+  const [first, second] = current.apiKeyEntries;
+  assert.equal(current.accountId, 'default-account');
+  assert.equal(first.accountId, 'first');
+  await providers.providersApi.updateOpenAIProvider(current.name, 0, {
+    ...current, apiKeyEntries: [
+      { ...second, accountId: '' }, { ...first, accountId: ' changed ' },
+    ],
+  });
+  const saved = core.doc['api-keys']['openai-compatibility'][0];
+  assert.equal(saved['account-id'], 'default-account');
+  assert.deepEqual(saved.keys.map((key) => [key.future, key['account-id']]), [[2, undefined], [1, 'changed']]);
+});

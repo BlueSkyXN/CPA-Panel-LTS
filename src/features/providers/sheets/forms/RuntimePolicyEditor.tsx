@@ -26,6 +26,23 @@ export function RuntimePolicyEditor({
   return (
     <Collapsible label={t(`${key}.title`)} aria-describedby={`${id}-description`}>
       <div className={styles.section}>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-account`} className={styles.label}>
+            {t(`${key}.accountId`)}
+          </label>
+          <input
+            id={`${id}-account`}
+            className={styles.input}
+            value={value.accountId ?? ''}
+            disabled={disabled}
+            autoComplete="off"
+            aria-describedby={`${id}-account-hint`}
+            onChange={(event) => onChange({ ...value, accountId: event.target.value })}
+          />
+          <span id={`${id}-account-hint`} className={styles.labelHint}>
+            {t(`${key}.accountIdHint`)}
+          </span>
+        </div>
         {value.vertexSignatures !== undefined && (
           <div className={styles.field}>
             <label className={styles.label} htmlFor={`${id}-vertex-signatures`}>{t(`${key}.vertexSignatures`)}</label>

@@ -141,6 +141,7 @@ const normalizeApiKeyEntry = (entry: unknown): ApiKeyEntry | null => {
   const authIndex = readAuthIndex(record);
 
   const result: ApiKeyEntry = {
+    ...(typeof record?.['account-id'] === 'string' ? { accountId: record['account-id'].trim() } : {}),
     apiKey: trimmed,
     proxyUrl: proxyUrl ? String(proxyUrl) : undefined,
   };
@@ -153,6 +154,7 @@ export const normalizeRuntimePolicy = (
   record: Record<string, unknown> | null
 ): ProviderRuntimePolicy => {
   const policy: ProviderRuntimePolicy = {};
+  if (typeof record?.['account-id'] === 'string') policy.accountId = record['account-id'].trim();
   const retry = record?.['request-retry'];
   if (typeof retry === 'number' && Number.isSafeInteger(retry)) policy.requestRetry = retry;
   const streamArgs = parseConfigBoolean(record?.['stream-function-call-arguments']);

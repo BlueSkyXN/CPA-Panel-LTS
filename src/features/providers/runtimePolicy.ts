@@ -8,6 +8,7 @@ import {
 } from './errorRules';
 
 export interface RuntimePolicyDraft {
+  accountId?: string;
   vertexSignatures?: 'inherit' | 'enabled' | 'disabled';
   streamArgs?: 'inherit' | 'enabled' | 'disabled' | 'preserve';
   cooling: 'inherit' | 'enabled' | 'disabled';
@@ -18,7 +19,7 @@ export interface RuntimePolicyDraft {
 
 type RuntimePolicy = Pick<
   ProviderKeyConfig,
-  'allowVertexSignatures' | 'streamFunctionCallArguments' | 'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
+  'accountId' | 'allowVertexSignatures' | 'streamFunctionCallArguments' | 'disableCooling' | 'requestRetry' | 'requestScopedErrors' | 'inheritFields'
 >;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -46,6 +47,7 @@ export function readRuntimePolicy(
         ? keys[source.keyIndex]
         : {}
     : undefined;
+  const accountId = raw ? raw['account-id'] : config?.accountId;
   const vertex = raw ? raw['allow-vertex-signatures'] : config?.allowVertexSignatures;
   const streamArgs = raw ? raw['stream-function-call-arguments'] : config?.streamFunctionCallArguments;
   const cooling = raw ? raw['disable-cooling'] : config?.disableCooling;
@@ -53,6 +55,7 @@ export function readRuntimePolicy(
   const errors = raw ? raw['request-scoped-errors'] : config?.requestScopedErrors;
 
   return {
+    ...(typeof accountId === 'string' && accountId.trim() ? { accountId: accountId.trim() } : {}),
     ...(supportsVertexSignatures ? { vertexSignatures: vertex === true ? 'enabled' as const : vertex === false ? 'disabled' as const : 'inherit' as const } : {}),
     ...(supportsStreamArgs ? { streamArgs: readStreamArgs(streamArgs) } : {}),
     cooling: typeof cooling === 'boolean' ? (cooling ? 'disabled' : 'enabled') : 'inherit',
@@ -88,10 +91,12 @@ export function buildRuntimePolicy(
   if (error) throw new Error(error);
   const result: RuntimePolicy = {
     inheritFields: [],
+    accountId: draft.accountId?.trim() || undefined,
     disableCooling: undefined,
     requestRetry: undefined,
     ...(supportsErrors ? { requestScopedErrors: undefined } : {}),
   };
+  if (draft.accountId !== undefined && !result.accountId) result.inheritFields!.push('account-id');
   if (draft.vertexSignatures === 'inherit') result.inheritFields!.push('allow-vertex-signatures');
   else if (draft.vertexSignatures) result.allowVertexSignatures = draft.vertexSignatures === 'enabled';
   if (draft.streamArgs === 'inherit') result.inheritFields!.push('stream-function-call-arguments');

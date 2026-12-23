@@ -265,6 +265,7 @@ export const buildOpenAIConfig = (
         apiKey: entry.apiKey.trim() || entry.existingApiKey?.trim() || '',
         // Persisted key position: keeps unknown key fields when the entry is edited.
         sourceIndex: entry.sourceIndex,
+        accountId: entry.accountId?.trim(),
         proxyUrl: entry.proxyUrl.trim() || undefined,
         weight: entry.weight,
         authIndex: entry.authIndex?.trim() || undefined,

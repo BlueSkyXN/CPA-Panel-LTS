@@ -67,6 +67,7 @@ const detail = (v: unknown) => {
     typeof v.timestamp !== 'string' ||
     typeof v.source !== 'string' ||
     typeof v.auth_index !== 'string' ||
+    (v.account_id !== undefined && typeof v.account_id !== 'string') ||
     (v.upstream_model !== undefined &&
       v.upstream_model !== null &&
       typeof v.upstream_model !== 'string') ||

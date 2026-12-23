@@ -988,3 +988,16 @@ test('workspace presentation distinguishes zero, small costs and missing duratio
   assert.equal(eventDuration(874), '874 ms');
   assert.equal(eventDuration(1010), '1.01 s');
 });
+
+test('account IDs survive usage transforms independently of source and auth index', async () => {
+  const utils = await vite.ssrLoadModule('/src/utils/usage.ts');
+  const original = { timestamp: '2026-10-03T00:00:00Z', source: 'fixture', auth_index: '7', failed: false, tokens: {} };
+  const details = [{ ...original, account_id: 'logical-account' }, original];
+  const usage = { apis: { fixture: { models: { test: { details } } } } };
+  for (const collect of [utils.collectUsageDetails, utils.collectUsageDetailsWithEndpoint]) {
+    const rows = collect(usage);
+    assert.equal(rows[0].account_id, 'logical-account');
+    assert.equal(rows[0].auth_index, '7');
+    assert.equal(rows[1].account_id, undefined);
+  }
+});

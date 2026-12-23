@@ -152,6 +152,7 @@ function buildInitialForm(
             apiKey: '',
             existingApiKey: entry.apiKey,
             sourceIndex: entry.sourceIndex,
+            accountId: entry.accountId,
             proxyUrl: entry.proxyUrl ?? '',
             weight: entry.weight,
             authIndex: entry.authIndex,

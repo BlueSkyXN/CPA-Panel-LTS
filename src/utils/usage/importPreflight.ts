@@ -87,6 +87,7 @@ const AGGREGATE_MAP_FIELDS = [
 const DETAIL_STRING_FIELDS = [
   'source',
   'auth_index',
+  'account_id',
   'alias',
   'reasoning_effort',
   'service_tier',

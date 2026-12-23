@@ -1,4 +1,4 @@
-export type ProviderPolicyField = 'disable-cooling' | 'request-retry' | 'request-scoped-errors' | 'allow-vertex-signatures' | 'stream-function-call-arguments';
+export type ProviderPolicyField = 'account-id' | 'disable-cooling' | 'request-retry' | 'request-scoped-errors' | 'allow-vertex-signatures' | 'stream-function-call-arguments';
 
 export interface RequestScopedErrorRule {
   status?: number;
@@ -15,6 +15,7 @@ export interface ProviderBehaviorOptions {
 }
 
 export interface ProviderRuntimePolicy {
+  accountId?: string;
   allowVertexSignatures?: boolean;
   /** Vertex-only opt-in to argument deltas on native streams; group default with per-key override. */
   streamFunctionCallArguments?: boolean;
@@ -57,6 +58,7 @@ export interface ModelAlias {
 }
 
 export interface ApiKeyEntry {
+  accountId?: string;
   sourceIndex?: number;
   apiKey: string;
   proxyUrl?: string;

@@ -15,6 +15,8 @@ It is a single-file Web UI (React + TypeScript) for operating and troubleshootin
 - **LTS Baseline**: panel `v1.8.4` paired with core `v6.9.49`
 - **Core integration**: latest release publishes `management.html` for `CPA-Core-LTS`
 
+The [Ollama Cloud guide in Chinese](docs/lts/ollama-cloud.md) covers model aliases, `xhigh` and `max` requests, and how to distinguish a missing reasoning token count from a reported zero.
+
 ## LTS Plan
 
 This repository exists to keep the full usage statistics UI after upstream changed the management panel to rely on lighter recent-request/API-key usage data.
