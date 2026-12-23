@@ -194,6 +194,7 @@ export interface UsageDetail extends RequestSizeFields {
   timestamp: string;
   source: string;
   auth_index: string | number | null;
+  account_id?: string;
   alias?: string | null;
   upstream_model?: string | null;
   service_tier?: string | null;
@@ -848,6 +849,7 @@ export function collectUsageDetails(usageData: unknown): UsageDetail[] {
         details.push({
           timestamp,
           source: normalizeSource(detailRaw.source),
+          ...(typeof detailRaw.account_id === 'string' ? { account_id: detailRaw.account_id } : {}),
           auth_index: (detailRaw?.auth_index ??
             detailRaw?.authIndex ??
             detailRaw?.AuthIndex ??
@@ -949,6 +951,7 @@ export function collectUsageDetailsWithEndpoint(usageData: unknown): UsageDetail
         details.push({
           timestamp,
           source: normalizeSource(detailRaw.source),
+          ...(typeof detailRaw.account_id === 'string' ? { account_id: detailRaw.account_id } : {}),
           auth_index: (detailRaw?.auth_index ??
             detailRaw?.authIndex ??
             detailRaw?.AuthIndex ??

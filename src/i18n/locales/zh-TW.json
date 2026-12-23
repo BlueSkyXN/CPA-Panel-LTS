@@ -3476,6 +3476,8 @@
       }
     },
     "runtimePolicy": {
+      "accountId": "帳號識別碼",
+      "accountIdHint": "用於在請求明細中辨識帳號。單一 Key 留空時會沿用群組設定。請勿填入密鑰。",
       "vertexSignatures": "允許 Vertex 思考簽章",
       "streamArgs": "串流函式呼叫參數增量",
       "streamArgsHint": "僅適用於已宣告函式的原生 Gemini 和 OpenAI Responses 串流請求。",

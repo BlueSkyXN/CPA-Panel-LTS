@@ -46,6 +46,7 @@ const serializeModelAliases = (models?: ModelAlias[], includeOpenAIFields = fals
 
 const serializeApiKeyEntry = (entry: ApiKeyEntry) => {
   const payload: Record<string, unknown> = { 'api-key': entry.apiKey };
+  if (entry.accountId?.trim()) payload['account-id'] = entry.accountId.trim();
   if (entry.proxyUrl) payload['proxy-url'] = entry.proxyUrl;
   if (entry.weight !== undefined) payload.weight = entry.weight;
   return payload;
@@ -53,6 +54,7 @@ const serializeApiKeyEntry = (entry: ApiKeyEntry) => {
 
 const serializeRuntimePolicy = (config: ProviderRuntimePolicy, family?: ProviderFamily) => {
   const payload: Record<string, unknown> = {};
+  if (config.accountId?.trim()) payload['account-id'] = config.accountId.trim();
   if (family === 'vertex' && config.streamFunctionCallArguments !== undefined) {
     payload['stream-function-call-arguments'] = config.streamFunctionCallArguments;
   }
@@ -76,7 +78,7 @@ const applyPolicyIntent = (
   after: Record<string, unknown>
 ) => {
   if (!config.inheritFields) return;
-  for (const field of ['disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures', 'stream-function-call-arguments'] as const) {
+  for (const field of ['account-id', 'disable-cooling', 'request-retry', 'request-scoped-errors', 'allow-vertex-signatures', 'stream-function-call-arguments'] as const) {
     if (config.inheritFields.includes(field)) {
       if (raw[field] === null) next[field] = null;
       else delete next[field];
@@ -512,6 +514,8 @@ const updateKey = async (
   const serialize = keySerializer(family);
   const before = serialize(original);
   const after = serialize(config);
+  // 仅显式清空账号标识时恢复继承。其他编辑不能把组默认值固化到单个 Key。
+  if (config.accountId === undefined) delete before['account-id'];
   // Omission is a partial edit. Only inheritFields can clear a Vertex override.
   if (family === 'vertex' && config.streamFunctionCallArguments === undefined) {
     delete before['stream-function-call-arguments'];
@@ -679,6 +683,7 @@ export const providersApi = {
     const original = (normalizeProviderGroups([groups[index]], true) as OpenAIProviderConfig[])[0];
     const before = serializeOpenAIGroup(original);
     const after = serializeOpenAIGroup(config);
+    if (config.accountId === undefined) delete before['account-id'];
     const next = applyProviderChanges(groups[index], before, after);
     applyPolicyIntent(next, groups[index], config, after);
     preserveModelMetadata(
@@ -715,11 +720,9 @@ export const providersApi = {
         used.add(keyIndex);
         const old = normalizeApiKeyEntry(rawKeys[keyIndex]);
         if (!old) throw conflict();
-        const key = applyProviderChanges(
-          rawKeys[keyIndex],
-          serializeApiKeyEntry(old),
-          serializeApiKeyEntry(entry)
-        );
+        const previous = serializeApiKeyEntry(old);
+        if (entry.accountId === undefined) delete previous['account-id'];
+        const key = applyProviderChanges(rawKeys[keyIndex], previous, serializeApiKeyEntry(entry));
         delete key['auth-index'];
         keepHiddenBefore(keyIndex);
         keys.push(key);

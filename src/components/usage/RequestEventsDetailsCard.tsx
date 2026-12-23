@@ -436,6 +436,7 @@ type RequestEventRow = {
   source: string;
   sourceType: string;
   authIndex: string;
+  accountId?: string;
   serviceTier: string | null;
   requestServiceTier: string | null;
   outboundServiceTier: string | null;
@@ -1591,6 +1592,7 @@ export function RequestEventsDetailsCard({
         source,
         sourceType,
         authIndex,
+        accountId: detail.account_id?.trim() || undefined,
         serviceTier,
         requestServiceTier,
         outboundServiceTier,
@@ -2458,6 +2460,7 @@ export function RequestEventsDetailsCard({
       'source',
       'source_raw',
       'auth_index',
+      'account_id',
       'service_tier',
       'request_service_tier',
       'outbound_service_tier',
@@ -2516,6 +2519,7 @@ export function RequestEventsDetailsCard({
         row.source,
         row.sourceRaw,
         row.authIndex,
+        row.accountId ?? '',
         row.serviceTier ?? '',
         row.requestServiceTier ?? '',
         row.outboundServiceTier ?? '',
@@ -2609,6 +2613,7 @@ export function RequestEventsDetailsCard({
       source: row.source,
       source_raw: row.sourceRaw,
       auth_index: row.authIndex,
+      account_id: row.accountId,
       service_tier: row.serviceTier,
       request_service_tier: row.requestServiceTier,
       outbound_service_tier: row.outboundServiceTier,
@@ -4242,6 +4247,11 @@ export function RequestEventsDetailsCard({
                                   {t('usage_stats.request_events_detail_auth_index')}:{' '}
                                   {row.authIndex === '-' ? '—' : row.authIndex}
                                 </span>
+                                {row.accountId && (
+                                  <span className={styles.requestEventsDetailItem}>
+                                    {t('providersPage.runtimePolicy.accountId')}{' · '}{row.accountId}
+                                  </span>
+                                )}
                                 <span className={styles.requestEventsDetailItem}>
                                   {t('usage_stats.request_events_detail_trace_id')}:{' '}
                                   {row.traceId ?? '—'}

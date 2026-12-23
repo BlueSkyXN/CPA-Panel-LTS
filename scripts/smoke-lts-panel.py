@@ -476,6 +476,7 @@ def build_usage_payload() -> dict[str, Any]:
             "ttft_ms": 80,
             "ttfa_ms": 95,
             "trace_id": "smoke-trace-1",
+            "account_id": "smoke-account",
             "alias": "requested-fixture",
             "upstream_model": "upstream-fixture",
             "size_version": 1,
@@ -4936,6 +4937,11 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     model_select.click()
     page.get_by_role("option", name="gpt-5.6-sol", exact=True).click()
     wait_for_row_count(5)
+    details_toggle = rows.first.locator("button[aria-expanded]").first
+    details_toggle.click()
+    card.get_by_text("Account ID · smoke-account", exact=True).wait_for()
+    details_toggle.click()
+    wait_for_row_count(5)
     priced_cost_cells = card.locator('td[data-request-cost-status="priced"]')
     if priced_cost_cells.count() != 5:
         raise AssertionError(
@@ -5153,6 +5159,7 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     if any(column.startswith("thinking_") for column in csv_rows[0]):
         raise AssertionError("Request-event CSV must not export legacy thinking fields")
     assert csv_rows[0]["requested_model"] == "requested-fixture"
+    assert csv_rows[0]["account_id"] == "smoke-account"
     assert csv_rows[0]["upstream_model"] == "upstream-fixture"
     assert csv_rows[1]["requested_model"] == ""
     required_timing_columns = {
@@ -5263,6 +5270,7 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     if any("thinking" in row for row in json_rows):
         raise AssertionError("Request-event JSON must not export legacy thinking data")
     assert json_rows[0]["requested_model"] == "requested-fixture"
+    assert json_rows[0]["account_id"] == "smoke-account"
     assert json_rows[0]["upstream_model"] == "upstream-fixture"
     assert json_rows[0]["model"] == csv_rows[0]["model"]
     assert json_rows[1]["requested_model"] is None

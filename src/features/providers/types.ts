@@ -173,6 +173,7 @@ export interface SponsorKeyEntryInput extends ProviderBehaviorOptions {
 }
 
 export interface ApiKeyEntryInput {
+  accountId?: string;
   /** Persisted key position in the v8 group; absent for a new credential. */
   sourceIndex?: number;
   apiKey: string;

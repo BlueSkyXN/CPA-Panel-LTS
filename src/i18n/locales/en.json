@@ -3478,6 +3478,8 @@
       }
     },
     "runtimePolicy": {
+      "accountId": "Account ID",
+      "accountIdHint": "Identifies the account in request details. Leave a key’s ID blank to use the group setting. Do not enter a secret.",
       "vertexSignatures": "Allow Vertex thought signatures",
       "streamArgs": "Stream function call argument deltas",
       "streamArgsHint": "Applies only to native Gemini and OpenAI Responses streaming requests that declare functions.",

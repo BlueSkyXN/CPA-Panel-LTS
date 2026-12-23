@@ -2071,6 +2071,9 @@ def edit_browser_provider_group_base_url(
     sheet.get_by_role("button", name="Edit configuration group").click()
     group_sheet = page.get_by_role("dialog", name="Edit configuration group")
     group_sheet.get_by_label("Shared base URL").fill(base_url)
+    if family == "claude":
+        group_sheet.get_by_text("Advanced runtime policy", exact=True).click()
+        group_sheet.get_by_label("Account ID", exact=True).fill("smoke-group")
     group_sheet.get_by_role("button", name="Save").click()
     with expect_family_put(page, family) as group_put:
         page.get_by_role("dialog", name="Apply group-wide changes?").get_by_role(
@@ -2113,6 +2116,9 @@ def run_browser_provider_key_crud_smoke(
     sheet = page.get_by_role("dialog").last
     sheet.get_by_role("textbox", name="API key").fill(api_key)
     sheet.get_by_label("Base URL").fill(create_base_url)
+    if family == "claude":
+        sheet.get_by_text("Advanced runtime policy", exact=True).click()
+        sheet.get_by_label("Account ID", exact=True).fill("smoke-key")
     if weight is not None:
         sheet.get_by_label("Scheduling weight").fill(str(weight))
     if label == "Claude":
@@ -2216,6 +2222,11 @@ def run_browser_provider_key_crud_smoke(
         weight_input.fill(str(weight + 1))
     if label == "Claude":
         fingerprint_select = sheet.get_by_role("button", name="Request fingerprint")
+        sheet.get_by_text("Advanced runtime policy", exact=True).click()
+        account_id = sheet.get_by_label("Account ID", exact=True)
+        if account_id.input_value() != "smoke-key":
+            raise AssertionError("Claude key did not reload its account ID")
+        account_id.fill("")
         if fingerprint_select.inner_text().strip() != "Claude Code CLI":
             raise AssertionError("Claude edit did not reload the saved fingerprint profile")
         fingerprint_select.click()
@@ -2264,6 +2275,15 @@ def run_browser_provider_key_crud_smoke(
 
     seen.extend(edit_browser_provider_group_base_url(page, family, label, api_key, update_base_url))
     items_after_group = entries()
+    if family == "claude":
+        config, _ = read_config(api_url)
+        if not any(
+            group.get("account-id") == "smoke-group"
+            and any(key.get("api-key") == api_key and "account-id" not in key for key in group["keys"])
+            for group in provider_groups(config, family)
+        ):
+            raise AssertionError("Claude key did not inherit its group account ID after clearing")
+        seen.append("BROWSER provider workbench Claude account-id write, reload, clear and inherit")
     if not any(
         item.get("api-key") == api_key
         and item.get("base-url") == update_base_url

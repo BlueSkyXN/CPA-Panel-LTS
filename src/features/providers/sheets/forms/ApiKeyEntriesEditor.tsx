@@ -229,6 +229,17 @@ export function ApiKeyEntriesEditor({
                     </button>
                   </div>
                 </div>
+                <label className={styles.field}>
+                  <span className={styles.label}>{t('providersPage.runtimePolicy.accountId')}</span>
+                  <input
+                    className={styles.input}
+                    value={entry.accountId ?? ''}
+                    disabled={mutating}
+                    autoComplete="off"
+                    placeholder={t('providersPage.runtimePolicy.inherit')}
+                    onChange={(event) => onUpdate(idx, { accountId: event.target.value })}
+                  />
+                </label>
                 <ProxyUrlField
                   label={t('providersPage.form.proxyUrl')}
                   value={entry.proxyUrl}
