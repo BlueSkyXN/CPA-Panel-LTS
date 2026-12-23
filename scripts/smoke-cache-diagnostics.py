@@ -45,16 +45,69 @@ SESSION = "c" * 64
 NOW = datetime.now(timezone.utc).isoformat()
 OBS = {"version": 1, "read": {"state": "absent"}, "write": {"state": "present", "value": 0, "source": "input_tokens_details.cache_write_tokens"}}
 
-def assert_cache_rate_colors(page):
+def request_event_styles(page):
+    # 读取浏览器最终样式，捕获独立页覆盖共享表格配色的情况。
+    return page.get_by_role("region", name="Request events table").evaluate("""table => {
+        const read = selector => {
+            const node = table.querySelector(selector);
+            if (!node) throw new Error('Missing request event element: ' + selector);
+            const s = getComputedStyle(node);
+            return {
+                color: s.color, background: s.backgroundColor, weight: Number(s.fontWeight),
+                border: s.borderTopColor, width: parseFloat(s.borderTopWidth),
+                radius: parseFloat(s.borderTopLeftRadius)
+            };
+        };
+        return {
+            success: read('[data-request-result="success"] > span'),
+            failed: read('[data-request-result="failed"] > span'),
+            max: read('[data-reasoning-effort-tone="max"]'),
+            ultra: read('[data-reasoning-effort-tone="ultra"]'),
+            tier: read('[data-cyber-program="standard"]'),
+            micro: read('[data-request-cost-tone="micro"]'),
+            critical: read('[data-request-cost-tone="critical"]'),
+            total: read('td[class*="requestEventsTokenTotal"] > span')
+        };
+    }""")
+
+
+def assert_row_highlights(page):
+    row = page.locator('tr[data-request-execution="measured-high"]')
+    toggle = row.get_by_role("button").first
+
+    def backgrounds():
+        return row.evaluate("""row => ['[data-context-band="long"]', '[data-cache-rate-tone="high"]']
+            .map(selector => getComputedStyle(row.querySelector(selector)).backgroundColor)""")
+
+    normal = backgrounds()
+    assert len(set(normal)) == 2 and "rgba(0, 0, 0, 0)" not in normal, normal
+    toggle.hover()
+    assert backgrounds() == normal, "Hover obscured cache or long-context highlighting"
+    toggle.click()
+    page.mouse.move(0, 0)
+    row.locator('button[aria-expanded="true"]').first.wait_for()
+    assert backgrounds() == normal, "Expanded row obscured cache or long-context highlighting"
+    toggle.click()
+
+
+def assert_request_event_colors(page, *, workspace=False):
     preset = page.get_by_test_id("request-events-cache-preset")
-    for theme in (None, "aurora-nebula", "aurora-dawn"):
-        page.evaluate("""theme => {
-            if (theme) document.documentElement.dataset.theme = theme;
-            else delete document.documentElement.dataset.theme;
-        }""", theme)
-        for cache_view in (False, True):
-            if cache_view:
-                preset.click()
+    styles = {}
+    views = (
+        ("Full view", "Custom columns", "Investigate cache", "Standard view")
+        if workspace else ("Inline", "Investigate cache")
+    )
+    for view in views:
+        if workspace:
+            page.get_by_label("Table view", exact=True).click()
+            page.get_by_role("option", name=view, exact=True).click()
+        elif view == "Investigate cache":
+            preset.click()
+        for theme in (None, "aurora-nebula", "aurora-dawn"):
+            page.evaluate("""theme => {
+                if (theme) document.documentElement.dataset.theme = theme;
+                else delete document.documentElement.dataset.theme;
+            }""", theme)
             colors = []
             for tone, label in (("low", "Abnormal"), ("medium", "Borderline"), ("high", "Normal")):
                 cell = page.locator(
@@ -62,19 +115,44 @@ def assert_cache_rate_colors(page):
                 )
                 colors.append(cell.evaluate("""cell => {
                     const {color, backgroundColor} = getComputedStyle(cell);
-                    return {color, backgroundColor, rateColor: getComputedStyle(cell.querySelector('small')).color};
+                    const value = getComputedStyle(cell.querySelector('span'));
+                    return {color, backgroundColor, valueColor: value.color, weight: value.fontWeight,
+                            rateColor: getComputedStyle(cell.querySelector('small')).color};
                 }"""))
-                assert label in cell.get_attribute("aria-label"), (theme, cache_view, tone)
+                assert label in cell.get_attribute("aria-label"), (theme, view, tone)
             missing = page.locator(
                 'tr[data-request-execution="execution-B"] td[data-cache-rate-tone="unavailable"]'
             )
             missing_bg = missing.evaluate("cell => getComputedStyle(cell).backgroundColor")
-            assert len({color['backgroundColor'] for color in colors}) == 3, (theme, cache_view, colors)
-            assert len({color['color'] for color in colors}) == 3, (theme, cache_view, colors)
-            assert all(color['backgroundColor'] != missing_bg for color in colors), (theme, cache_view, colors)
-            assert all(color['color'] == color['rateColor'] for color in colors), (theme, cache_view, colors)
+            assert len({color['backgroundColor'] for color in colors}) == 3, (theme, view, colors)
+            assert len({color['color'] for color in colors}) == 3, (theme, view, colors)
+            assert all(color['backgroundColor'] != missing_bg for color in colors), (theme, view, colors)
+            assert all(c['color'] == c['valueColor'] == c['rateColor'] for c in colors), (theme, view, colors)
+            assert [c['weight'] for c in colors] == ['800', '750', '650'], (theme, view, colors)
+            reference = styles.setdefault(theme, {"cache": colors})
+            assert colors == reference["cache"], (theme, view, colors)
+            if view == "Investigate cache":
+                continue
+            appearance = request_event_styles(page)
+            for badge in ("success", "failed", "max", "tier"):
+                style = appearance[badge]
+                assert "rgba(0, 0, 0, 0)" not in (style["background"], style["border"]), (theme, view, badge, style)
+                assert style["width"] > 0 and style["radius"] >= 10, (theme, view, badge, style)
+            maximum = appearance["max"]
+            assert maximum == appearance["ultra"]
+            assert (maximum["color"], maximum["background"]) == ("rgb(252, 211, 77)", "rgb(41, 37, 36)"), maximum
+            assert appearance["micro"]["color"] != appearance["critical"]["color"]
+            assert appearance["critical"]["weight"] > appearance["micro"]["weight"] >= 600
+            assert appearance["total"]["weight"] >= 700
+            if "details" in reference:
+                assert reference["details"] == appearance, (theme, view, appearance)
+            reference["details"] = appearance
+        if view == "Full view":
+            assert_row_highlights(page)
+    if not workspace:
         preset.click()
     page.evaluate("() => delete document.documentElement.dataset.theme")
+    return styles
 
 def payload(effort="high"):
     return {"known": True, "bytes": 2048, "fields": {"input": {"digest": "1" * 64}, "reasoning.effort": {"digest": ("2" if effort == "high" else "3") * 64, "value": effort}, "prompt_cache_key": {"digest": "4" * 64}}}
@@ -187,13 +265,18 @@ def main(argv: list[str] | None = None):
         "gpt-5.6-shared": {"details": [{"timestamp": "2026-11-25T00:00:00Z", "source": "synthetic", "auth_index": "A", "trace_id": "shared-log", "diagnostics_instance_id": INSTANCE, "cache_observation": OBS, "tokens": {"input_tokens": 90, "output_tokens": 1, "total_tokens": 91, "cached_tokens": 0}, "failed": False}]},
     }}}}}
     details = state.usage_payload["usage"]["apis"]["POST /v1/responses"]["models"]["gpt-5.6-sol"]["details"]
-    for offset, (tone, value) in enumerate((("low", 0), ("medium", 92), ("high", 97)), start=1):
+    cases = (("low", 0, "max"), ("medium", 92, "high"), ("high", 97, "ultra"))
+    for offset, (tone, rate, effort) in enumerate(cases, start=1):
+        inputs = 500_000 if tone == "high" else 100
+        value = inputs * rate // 100
         details.append({
             "timestamp": (datetime.fromisoformat(NOW) - timedelta(seconds=offset)).isoformat(),
             "request_id": f"measured-{tone}",
+            "reasoning_effort": effort,
+            "response_cyber_program": "standard",
             "cache_observation": {**OBS, "read": {"state": "present", "value": value}},
-            "tokens": {"input_tokens": 100, "output_tokens": 1, "total_tokens": 101, "cached_tokens": value},
-            "failed": False,
+            "tokens": {"input_tokens": inputs, "output_tokens": 1, "total_tokens": inputs + 1, "cached_tokens": value},
+            "failed": tone == "medium",
         })
     app_port, api_port = smoke.find_free_port(), smoke.find_free_port()
     app_url, api_url = f"http://127.0.0.1:{app_port}/management.html", f"http://127.0.0.1:{api_port}"
@@ -216,7 +299,7 @@ def main(argv: list[str] | None = None):
             page.wait_for_url(re.compile(r".*#/$"), timeout=20000)
             page.goto(app_url + "?route=cache-smoke#/usage?range=all", wait_until="domcontentloaded")
             page.get_by_role("button", name="Show details here").click()
-            assert_cache_rate_colors(page)
+            inline_styles = assert_request_event_colors(page)
             row = page.locator('tr[data-request-row-expanded]').first
             row.click()
             panel = page.locator('[data-cache-diagnostics="ready"]')
@@ -267,6 +350,8 @@ def main(argv: list[str] | None = None):
             CacheHandler.mode = "ready"
             page.set_viewport_size({"width": 1360, "height": 1000})
             page.goto(app_url + "?route=cache-details#/usage/events?range=all", wait_until="domcontentloaded")
+            workspace_styles = assert_request_event_colors(page, workspace=True)
+            assert workspace_styles == inline_styles, "Request details and inline table use different visual styles"
             event_row = page.locator('tr[data-request-row-expanded]').first
             event_row.locator("td").first.get_by_role("button").click()
             page.locator('[data-cache-diagnostics]').wait_for(state="detached")

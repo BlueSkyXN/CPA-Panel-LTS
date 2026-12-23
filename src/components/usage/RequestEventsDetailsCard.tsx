@@ -381,10 +381,13 @@ const WORKSPACE_VIEWS = {
     'timestamp',
     'model',
     'source',
+    'tier',
     'result',
     'latency',
     'ttfb',
     'averageTps',
+    'effort',
+    'cacheReadTokens',
     'totalTokens',
     'cost'
   ),
@@ -3632,7 +3635,7 @@ export function RequestEventsDetailsCard({
                     (!cachePreset && !cacheObservation);
                   const cacheRateToneClassName = showCacheRateTone
                     ? getCacheRateToneClassName(row.cacheRateTone)
-                    : '';
+                    : styles.requestEventsCacheRateUnavailable;
                   const cacheRateLabel =
                     displayRate === null
                       ? t('common.not_set')

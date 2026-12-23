@@ -1514,7 +1514,7 @@
       position: sticky;
       left: 0;
       z-index: 1;
-      background: var(--table-sticky-bg);
+      background: var(--request-events-row-bg, var(--table-sticky-bg));
       box-shadow: 1px 0 0 var(--border-color);
     }
 
@@ -2981,60 +2981,40 @@
       min-width: 86px;
     }
 
-    td.requestEventsCostCell[data-request-cost-tone] {
-      color: var(--text-primary);
-      font-weight: 400;
-    }
+    @container (max-width: 1240px) {
+      th,
+      td {
+        padding-inline: 6px;
+      }
 
-    td.requestEventsCostCell:is([data-request-cost-tone='inactive'], [data-request-cost-tone='unavailable']) {
-      color: var(--text-secondary);
-    }
-
-    td[data-cache-rate-tone] {
-      background: transparent;
-      color: var(--text-primary);
-
-      small {
-        color: var(--request-events-token-color);
-        font-weight: 600;
+      .requestEventsSourceCell {
+        min-width: 96px;
       }
     }
 
-    .requestEventsTokenValue {
+    // 缓存明确上报 0 也有命中率档位，保留共享表格的颜色和字重。
+    td:not(.requestEventsTokenCacheRead) .requestEventsTokenValue[data-zero='true'] {
+      color: var(--text-tertiary);
       font-weight: 400;
-      &[data-zero='true'] {
-        color: var(--text-tertiary);
-      }
-    }
-
-    .requestEventsEffortMax,
-    .requestEventsEffortUltra {
-      color: var(--text-primary);
-      background: var(--bg-tertiary);
-      border-color: var(--border-color);
     }
 
     tr[data-request-row-expanded] {
       cursor: pointer;
+      // 行底色铺在缓存和长上下文单元格下方，固定时间列单独继承不透明底色。
+      background-color: var(--request-events-row-bg, transparent);
 
-      &:hover > td,
-      &[data-request-row-expanded='true'] > td {
-        background-color: var(--bg-tertiary);
+      &:hover,
+      &[data-request-row-expanded='true'] {
+        --request-events-row-bg: color-mix(in srgb, var(--text-primary) 4%, var(--table-sticky-bg));
       }
 
-      &[data-failed='true'] > td {
-        background-color: color-mix(in srgb, var(--failure-badge-text) 6%, var(--table-sticky-bg));
+      &[data-failed='true'] {
+        --request-events-row-bg: color-mix(in srgb, var(--failure-badge-text) 6%, var(--table-sticky-bg));
       }
 
-      &[data-failed='true']:hover > td {
-        background-color: color-mix(in srgb, var(--failure-badge-text) 11%, var(--table-sticky-bg));
+      &[data-failed='true']:hover {
+        --request-events-row-bg: color-mix(in srgb, var(--failure-badge-text) 11%, var(--table-sticky-bg));
       }
-    }
-
-    .requestEventsResultSuccess {
-      background: transparent;
-      border-color: transparent;
-      font-weight: 500;
     }
 
     .requestEventsTimeButton {
