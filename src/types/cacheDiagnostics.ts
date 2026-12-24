@@ -9,11 +9,22 @@ export interface CacheObservation {
   read: CacheTokenObservation;
   write: CacheTokenObservation;
 }
+export interface CacheMarker {
+  path: string;
+  mode?: string;
+  ttl?: string;
+}
+export interface CacheSection {
+  count: number;
+  digests: string[];
+}
 export interface CachePayload {
   known: boolean;
   reason?: string;
   bytes: number;
   fields: Record<string, { digest: string; value?: string }>;
+  cache_markers?: { items: CacheMarker[]; truncated: boolean };
+  sections?: Record<string, CacheSection>;
 }
 export interface CacheFieldDiff {
   field: string;
@@ -24,6 +35,9 @@ export interface CacheFieldDiff {
 }
 export interface CacheDecision {
   sequence: number;
+  resolution?: string;
+  at?: string;
+  input_length?: number;
   decision_id?: string;
   execution_id?: string;
   selection_id?: string;
@@ -50,6 +64,8 @@ export interface CacheAttempt {
   decision_id?: string;
   execution_id: string;
   provider: string;
+  plugin_id?: string;
+  protocol?: string;
   model: string;
   auth_index?: string;
   auth_type?: string;
@@ -169,6 +185,8 @@ export interface CacheTraceLocation {
 export type CachePreviousSource = 'previous_response_id' | 'thread.previous_message_id' | 'diagnostics.previous_message_id';
 
 export interface CacheTraceRow extends CacheTraceLocation {
+  provider?: string;
+  plugin_id?: string;
   at: string;
   model: string;
   auth_index?: string;
@@ -208,7 +226,30 @@ export interface CacheTracePage {
 
 export interface CacheDiagnosticsCapabilities {
   version?: number;
+  inventory_version?: number;
   recording_enabled?: boolean;
   trace_search_version?: number;
   store?: { instance_id?: string; active?: number };
+}
+
+export type InventoryKind = 'session_binding' | 'lcp' | 'oauth_binding' | 'oauth_trajectory';
+export interface CacheInventoryPage {
+  kind: InventoryKind;
+  status: 'available' | 'unsupported';
+  at: string;
+  offset: number;
+  limit: number;
+  total: number;
+  rows: Array<{
+    object_hash: string;
+    group_hash?: string;
+    namespace_hash?: string;
+    auth_index?: string;
+    provider?: string;
+    model?: string;
+    prefix_length?: number;
+    last_activity?: string;
+    expires_at: string;
+    expired: boolean;
+  }>;
 }

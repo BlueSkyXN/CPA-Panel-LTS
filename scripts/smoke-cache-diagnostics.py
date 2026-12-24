@@ -9,7 +9,7 @@ import re
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 from panel_browser import PanelBrowser, launch_chromium
 
@@ -206,6 +206,133 @@ def trace_search_page():
         ],
     }
 
+def plugin_trace(identifier):
+    current = identifier == TRACE
+    items = ["1" * 64, "2" * 64] + (["3" * 64] if current else [])
+    marker = {"path": "system[0].cache_control", "mode": "ephemeral"}
+    content = {
+        "known": True, "fields": {"system": {"digest": "4" * 64}, "messages": {"digest": ("5" if current else "6") * 64}},
+        "cache_markers": {"items": [marker]},
+        "sections": {"system": {"count": 1, "digests": ["4" * 64]}, "messages": {"count": len(items), "digests": items}},
+    }
+    send = {
+        "number": 1, "execution_id": "fixture-new" if current else "fixture-old",
+        "provider": "zcode-coding-plan", "plugin_id": "zcode-coding-plan", "model": "glm-5.4",
+        "protocol": "messages", "transport": "http", "status": 200, "outcome": "body_consumed",
+        "auth_index": "sample", "input": content, "request": content, "input_tokens": 20000,
+        "observation_state": "observed", "comparison_id_sent": "absent",
+        "cache_references": [{"kind": "outbound_session", "method": "outbound", "digest": SESSION, "source": "X-Session-Id"}],
+        "cache_observation": {"version": 1, "read": {"state": "present", "value": 19008 if current else 0, "source": "cache_read_input_tokens"}, "write": {"state": "absent"}},
+    }
+    send["decision_id"] = "fixture-selection"
+    events = [
+        {"sequence": 1, "decision_id": "fixture-selection", "layer": "account", "method": "lcp",
+         "result": "candidate_found" if current else "no_candidate", "object_hash": "d" * 64 if current else "",
+         "input_length": len(items), "prefix_length": 2 if current else 0, "prefix_unit": "canonical_turns"},
+        {"sequence": 2, "decision_id": "fixture-selection", "layer": "account", "method": "lcp_binding",
+         "result": "reused" if current else "committed", "auth_index": "sample"},
+        {"sequence": 3, "decision_id": "fixture-selection", "layer": "account", "method": "selection",
+         "result": "selected", "auth_index": "sample"},
+    ]
+    return {**trace(identifier), "source_format": "claude", "model": "glm-5.4", "input": content, "attempts": [send], "events": events}
+
+
+def inventory_page(query):
+    params = parse_qs(query)
+    kind, offset = params["kind"][0], int(params["offset"][0])
+    assert params["instance_id"] == [INSTANCE] and params["limit"] == ["30"]
+    page = {"version": 1, "kind": kind, "instance_id": INSTANCE, "at": NOW, "offset": offset,
+            "limit": 30, "status": "available", "total": 0, "rows": []}
+    if kind == "oauth_binding":
+        page["status"] = "unsupported"
+    elif kind == "lcp":
+        for i in range(2):
+            expires = datetime.fromisoformat(NOW) + timedelta(minutes=45 if i == 0 else -1)
+            page["rows"].append({"object_hash": ("d" if i == 0 else "e") * 64, "provider": "zcode-coding-plan",
+                                 "auth_index": "sample", "model": "glm-5.4", "prefix_length": 3 - i,
+                                 "expired": i == 1, "expires_at": expires.isoformat()})
+        page["total"] = 2
+    elif kind == "session_binding":
+        page["total"] = 31
+        for i in range(offset, min(offset + 30, 31)):
+            page["rows"].append({"object_hash": f"{i:064x}", "auth_index": f"fixture-{i}", "expired": False,
+                                 "expires_at": (datetime.fromisoformat(NOW) + timedelta(minutes=25)).isoformat()})
+    return page
+
+
+def check_plugin_analysis(page, app_url, artifacts, details):
+    # 旧的插件诊断可能只保留入站。仍然能从用量明细展示比例，不能猜测断点。
+    CacheHandler.mode = "no-sends"
+    details[0].update(cache_observation=plugin_trace(TRACE)["attempts"][0]["cache_observation"],
+                      tokens={"input_tokens": 20000, "output_tokens": 1, "total_tokens": 20001, "cached_tokens": 19008})
+    page.goto(app_url + "?route=cache-usage-only#/usage/events?range=all", wait_until="domcontentloaded")
+    row = page.locator('tr[data-request-execution="execution-B"]').first
+    row.locator("td").first.get_by_role("button").click()
+    page.get_by_role("button", name="Analyze this request").click()
+    page.get_by_text("The inbound request is available. Its outbound trace is missing.", exact=True).wait_for()
+    metrics = page.get_by_test_id("cache-analysis-observed-result")
+    metrics.get_by_text("95.04%", exact=True).wait_for()
+    metrics.get_by_text("Execution usage", exact=True).wait_for()
+    assert not metrics.get_by_test_id("cache-policy").count()
+
+    CacheHandler.mode = "plugin"
+    page.goto(app_url + "?route=plugin-cache#/analytics/cache?diagnostics=" + TRACE, wait_until="domcontentloaded")
+    metrics = page.get_by_test_id("cache-analysis-observed-result")
+    metrics.get_by_text("95.04%", exact=True).wait_for()
+    for amount in ("19,008", "20,000", "992"):
+        metrics.get_by_text(amount, exact=True).wait_for()
+    assert "system[0].cache_control" in metrics.inner_text()
+    assert "Present on input" in metrics.inner_text()
+    assert "zcode-coding-plan" in metrics.inner_text()
+    page.get_by_role("button", name="Choose from recent requests").click()
+    page.get_by_test_id("cache-reference-action").click()
+    comparison = page.get_by_test_id("cache-comparison")
+    comparison.get_by_text("First 2 match, 1 added", exact=True).wait_for()
+    smoke.expand_header_toolbar(page)
+    page.locator(".language-menu > button").click()
+    page.get_by_role("menuitemradio", name="中文", exact=True).click()
+    metrics.get_by_text("输入复用比例", exact=True).wait_for()
+    metrics.get_by_text("未上报", exact=True).wait_for()
+    metrics.get_by_text("未指定有效期", exact=True).wait_for()
+    if page.locator(".toolbar-toggle").get_attribute("aria-expanded") == "true":
+        page.locator(".toolbar-toggle").click()
+    card = page.locator('section[aria-labelledby="cache-inspection-heading"]')
+    for width in (1360, 390):
+        page.set_viewport_size({"width": width, "height": 3100})
+        comparison.get_by_text("前 2 项相同，新增 1 项", exact=True).wait_for()
+        page.wait_for_function("() => document.getAnimations().every(a => !Number.isFinite(a.effect?.getTiming().iterations) || a.playState !== 'running')")
+        assert card.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"Cache details overflow at {width}px"
+        card.screenshot(path=str(artifacts / f"plugin-cache-{width}.png"), animations="disabled")
+    page.set_viewport_size({"width": 1360, "height": 1600})
+    page.get_by_test_id("cache-match-flow").get_by_text("找到前缀候选", exact=True).wait_for()
+    page.get_by_test_id("cache-match-flow").get_by_text("3 轮中前 2 轮匹配", exact=True).wait_for()
+    page.get_by_test_id("cache-match-flow").get_by_text("采用候选绑定的凭据", exact=True).wait_for()
+    page.get_by_role("button", name="近期请求", exact=True).click()
+    table = page.get_by_test_id("cache-records")
+    table.get_by_text("95.04%", exact=True).wait_for()
+    assert not page.get_by_test_id("cache-inventory").count()
+    page.locator("summary").filter(has_text="当前实例的本地匹配清单").click()
+    inventory = page.get_by_test_id("cache-inventory")
+    inventory.get_by_text("fixture-0", exact=True).wait_for()
+    inventory.get_by_role("button", name="下一页").click()
+    inventory.get_by_text("fixture-30", exact=True).wait_for()
+    inventory.get_by_role("button", name="Codex OAuth 绑定").click()
+    inventory.get_by_text("当前调度器或执行器未提供这类清单。", exact=True).wait_for()
+    inventory.get_by_role("button", name="Codex 严格前缀").click()
+    inventory.get_by_text("当前没有保留这类记录。", exact=True).wait_for()
+    inventory.get_by_role("button", name="账号前缀（LCP）").click()
+    inventory.get_by_text("记录已过期", exact=True).wait_for()
+    for width in (1360, 390):
+        page.set_viewport_size({"width": width, "height": 1800})
+        page.wait_for_function("() => document.getAnimations().every(a => !Number.isFinite(a.effect?.getTiming().iterations) || a.playState !== 'running')")
+        for name, target in (("local", inventory), ("records", card)):
+            assert target.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, name)
+            assert target.get_by_role("region").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, name, "table")
+            target.screenshot(path=str(artifacts / f"{name}-{width}.png"), animations="disabled")
+    table.get_by_role("button", name=re.compile("匹配过程")).first.click()
+    page.get_by_test_id("cache-match-flow").get_by_text("找到前缀候选", exact=True).wait_for()
+
+
 class CacheHandler(smoke.MockCoreHandler):
     mode = "ready"
     def do_GET(self):
@@ -215,16 +342,34 @@ class CacheHandler(smoke.MockCoreHandler):
         if path.startswith(prefix):
             self.state.record("GET", path, parsed.query)
             if path.endswith("capabilities"):
-                payload_caps = {"version": 1, "recording_enabled": True, "trace_search_version": 1, "store": {"instance_id": INSTANCE, "active": 2}} if type(self).mode == "search" else {"version": 1}
+                payload_caps = {"version": 1, "recording_enabled": True, "trace_search_version": 1, "store": {"instance_id": INSTANCE, "active": 2}} if type(self).mode in ("search", "plugin") else {"version": 1}
                 if type(self).mode == "disabled":
                     payload_caps["recording_enabled"] = False
+                if type(self).mode == "plugin":
+                    payload_caps["inventory_version"] = 1
                 self._send_json(payload_caps, status=404 if type(self).mode == "unsupported" else 200)
+            elif path.endswith("inventory"):
+                self._send_json(inventory_page(parsed.query))
             elif path.endswith("traces"):
-                self._send_json(trace_search_page())
+                result = trace_search_page()
+                if type(self).mode == "plugin":
+                    if "q=" in parsed.query:
+                        result["items"] = result["items"][:1]
+                    for index, row in enumerate(result["items"]):
+                        send = plugin_trace(row["diagnostics_id"])["attempts"][0]
+                        row.update(model=send["model"], request_id=send["execution_id"], auth_index=send["auth_index"],
+                                   provider=send["provider"], plugin_id=send["plugin_id"],
+                                   cache_route={"version": 1, "attempt_count": 1, "references": send["cache_references"]},
+                                   input_tokens=send["input_tokens"], cache_observation=send["cache_observation"],
+                                   attempt=1, attempt_count=1, at=(datetime.fromisoformat(NOW) - timedelta(minutes=index)).isoformat())
+                        row.pop("previous", None)
+                self._send_json(result)
             elif type(self).mode in ("missing", "disabled"):
                 self._send_json({"error": "unavailable"}, status=404)
             else:
                 value = trace(path.rsplit("/", 1)[-1])
+                if type(self).mode == "plugin":
+                    value = plugin_trace(value["id"])
                 if type(self).mode == "no-sends":
                     value["attempts"] = []
                     value["events"] = [{
@@ -419,6 +564,7 @@ def main(argv: list[str] | None = None):
             if page.locator("#cache-timeline-heading").inner_text() != "Related requests":
                 raise AssertionError(f"Expected Related requests after candidate selection, got: {page.locator('#cache-timeline-heading').inner_text()!r}")
 
+            check_plugin_analysis(page, app_url, artifacts, details)
             if errors: raise AssertionError(errors)
             print(f"Artifacts written to {artifacts}", flush=True)
             print("Cache diagnostics browser smoke passed: attempts, field presence, query, comparison, instance mismatch, old Core, search Mode A/B, uppercase ID, empty created_at, desktop and mobile.")

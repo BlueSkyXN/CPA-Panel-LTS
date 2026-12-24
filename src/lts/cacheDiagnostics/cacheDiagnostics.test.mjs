@@ -12,6 +12,8 @@ const {
   diffCachePayloads,
   shortCredentialLabel,
 } = await vite.ssrLoadModule('/src/lts/cacheDiagnostics/cacheDiagnostics.ts');
+const { cacheMeasures, markerChanges, compareSections, routeChanges, selectedSend, matchEvents } =
+  await vite.ssrLoadModule('/src/lts/cacheDiagnostics/cacheEvidence.ts');
 test.after(() => vite.close());
 const absent = {state:'absent'};
 const obs = (read) => ({version:1,read,write:absent});
@@ -32,6 +34,70 @@ test('cache provenance distinguishes explicit zero, absence, invalid and legacy'
 });
 const field = (char) => ({ digest:char.repeat(64) });
 const body = (fields) => ({known:true,bytes:123,fields});
+test('matching flow separates actual decisions and local selection from retry evidence', () => {
+  const raw = {
+    version:1, id:'a'.repeat(64), attempts:[{number:1,decision_id:'d1',execution_id:'e1'}],
+    events:[
+      {sequence:1,layer:'account',method:'session_affinity',result:'not_run'},
+      {sequence:2,layer:'account',method:'lcp',result:'candidate_found',input_length:6,prefix_length:4,decision_id:'d1'},
+      {sequence:3,layer:'oauth_group',method:'strict_prefix',result:'retained',execution_id:'e1',examined:0},
+      {sequence:4,layer:'account',method:'selection',result:'failed',decision_id:'d2'},
+      {sequence:5,layer:'cache_key',method:'explicit',result:'selected',execution_id:'e2',decision_id:'d1'},
+      {sequence:6,layer:'account',method:'luna_reserve',result:'blocked',decision_id:'d1'},
+    ],
+  };
+  const trace = decodeCacheTrace(raw);
+  const events = matchEvents(trace, trace.attempts[0]);
+  assert.deepEqual(events.map((event) => event.sequence), [1,2,3]);
+  assert.equal(events[1].input_length,6);
+  assert.equal(events[2].examined,0);
+  assert.equal(matchEvents({...trace, attempts:[]}).some((event) => event.result === 'failed'),true);
+});
+test('cache share uses one measurement and keeps missing, zero and invalid reads distinct', () => {
+  const measured = (input, read) => cacheMeasures({ input_tokens: input, cache_observation: obs(read) });
+  assert.deepEqual(measured(20000, {state:'present',value:19008}), { input:20000, rate:0.9504, remaining:992 });
+  assert.equal(measured(10, {state:'present',value:0}).rate, 0);
+  for (const read of [absent, {state:'invalid'}, {state:'present',value:11}]) {
+    assert.deepEqual(measured(10, read), { input:10, rate:null, remaining:undefined });
+  }
+  assert.equal(measured(0, {state:'present',value:0}).rate, null);
+  const attempts = [{ number:1, execution_id:'same' }, { number:2, execution_id:'same' }, { number:3, execution_id:'other' }];
+  assert.equal(selectedSend({attempts}, {request_id:'same'}), attempts[1]);
+  assert.equal(selectedSend({attempts}, {request_id:'same',attempt:1}), attempts[0]);
+  assert.equal(selectedSend({attempts}, {request_id:'same',attempt:3}), undefined);
+});
+
+test('marker provenance requires the plugin input and preserves missing legacy evidence', () => {
+  const client = {path:'system[0].cache_control', mode:'ephemeral'};
+  const extra = {path:'messages[1].copilot_cache_control', mode:'ephemeral'};
+  const snapshot = (...items) => ({...body({}),cache_markers:{items}});
+  const decode = (input, request) => decodeCacheTrace({version:1,id:'a'.repeat(64),input:snapshot(client),events:[],
+    attempts:[{number:1,plugin_id:'cache-fixture',protocol:'chat_completions',input,request}]}).attempts[0];
+  const changes = (input, request) => markerChanges(snapshot(client), decode(input, request));
+  assert.deepEqual(changes(snapshot(client),snapshot(client,extra)).rows.map((r) => r.source), ['client','plugin_added']);
+  assert.deepEqual(changes(snapshot(client),snapshot(extra)).rows.map((r) => r.source), ['plugin_added','plugin_missing']);
+  assert.deepEqual(changes(snapshot(),snapshot()).rows.map((r) => r.source), ['missing']);
+  assert.equal(changes(undefined,snapshot(extra)).rows[0].source, 'wire');
+  assert.equal(changes(snapshot(client),body({})), undefined);
+  assert.equal(changes(snapshot(client),snapshot({path:'private-field'})), undefined);
+  assert.equal(changes(snapshot(),snapshot(...Array(17).fill(client))), undefined);
+  assert.equal(changes(snapshot(),{...snapshot(),cache_markers:{truncated:true}}).rows.length, 0);
+});
+
+test('prefix comparison reports additions, first change and bounded evidence separately', () => {
+  const section = (items, digest, count = items.length) => ({...body({messages:field(digest)}),
+    sections:{messages:{count,digests:items.map((item)=>item.repeat(64))}}});
+  const original = section(['a','b'], 'e');
+  const appended = section(['a','b','c'], 'd');
+  assert.equal(compareSections(original, appended)[0].kind,'appended');
+  assert.equal(compareSections(appended, original)[0].kind,'shortened');
+  assert.equal(compareSections(original, section(['a','d'], 'f'))[0].prefix,1);
+  assert.equal(compareSections(section(['a'],'b',90),section(['a'],'c',91))[0].kind,'limited');
+  assert.deepEqual(compareSections(original, body({})),[]);
+  const route = (id,scope) => ({auth_index:id,request:body({}),cache_references:[{kind:'outbound_session',digest:'x',scope}]});
+  assert.deepEqual(routeChanges(route('a','first'),route('b','second')),['auth_index','outbound_session']);
+});
+
 test('posthoc comparison is bounded JSON evidence, never a match decision', () => {
  const a=body({input:field('a'),reasoning:field('b')});
  const b=body({input:field('a'),reasoning:field('c'),prompt_cache_key:field('d')});

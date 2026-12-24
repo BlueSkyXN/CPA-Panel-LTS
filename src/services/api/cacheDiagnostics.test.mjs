@@ -43,6 +43,29 @@ test('trace lookup sends scoped parameters and drops results after connection AB
   assert.equal(await pending, null);
 });
 
+test('local inventory is paged, instance checked and discarded after a connection change', async () => {
+  client.setConfig({apiBase:'https://one.invalid',managementKey:'synthetic'});
+  let request, finish;
+  const page = {version:1, instance_id:'one', kind:'lcp', status:'available', at:'2026-01-01T00:00:00Z', total:1, offset:0, limit:30,
+    rows:[{object_hash:'1'.repeat(64),prefix_length:5,expired:true,expires_at:'2025-12-31T00:00:00Z'}]};
+  client.captureConnection=()=>({get:async (path,opts)=>{request={path,...opts}; return page;}});
+  const api=captureCacheDiagnosticsClient();
+  const result=await api.inventory('one','lcp',0);
+  assert.equal(request.path,'/cache-diagnostics/inventory');
+  assert.deepEqual(request.params,{instance_id:'one',kind:'lcp',offset:0,limit:30});
+  assert.equal(result.rows[0].prefix_length,5);
+  assert.equal(result.rows[0].expired,true);
+  await assert.rejects(api.inventory('two','lcp',0));
+  await assert.rejects(api.inventory('one','lcp',30));
+  page.rows[0].object_hash='raw-session';
+  await assert.rejects(api.inventory('one','lcp',0));
+  client.captureConnection=()=>({get:()=>new Promise((resolve)=>{finish=resolve;})});
+  const pending=captureCacheDiagnosticsClient().inventory('one','lcp',0);
+  client.setConfig({apiBase:'https://two.invalid',managementKey:'synthetic'});
+  finish(page);
+  assert.equal(await pending,null);
+});
+
 test('capabilities preserves valid store active count and ignores invalid values', async () => {
   client.setConfig({ apiBase: 'https://one.invalid', managementKey: 'synthetic' });
   client.captureConnection = () => ({
