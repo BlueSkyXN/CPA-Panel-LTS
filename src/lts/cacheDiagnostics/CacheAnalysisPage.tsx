@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
 import { CacheDisclosure, CacheExecutionFlow, CacheInbound } from './CacheExecutionFlow';
+import { CacheInsights, CacheComparison } from './CacheInsights';
+import { CacheInventory, CacheRecords } from './CacheInventory';
+import { CacheMatchFlow } from './CacheMatchFlow';
+import { selectedSend } from './cacheEvidence';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { ltsExtensionClient } from '@/services/api/client';
@@ -134,6 +138,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   const active = usePageTransitionLayer()?.isCurrentLayer ?? true;
   const narrow = useMediaQuery('(max-width: 720px)');
   const [revision, setRevision] = useState(0);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const refresh = () => setRevision((value) => value + 1);
   const [capResult, setCapResult] = useState<{ revision: number; data?: CacheDiagnosticsCapabilities; error?: string } | null>(null);
   useEffect(() => {
@@ -159,8 +164,10 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   const [picked, setPicked] = useState<CacheTraceRow | null>(null);
   const [focus, setFocus] = useState<CacheTraceFocus>('');
   const [relatedKey, setRelatedKey] = useState<CacheRouteKey | null>(null);
+  const [browseFor, setBrowseFor] = useState<string | null>(null);
   const relatedDisclosure = useRef<HTMLDetailsElement>(null);
   const filterRelated = (key: CacheRouteKey) => {
+    setBrowseFor(null);
     setRelatedKey(key);
     if (relatedDisclosure.current) {
       relatedDisclosure.current.open = true;
@@ -212,15 +219,16 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   const relations = (selected?.cache_route?.references ?? []).filter((item) => item.scope);
   const autoRelation = relations.find((item) => item.kind === 'input_session') ??
     relations.find((item) => item.kind === 'pck') ?? relations[0];
-  const currentRelation = relatedKey ?? (autoRelation ? cacheRouteKey(autoRelation) : undefined);
+  const browseRecent = Boolean(selected?.available && browseFor && selected.diagnostics_id === browseFor);
+  const currentRelation = browseRecent ? undefined : relatedKey ?? (autoRelation ? cacheRouteKey(autoRelation) : undefined);
   const relationKeys = relations.flatMap((item) => cacheRouteKey(item) ?? []);
   if (relatedKey && !relationKeys.some((item) => JSON.stringify(item) === JSON.stringify(relatedKey))) {
     relationKeys.unshift(relatedKey);
   }
-  const related = useTracePages(supported && active && selected && currentRelation ? {
+  const related = useTracePages(supported && active && selected && (currentRelation || browseRecent) ? {
     ...currentRelation, instance_id: selected.instance_id,
   } : null, instance, revision);
-  const timeline = currentRelation && selected ? related : records;
+  const timeline = (currentRelation || browseRecent) && selected ? related : records;
   // A selected request is kept in the list even while the new related page loads.
   const candidates = timeline.page?.items ?? [];
   const rows = selected?.available && !candidates.some((item) => cacheTraceRowKey(item) === cacheTraceRowKey(selected))
@@ -237,7 +245,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
       row.instance_id === baseline.instance_id && row.diagnostics_id === baseline.diagnostics_id)
     : undefined;
   const selectedAt = selected ? Date.parse(selected.at) : Number.NaN;
-  const nearby = !usableBaseline && (currentRelation?.kind === 'input_session' || currentRelation?.kind === 'pck')
+  const nearby = !usableBaseline && (currentRelation?.kind === 'input_session' || currentRelation?.kind === 'outbound_session' || currentRelation?.kind === 'pck')
     ? related.page?.items.find((row) => canCompareRow(row) && Date.parse(row.at) < selectedAt)
     : undefined;
   const baselineLabel = manualReference?.source === 'nearby' ? 'nearby_reference'
@@ -260,25 +268,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   const rowClock = new Intl.DateTimeFormat(i18n.language, {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
   });
-  const chosenAttempt = selected?.attempt
-    ? attempts.find((attempt) => attempt.number === selected.attempt)
-    : selected?.request_id
-      ? [...attempts].reverse().find((attempt) => attempt.execution_id === selected.request_id)
-      : undefined;
-  const visibleObs = chosenAttempt ? chosenAttempt.cache_observation
-    : selected?.cache_observation ?? final?.cache_observation;
-  const noParsed = !visibleObs && (chosenAttempt?.observation_state === 'not_observed' ||
-    chosenAttempt?.observation_state === 'encoded_response' || selected?.cache_route?.no_parsed_response);
-  const summaryValue = (field: 'read' | 'write') => {
-    const historical = field === 'read' ? linkedUsage?.cache_read_tokens : linkedUsage?.cache_write_tokens;
-    if (!trace && !visibleObs && historical !== undefined && historical > 0)
-      return t('cache_analysis.historical_value', { value: historical.toLocaleString(i18n.language) });
-    return cacheFieldSummary(t, visibleObs?.[field]);
-  };
-  const measurements = noParsed ? t('cache_analysis.summary_not_observed') : t('cache_analysis.execution_summary', {
-    read: summaryValue('read'),
-    write: summaryValue('write'),
-  });
+  const chosenAttempt = selectedSend(trace, selected ?? link);
   const path = cacheExecutionPath(attempts);
   let executionSummary = '';
   if (path) {
@@ -299,6 +289,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
     });
   }
   const selectRow = (row: CacheTraceRow) => {
+    setBrowseFor(null);
     setPicked(row);
     setRelatedKey(null);
     setParams(new URLSearchParams(cacheLocationSearch(row)), { replace: true, state: location.state });
@@ -311,6 +302,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   }, [unique, picked, initialID, location.state, setParams]);
 
   const changeFocus = (value: CacheTraceFocus) => {
+    setBrowseFor(null);
     setFocus(value);
     setSubmitted(null);
     setPicked(null);
@@ -321,7 +313,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
 
   const renderRows = () => (
     <div className={styles.timelineContent}>
-      {selected && relationKeys.length > 0 && (
+      {selected && !browseRecent && relationKeys.length > 0 && (
         <label className={styles.relation}>
           <span>{t('cache_analysis.related_by')}</span>
           <select value={currentRelation ? JSON.stringify(currentRelation) : ''} onChange={(event) => {
@@ -334,6 +326,9 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
           </select>
         </label>
       )}
+      {browseRecent && <Button type="button" variant="secondary" size="sm" onClick={() => setBrowseFor(null)}>
+        {t('cache_analysis.back_related')}
+      </Button>}
       {timeline.loading && <p role="status">{t('common.loading')}</p>}
       {timeline.error && <p role="alert" className={styles.alert}>{t(`cache_analysis.${timeline.error}`)}</p>}
       {!rows.length && !timeline.loading && !timeline.error && (
@@ -411,11 +406,13 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
   );
 
   const hasSelectedTrace = Boolean(selected?.available);
-  const showTimeline = supported && (!selected || hasSelectedTrace || matches.length > 0);
+  const showRecords = supported && !selected && !q && !trace;
+  const timelineTitle = t(browseRecent ? 'cache_analysis.recent' : hasSelectedTrace ? 'cache_analysis.related_requests' : q ? 'cache_analysis.matches' : 'cache_analysis.recent');
+  const showTimeline = supported && !showRecords && (!selected || hasSelectedTrace || matches.length > 0);
   const lookupInDetail = linkedLookup && !showTimeline;
   const mobileRows = showTimeline && narrow && (
     <details ref={relatedDisclosure} className={styles.timeline} open={!hasSelectedTrace} key={selected?.available ? cacheTraceRowKey(selected) : 'recent'}>
-      <summary><span>{t(hasSelectedTrace ? 'cache_analysis.related_requests' : q ? 'cache_analysis.matches' : 'cache_analysis.recent')}</span></summary>
+      <summary><span>{timelineTitle}</span></summary>
       {renderRows()}
     </details>
   );
@@ -428,6 +425,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
         const valid = oldCore ? Boolean(normalizeDiagnosticsId(id)) : isCacheLookupId(id);
         setFormError(!valid);
         if (!valid) return;
+        setBrowseFor(null);
         setPicked(null);
         setFocus('');
         setRelatedKey(null);
@@ -482,10 +480,17 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
       {cap?.error && <p role="alert" className={styles.alert}>{t(`cache_diagnostics.${cap.error}`)}</p>}
       {oldCore && <p role="status">{t('cache_analysis.legacy_search')}</p>}
       {cap?.data?.recording_enabled === false && <p role="status">{t('cache_analysis.recording_disabled')}</p>}
+      {cap?.data?.inventory_version === 1 && instance && (
+        <details className={styles.inventoryDisclosure} open={inventoryOpen}
+          onToggle={(event) => setInventoryOpen(event.currentTarget.open)}>
+          <summary>{t('cache_analysis.inventory')}</summary>
+          {inventoryOpen && active && <CacheInventory instance={instance} revision={revision} />}
+        </details>
+      )}
       <div className={styles.workspace}>
         {showTimeline && !narrow && (
           <aside className={styles.timeline} aria-labelledby="cache-timeline-heading">
-            <h2 id="cache-timeline-heading">{t(hasSelectedTrace ? 'cache_analysis.related_requests' : q ? 'cache_analysis.matches' : 'cache_analysis.recent')}</h2>
+            <h2 id="cache-timeline-heading">{timelineTitle}</h2>
             {renderRows()}
           </aside>
         )}
@@ -493,18 +498,13 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
         <section className={styles.inspection} aria-labelledby="cache-inspection-heading">
           <div className={styles.conclusion}>
             <h2 ref={detailHeading} tabIndex={-1} id="cache-inspection-heading">
-              {selected?.model ?? trace?.model ?? t('cache_analysis.current_request')}
+              {selected?.model ?? trace?.model ?? t(showRecords ? 'cache_analysis.record_list' : 'cache_analysis.current_request')}
             </h2>
             {selected?.at && <time dateTime={selected.at}>{dateTime.format(new Date(selected.at))}</time>}
             {selected || trace ? (
               <>
-                <div className={styles.resultText} data-testid="cache-analysis-observed-result">
-                  {executionSummary && <p>{executionSummary}</p>}
-                  <p>{measurements}</p>
-                </div>
-                {!trace && linkedUsage?.input_tokens !== undefined && (
-                  <p>{t('usage_stats.request_events_total_input_tokens')} · {linkedUsage.input_tokens.toLocaleString(i18n.language)}</p>
-                )}
+                {executionSummary && <p className={styles.resultText}>{executionSummary}</p>}
+                <CacheInsights trace={trace} send={chosenAttempt} selected={selected} usage={linkedUsage} />
                 {firstPCK && finalPCK && first !== final && (
                   <p>{t(firstPCK.digest === finalPCK.digest
                     ? 'cache_analysis.pck_retained' : 'cache_analysis.pck_changed')}</p>
@@ -516,8 +516,8 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
               </>
             ) : (
               <>
-                <p>{t(linkedLookup && cap && (!linkMatchesInstance || directExecutionMismatch)
-                  ? 'cache_diagnostics.unavailable' : 'cache_analysis.choose_request')}</p>
+                {showRecords ? <p>{t('cache_analysis.records_hint')}</p> : <p>{t(linkedLookup && cap && (!linkMatchesInstance || directExecutionMismatch)
+                  ? 'cache_diagnostics.unavailable' : 'cache_analysis.choose_request')}</p>}
                 {!linkedLookup && rows.length > 0 && (
                   <p className={styles.note}>
                     {typeof cap?.data?.store?.active === 'number' && focus === '' && (
@@ -535,6 +535,16 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
               </>
             )}
           </div>
+          {showRecords && <>
+            {records.loading && <p role="status">{t('common.loading')}</p>}
+            {records.error && <p role="alert">{t(`cache_analysis.${records.error}`)}</p>}
+            {rows.length > 0 ? <CacheRecords rows={rows} onSelect={selectRow} /> :
+              !records.loading && !records.error && <p role="status">{t('cache_analysis.no_recent')}</p>}
+            {records.page?.next_cursor && <Button type="button" size="sm" variant="secondary"
+              loading={records.loadingMore} disabled={!!records.error} onClick={() => void records.loadMore()}>
+              {t('cache_analysis.more_requests')}
+            </Button>}
+          </>}
           {hasSelectedTrace && mobileRows}
           {(detail.loading || (lookupInDetail && records.loading)) && <p role="status">{t('common.loading')}</p>}
           {lookupInDetail && records.error && <p role="alert" className={styles.alert}>{t(`cache_analysis.${records.error}`)}</p>}
@@ -543,6 +553,7 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
           )}
           {trace && (
             <>
+              {(chosenAttempt || !trace.attempts.length) && <CacheMatchFlow trace={trace} send={chosenAttempt} />}
               <CacheInbound trace={trace} onFilter={filterRelated} activeKey={currentRelation} />
               <div className={styles.compare}>
                 <h3 ref={compareHeading} tabIndex={-1}>{t('cache_analysis.input_comparison')}</h3>
@@ -552,6 +563,8 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
                       {baseline && <code> · #{(baseline.request_id || baseline.diagnostics_id)?.slice(-6)}</code>}
                       {reference.trace && ` · ${reference.trace.model}${Number.isFinite(Date.parse(reference.trace.created_at)) ? ` · ${dateTime.format(new Date(reference.trace.created_at))}` : ''}`}
                     </p>
+                    {reference.trace && <CacheComparison before={reference.trace} after={trace}
+                      previous={selectedSend(reference.trace, baseline ?? undefined)} current={chosenAttempt} />}
                     {reference.loading ? <p role="status">{t('common.loading')}</p> : fieldChanges === null
                       ? <p>{t('cache_diagnostics.unavailable')}</p>
                       : fieldChanges.length > 0
@@ -581,9 +594,16 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
                     onClick={() => changeReference({ row: nearby, source: 'nearby' })}>
                     {t('cache_analysis.compare_nearby')}
                   </Button>
-                ) : <p>{t('cache_analysis.choose_reference')}</p>}
+                ) : !timeline.loading && <p className={styles.note}>{t(rows.some(canCompareRow) ? 'cache_analysis.choose_reference' : 'cache_analysis.no_reference')}</p>}
+                {!usableBaseline && !browseRecent && selected?.available && !timeline.loading && !rows.some(canCompareRow) && (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => {
+                    setBrowseFor(trace.id);
+                    if (relatedDisclosure.current) relatedDisclosure.current.open = true;
+                  }}>{t('cache_analysis.browse_reference')}</Button>
+                )}
               </div>
-              <CacheExecutionFlow trace={trace} selected={selected ?? link} onFilter={filterRelated} activeKey={currentRelation} />
+              <CacheExecutionFlow trace={trace} selected={selected ?? link} onFilter={filterRelated} activeKey={currentRelation}
+                hasUsage={Boolean(linkedUsage)} />
               <CacheDisclosure className={styles.ids} label={t('cache_analysis.identifiers')}>
                 <p>{t('cache_diagnostics.logical_request')} · <code>{trace.logical_request_id}</code></p>
                 <p>{t('cache_diagnostics.record_id')} · <code>{trace.id}</code></p>

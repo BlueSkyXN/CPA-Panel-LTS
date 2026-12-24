@@ -1601,6 +1601,8 @@ for path in \
   src/lts/cacheDiagnostics/CacheDiagnosticsDetails.tsx \
   src/lts/cacheDiagnostics/CacheDiagnosticsDetails.module.scss \
   src/lts/cacheDiagnostics/CacheExecutionFlow.tsx \
+  src/lts/cacheDiagnostics/CacheInventory.tsx \
+  src/lts/cacheDiagnostics/CacheMatchFlow.tsx \
   src/lts/cacheDiagnostics/CacheRouteLinks.tsx \
   src/lts/cacheDiagnostics/cacheDiagnostics.ts \
   src/lts/cacheDiagnostics/cacheDiagnostics.test.mjs \
@@ -1626,6 +1628,7 @@ do
   fi
 done
 require_file_contains package.json "src/lts/cacheDiagnostics/cacheDiagnostics.test.mjs"
+require_file_contains src/services/api/cacheDiagnostics.ts "'/cache-diagnostics/inventory'"
 for locale in en zh-CN zh-TW ru; do
   require_file_contains "src/lts/i18n/$locale.lts.json" '"cache_analysis"'
   require_file_contains "src/lts/i18n/$locale.lts.json" '"resource_diagnostics"'

@@ -1695,6 +1695,8 @@ features:
       - src/lts/cacheDiagnostics/index.ts
       - src/lts/cacheDiagnostics/CacheAnalysisPage.tsx
       - src/lts/cacheDiagnostics/CacheExecutionFlow.tsx
+      - src/lts/cacheDiagnostics/CacheInventory.tsx
+      - src/lts/cacheDiagnostics/CacheMatchFlow.tsx
       - src/lts/cacheDiagnostics/CacheRouteLinks.tsx
       - src/lts/cacheDiagnostics/CacheDiagnosticsDetails.tsx
       - src/lts/cacheDiagnostics/cacheDiagnostics.ts
@@ -1711,6 +1713,7 @@ features:
       - /analytics/cache
     core_endpoints:
       - /v0/management/cache-diagnostics/traces
+      - /v0/management/cache-diagnostics/inventory
       - /v0/management/cache-diagnostics/capabilities
       - /v0/management/cache-diagnostics/requests/:id
       - /v0/management/cache-diagnostics/session

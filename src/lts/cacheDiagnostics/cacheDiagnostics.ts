@@ -4,6 +4,10 @@ import type {
   CacheObservation,
   CacheAttempt,
   CacheDecision,
+  CacheInventoryPage,
+  InventoryKind,
+  CacheMarker,
+  CacheSection,
   CacheFieldDiff,
   CachePayload,
   CacheTrace,
@@ -54,6 +58,40 @@ export function readCacheObservation(value: unknown): CacheObservation | undefin
   return read && write ? { version: 1, read, write } : undefined;
 }
 
+const markerPath = /^(?:(?:messages|input|contents|system|tools|instructions|systemInstruction|system_instruction)\[\d{1,8}\]\.(?:(?:content|output)\[\d{1,8}\]\.)?)?(?:cache_control|copilot_cache_control|prompt_cache_breakpoint)$/;
+function readMarkers(value: unknown): CachePayload['cache_markers'] {
+  const raw = object(value);
+  if (!raw || (raw.truncated !== undefined && typeof raw.truncated !== 'boolean')) return;
+  const entries = raw.items === undefined ? [] : raw.items;
+  if (!Array.isArray(entries) || entries.length > 16) return;
+  const items: CacheMarker[] = [];
+  for (const item of entries) {
+    const marker = object(item);
+    if (!marker || typeof marker.path !== 'string' || !markerPath.test(marker.path)) return;
+    const mode = text(marker.mode), ttl = text(marker.ttl);
+    if (marker.mode !== undefined && !['ephemeral', 'explicit', 'implicit'].includes(mode)) return;
+    if (marker.ttl !== undefined && !['5m', '30m', '1h', '12h', '24h', 'other'].includes(ttl)) return;
+    items.push({ path: marker.path, mode: mode || undefined, ttl: ttl || undefined });
+  }
+  return { items, truncated: raw.truncated === true };
+}
+
+function readSections(value: unknown): CachePayload['sections'] {
+  const raw = object(value);
+  if (!raw) return;
+  const sections: Record<string, CacheSection> = {};
+  for (const key of ['tools', 'system', 'instructions', 'systemInstruction', 'system_instruction', 'messages', 'input', 'contents']) {
+    const section = object(raw[key]);
+    const size = count(section?.count);
+    if (size === undefined) continue;
+    const hashes = section?.digests ?? [];
+    const limit = ['messages', 'input', 'contents'].includes(key) ? 64 : 16;
+    if (!Array.isArray(hashes) || hashes.length !== Math.min(size, limit) || !hashes.every(isCacheDigest)) continue;
+    sections[key] = { count: size, digests: hashes };
+  }
+  return sections;
+}
+
 function payload(value: unknown): CachePayload {
   const p = object(value);
   const fields = object(p?.fields) ?? {};
@@ -65,6 +103,10 @@ function payload(value: unknown): CachePayload {
     });
   return {
     known: p?.known === true && valid,
+    ...(p?.known === true && valid ? {
+      cache_markers: readMarkers(p.cache_markers),
+      sections: readSections(p.sections),
+    } : {}),
     reason: text(p?.reason),
     bytes: count(p?.bytes) ?? 0,
     fields: Object.fromEntries(
@@ -114,6 +156,8 @@ export function decodeCacheTrace(value: unknown): CacheTrace | null {
       return [
         {
           sequence: count(e.sequence) ?? 0,
+          at: text(e.at),
+          input_length: count(e.input_length),
           decision_id: text(e.decision_id),
           execution_id: text(e.execution_id),
           selection_id: text(e.selection_id),
@@ -129,6 +173,7 @@ export function decodeCacheTrace(value: unknown): CacheTrace | null {
           }),
           result: text(e.result),
           reason: text(e.reason),
+          resolution: text(e.resolution),
           auth_index: text(e.auth_index),
           object_hash: text(e.object_hash),
           identity_hash: text(e.identity_hash),
@@ -151,6 +196,9 @@ export function decodeCacheTrace(value: unknown): CacheTrace | null {
           decision_id: text(a.decision_id),
           execution_id: text(a.execution_id),
           provider: text(a.provider),
+          plugin_id: isCacheLookupId(a.plugin_id) ? a.plugin_id : undefined,
+          protocol: ['messages', 'chat_completions', 'responses', 'interactions', 'generate_content', 'qoder_cosy'].includes(text(a.protocol))
+            ? text(a.protocol) : undefined,
           model: text(a.model),
           auth_index: text(a.auth_index),
           auth_type: text(a.auth_type),
@@ -324,6 +372,7 @@ export function decodeTraceRow(value: unknown): CacheTraceRow | null {
   const previousSource = v.previous_source;
   return {
     ...location, at: v.at, model: text(v.model), auth_index: text(v.auth_index),
+    provider: text(v.provider), plugin_id: text(v.plugin_id),
     trace_id: text(v.trace_id), logical_request_id: text(v.logical_request_id), response_id: text(v.response_id),
     available: v.available, matched: list(v.matched, 5).filter(isCacheLookupId),
     input_tokens: count(v.input_tokens), cache_observation: readCacheObservation(v.cache_observation),
@@ -334,6 +383,34 @@ export function decodeTraceRow(value: unknown): CacheTraceRow | null {
     previous: previous.instance_id === location.instance_id && previous.diagnostics_id
       ? previous : undefined,
   };
+}
+
+export function decodeInventoryPage(value: unknown, instance: string, kind: InventoryKind, offset: number): CacheInventoryPage {
+  const p = object(value);
+  const total = count(p?.total), limit = count(p?.limit);
+  const time = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v));
+  if (p?.version !== 1 || p.instance_id !== instance || p.kind !== kind || p.offset !== offset ||
+      (p.status !== 'available' && p.status !== 'unsupported') || !time(p.at) ||
+      total === undefined || !limit || limit > 100 || !Array.isArray(p.rows) ||
+      p.rows.length > Math.min(limit, Math.max(0, total - offset)) || (p.status === 'unsupported' && total !== 0)) {
+    throw new Error('Invalid cache inventory page');
+  }
+  const rows = p.rows.map((item) => {
+    const row = object(item);
+    if (!row || !isCacheDigest(row.object_hash) || !time(row.expires_at) || typeof row.expired !== 'boolean' ||
+        (row.last_activity !== undefined && !time(row.last_activity)) ||
+        (row.group_hash !== undefined && !isCacheDigest(row.group_hash)) ||
+        (row.namespace_hash !== undefined && !isCacheDigest(row.namespace_hash))) {
+      throw new Error('Invalid cache inventory row');
+    }
+    return {
+      object_hash: row.object_hash, group_hash: text(row.group_hash), namespace_hash: text(row.namespace_hash),
+      auth_index: text(row.auth_index), provider: text(row.provider), model: text(row.model),
+      prefix_length: count(row.prefix_length), last_activity: text(row.last_activity), expires_at: row.expires_at,
+      expired: row.expired,
+    };
+  });
+  return { kind, status: p.status, at: p.at, offset, limit, total, rows };
 }
 
 export function decodeTracePage(value: unknown): CacheTracePage {

@@ -87,7 +87,7 @@ or identifies the missing source when there is no prior snapshot.
 |---|---|---|
 | Full usage statistics | `/usage`, `/usage/export`, `/usage/import` | LTS protected; no v8 route |
 | Usage query workspace | `/usage/query/capabilities`, `/summary`, `/details`, `/pricing`, `/analytics`, `/export` | no v8 route |
-| Cache & request diagnostics | `GET /cache-diagnostics/capabilities`, `GET /cache-diagnostics/traces`, `GET /cache-diagnostics/requests/:id`, `POST /cache-diagnostics/session` | LTS-only bounded diagnostics and session affinity lookup; no v8 route |
+| Cache & request diagnostics | `GET /cache-diagnostics/capabilities`, `GET /cache-diagnostics/traces`, `GET /cache-diagnostics/inventory`, `GET /cache-diagnostics/requests/:id`, `POST /cache-diagnostics/session` | LTS-only bounded diagnostics, local matching records and session affinity lookup |
 | Live requests | `GET /live-requests?limit=100` | Local per-operation progress and per-account concurrency. The existing v8 `GET /observability/requests/in-flight` remains counts-only. |
 | Resource diagnostics | `POST /resource-diagnostics` | Read-only local eligibility, model and credential health, applied Flow rules and opaque client Key references. The editor sends `{"view":"directory"}` with the reviewed v8 node's `If-Match` and verifies the returned ETag. No upstream calls. |
 | Old-Core usage probe | `GET /usage-statistics-enabled` (read only) | probe only; no write |

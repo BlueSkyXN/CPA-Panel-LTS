@@ -6,6 +6,9 @@ import type { CacheAttempt, CacheRouteKey, CacheSessionSnapshot, CacheTrace, Cac
 import { cacheAttemptFailed, cacheAttemptTransport, cacheFieldText, diffCachePayloads, isReserveDecision } from './cacheDiagnostics';
 import { ReserveDecisions } from './ReserveDecisions';
 import { CacheRouteLinks } from './CacheRouteLinks';
+import { CachePolicy } from './CacheInsights';
+import { CacheMatchFlow } from './CacheMatchFlow';
+import { selectedSend } from './cacheEvidence';
 import styles from './CacheAnalysisPage.module.scss';
 
 export function CacheDisclosure({ label, children, className }: {
@@ -37,7 +40,9 @@ export function CacheInbound({ trace, onFilter, activeKey }: {
       {trace.input.known ? (
         <CacheDisclosure label={t('cache_analysis.input_fields')}>
           <ul className={styles.changedFields} role="list">
-            {Object.keys(trace.input.fields).map((field) => <li key={field}><code>{field}</code></li>)}
+            {Object.keys(trace.input.fields).map((field) => <li key={field}><code>{field}</code>
+              {trace.input.sections?.[field] && <span>× {trace.input.sections[field].count}</span>}
+            </li>)}
           </ul>
         </CacheDisclosure>
       ) : <p className={styles.note}>{t('cache_diagnostics.unavailable')}</p>}
@@ -86,7 +91,7 @@ function AttemptStages({ attempt, trace, onFilter, activeKey }: {
                   defaultValue: `${event.method} · ${event.result}`,
                 })}
                 {event.reason && <> · {t(`cache_diagnostics.reason_${event.reason}`, { defaultValue: event.reason })}</>}
-                {event.prefix_length !== undefined && event.prefix_length > 0 && (
+                {event.reason !== 'compaction' && event.prefix_length !== undefined && event.prefix_length > 0 && (
                   <> · {t(`cache_analysis.prefix_${event.prefix_unit}`, { count: event.prefix_length, defaultValue: `${event.prefix_length} ${event.prefix_unit}` })}</>
                 )}
               </li>
@@ -105,7 +110,7 @@ function AttemptStages({ attempt, trace, onFilter, activeKey }: {
           </p>
         )}
         {attempt.input && inputChanges && inputChanges.length > 0 && (
-          <p className={styles.note}>{t('cache_analysis.attempt_input_changed')} · <code>{inputChanges.map((item) => item.field).join(', ')}</code></p>
+          <p className={styles.note}>{t(attempt.plugin_id ? 'cache_analysis.plugin_input_changed' : 'cache_analysis.attempt_input_changed')} · <code>{inputChanges.map((item) => item.field).join(', ')}</code></p>
         )}
         <CacheDisclosure label={t('cache_diagnostics.wire_difference')}>
           {changed === null ? <p>{t('cache_diagnostics.unavailable')}</p> : changed.length
@@ -149,11 +154,16 @@ function AttemptStages({ attempt, trace, onFilter, activeKey }: {
           {t(`cache_diagnostics.outcome_${attempt.outcome}`, { defaultValue: attempt.outcome })}
         </p>
         <dl className={styles.measurements}>
+          {attempt.input_tokens !== undefined && <div>
+            <dt>{t('usage_stats.request_events_total_input_tokens')}</dt><dd>{attempt.input_tokens.toLocaleString()}</dd>
+          </div>}
           {(['read', 'write'] as const).map((name) => {
             const evidence = attempt.cache_observation?.[name];
             return <div key={name}>
               <dt>{t(`cache_diagnostics.${name}`)}</dt>
-              <dd title={evidence?.source}>{cacheFieldText(t, evidence, true)}</dd>
+              <dd>{cacheFieldText(t, evidence, true)}
+                {evidence?.source && <code className={styles.markerPath}>{evidence.source}</code>}
+              </dd>
             </div>;
           })}
         </dl>
@@ -246,30 +256,35 @@ function CurrentBinding({ trace }: { trace: CacheTrace }) {
   );
 }
 
-export function CacheExecutionFlow({ trace, selected, onFilter, activeKey }: {
+export function CacheExecutionFlow({ trace, selected, onFilter, activeKey, hasUsage }: {
   trace: CacheTrace;
   selected: CacheTraceLocation;
+  hasUsage?: boolean;
   onFilter: (key: CacheRouteKey) => void;
   activeKey?: CacheRouteKey;
 }) {
   const { t } = useTranslation();
   const detached = trace.events.filter((event) => event.layer === 'transport' && event.result === 'no_client_dispatch');
+  const chosen = selectedSend(trace, selected);
   return (
     <>
       <h3>{t('cache_analysis.execution_path')}</h3>
       {trace.truncated && <p role="status">{t('cache_diagnostics.truncated')}</p>}
       <ReserveDecisions events={trace.events} />
-      {trace.attempts.length === 0 && <p>{t('cache_analysis.no_sends')}</p>}
+      {trace.attempts.length === 0 && <p>{t(hasUsage ? 'cache_analysis.send_missing' : 'cache_analysis.no_sends')}</p>}
       <ol className={styles.attempts} role="list">
         {trace.attempts.map((attempt) => {
-          const current = selected.attempt ? selected.attempt === attempt.number :
-            Boolean(selected.request_id) && selected.request_id === attempt.execution_id;
+          const current = chosen === attempt;
           return (
             <li key={attempt.number} className={styles.attempt} data-current-execution={current}>
               <h4 className={styles.attemptHeading}>
                 {t('cache_diagnostics.attempt', { number: attempt.number })} · {cacheAttemptTransport(attempt.transport)}
                 {current && <span className={styles.currentTag}>{t('cache_analysis.current_attempt')}</span>}
               </h4>
+              {!current && <CacheDisclosure label={t('cache_analysis.match_flow')}>
+                <CacheMatchFlow trace={trace} send={attempt} />
+                <CachePolicy inbound={trace.input} send={attempt} />
+              </CacheDisclosure>}
               <AttemptStages attempt={attempt} trace={trace} onFilter={onFilter} activeKey={activeKey} />
               <CacheDisclosure className={styles.ids} label={t('cache_analysis.attempt_identifiers')}>
                 <dl className={styles.measurements}>

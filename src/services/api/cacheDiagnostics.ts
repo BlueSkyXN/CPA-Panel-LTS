@@ -1,7 +1,7 @@
 import { isRecord } from '@/utils/helpers';
 import { ltsExtensionClient } from './client';
-import type { CacheDiagnosticsCapabilities, CacheTraceQuery } from '@/types/cacheDiagnostics';
-import { decodeCacheSession, decodeCacheTrace, decodeTracePage, isCacheLookupId, normalizeDiagnosticsId } from '@/lts/cacheDiagnostics/cacheDiagnostics';
+import type { CacheDiagnosticsCapabilities, CacheTraceQuery, InventoryKind } from '@/types/cacheDiagnostics';
+import { decodeCacheSession, decodeCacheTrace, decodeInventoryPage, decodeTracePage, isCacheLookupId, normalizeDiagnosticsId } from '@/lts/cacheDiagnostics/cacheDiagnostics';
 
 export function captureCacheDiagnosticsClient() {
   const generation = ltsExtensionClient.getConnectionGeneration();
@@ -26,6 +26,7 @@ export function captureCacheDiagnosticsClient() {
       if (!isRecord(raw)) throw new Error('Invalid cache diagnostics capabilities');
       return {
         version: typeof raw.version === 'number' ? raw.version : undefined,
+        inventory_version: raw.inventory_version === 1 ? 1 : undefined,
         recording_enabled: typeof raw.recording_enabled === 'boolean' ? raw.recording_enabled : undefined,
         trace_search_version: typeof raw.trace_search_version === 'number' ? raw.trace_search_version : undefined,
         store: isRecord(raw.store) && isCacheLookupId(raw.store.instance_id)
@@ -37,6 +38,12 @@ export function captureCacheDiagnosticsClient() {
             }
           : undefined,
       };
+    },
+    async inventory(instance: string, kind: InventoryKind, offset: number, signal?: AbortSignal) {
+      const value = await client.get<unknown>('/cache-diagnostics/inventory', {
+        params: { instance_id: instance, kind, offset, limit: 30 }, signal,
+      });
+      return isCurrent() ? decodeInventoryPage(value, instance, kind, offset) : null;
     },
     async traces(query: CacheTraceQuery, signal?: AbortSignal) {
       const value = await client.get<unknown>('/cache-diagnostics/traces', { params: query, signal });
