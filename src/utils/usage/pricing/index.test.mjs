@@ -1621,8 +1621,9 @@ test('December 2026 catalog additions price GPT-6.3 Astra, GLM-5.4 and Gemini 3.
   approx(flashLiteCost.amount, 2.83);
 });
 
-test('Core model aliases use exact preset rates and inherit canonical overrides', () => {
+test('Model aliases use exact preset rates and inherit canonical overrides', () => {
   for (const [alias, model, rates] of [
+    ['claude-opus-5-6', 'claude-opus-5-5', { input: 4, cachedInput: 0.2, cacheWrite: 5, output: 20 }],
     ['claude-fable-5.2', 'claude-fable-5-2', { input: 8, cachedInput: 0.2, cacheWrite: 10, output: 40 }],
     ['gemini-3.8-flash-high', 'gemini-3.8-flash', { input: 1.5, cachedInput: 0.15, output: 7.5 }],
     ['gemini-3.8-flash-tiered', 'gemini-3.8-flash', { input: 1.5, cachedInput: 0.15, output: 7.5 }],
@@ -1640,6 +1641,7 @@ test('Core model aliases use exact preset rates and inherit canonical overrides'
   }
   assert.equal(pricing.findCatalogEntry('gemini-3.8-flash-tts'), null);
   assert.equal(pricing.findCatalogEntry('claude-fable-5.2-preview'), null);
+  assert.equal(pricing.findCatalogEntry('claude-opus-5-6-fast'), null);
 });
 
 test('Claude 5.5 uses the current cache read and five-minute write prices', () => {
@@ -1703,6 +1705,7 @@ test('DeepSeek V4.1 Flash and V4 Pro use current peak rates without matching sep
   for (const model of [
     'deepseek-flash',
     'deepseek-v4.1-flash',
+    'deepseek-v4.1-flash:1214',
     // 与 AgentLedger 价格表同步的网关路由名，指向同一模型的官方峰时价。
     'tx-deepseek-v4-1-flash',
   ]) {
@@ -1718,6 +1721,7 @@ test('DeepSeek V4.1 Flash and V4 Pro use current peak rates without matching sep
   }
   // origin- 网关档位单独定价，不套用官方峰时价。
   assert.equal(pricing.findCatalogEntry('origin-deepseek-v4-1-flash'), null);
+  assert.equal(pricing.findCatalogEntry('deepseek-v4.1-flash:unknown'), null);
   assert.deepEqual(pricing.findCatalogEntry('deepseek-v4-pro').standard.short, {
     input: 1.32, cachedInput: 0.044, output: 3.96,
   });
