@@ -1,6 +1,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Button } from '@/components/ui/Button';
+import { IconRefreshCw } from '@/components/ui/icons';
 import {
   ANTIGRAVITY_CONFIG,
   CLAUDE_CONFIG,
@@ -220,11 +222,12 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
       ) : quotaStatus === 'idle' ? (
         <button
           type="button"
-          className={`${styles.quotaMessage} ${styles.quotaMessageAction}`}
+          className={styles.quotaIdleAction}
           onClick={() => void refreshQuotaForFile()}
           disabled={!canRefreshQuota}
         >
-          {t(`${config.i18nPrefix}.idle`)}
+          <IconRefreshCw size={14} aria-hidden="true" />
+          <span>{t(`${config.i18nPrefix}.idle`)}</span>
         </button>
       ) : quotaStatus === 'error' ? (
         <div className={styles.quotaError}>
@@ -242,14 +245,20 @@ export function AuthFileQuotaSection(props: AuthFileQuotaSectionProps) {
         <div className={styles.quotaMessage}>{t(`${config.i18nPrefix}.idle`)}</div>
       )}
       {quotaType === 'plugin' && (quotaStatus === 'success' || quotaStatus === 'error') && (
-        <button
-          type="button"
-          className={`${styles.quotaMessage} ${styles.quotaMessageAction}`}
-          onClick={() => void refreshQuotaForFile()}
-          disabled={!canRefreshQuota}
-        >
-          {t('auth_files.quota_refresh_single')}
-        </button>
+        <div className={styles.quotaCardActions}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className={styles.quotaRefreshButton}
+            onClick={() => void refreshQuotaForFile()}
+            disabled={!canRefreshQuota}
+            title={t('auth_files.quota_refresh_hint')}
+          >
+            <IconRefreshCw size={14} aria-hidden="true" />
+            {t('auth_files.quota_refresh_single')}
+          </Button>
+        </div>
       )}
     </div>
   );

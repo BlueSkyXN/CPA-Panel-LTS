@@ -132,6 +132,13 @@ export function buildAccountAuth(
   return buildPatAuth(provider, label, value, previous);
 }
 
+export const PAT_PACKAGE_NAMES = new Set([
+  'enterprise',
+  'user_quota',
+  'add_on_quota',
+  'dedicated_resource_package',
+]);
+
 export interface PatQuotaValues {
   name: string;
   status: string;
@@ -166,11 +173,11 @@ const amount = (value: Record<string, unknown>, key: string): string => {
   const number = value[key];
   return typeof number === 'number' && Number.isFinite(number) ? String(number) : '—';
 };
-const quotaValues = (input: unknown): PatQuotaValues => {
+const quotaValues = (input: unknown, defaultStatus = ''): PatQuotaValues => {
   const value = record(input);
   return {
     name: text(value.name),
-    status: text(value.status) || 'unknown',
+    status: text(value.status) || defaultStatus,
     unit: text(value.unit),
     total: amount(value, 'total'),
     used: amount(value, 'used'),
@@ -191,7 +198,7 @@ export function parsePatSummary(
   const account = record(source.account);
   const plan = record(source.plan);
   const quota = record(source.quota);
-  const values = quotaValues(quota);
+  const values = quotaValues(quota, 'unknown');
   if (quota.code === 'no_active_packages' || quota.code === 'no_personal_resources') {
     values.status = quota.code;
   }
@@ -202,7 +209,7 @@ export function parsePatSummary(
     planName: text(plan.name) || text(plan.plan_tier),
     planStatus: text(plan.status) || 'unknown',
     quota: values,
-    packages: Array.isArray(quota.packages) ? quota.packages.map(quotaValues) : [],
+    packages: Array.isArray(quota.packages) ? quota.packages.map((item) => quotaValues(item)) : [],
     updatedAt: text(source.updated_at),
     cached: source.cached === true,
   };
