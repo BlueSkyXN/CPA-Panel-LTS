@@ -102,9 +102,10 @@ def main():
                 assert request.headers["x-cpa-plugin-generation"] == "2"
             summary_calls.append(provider)
             result = {"provider": provider, "auth_index": query["auth_index"][0], "label": "Fixture account",
-                      "account": {"status": "fallback"}, "plan": {"status": "unsupported"},
+                      "account": {"status": "fallback"}, "plan": {"name": "free", "status": "available"},
                       "quota": {"status": "auth_rejected"} if quota_rejected else
-                        {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits"},
+                        {"status": "available", "remaining_exact": "0", "total_exact": "100.125", "used_exact": "100.125", "unit": "credits",
+                         "packages": [{"name": "enterprise", "total_exact": "100.125", "used_exact": "100.125", "remaining_exact": "0", "unit": "credits", "cycle_end": "2026-12-31 23:59:59"}]},
                       "updated_at": "2026-09-09T00:00:00Z", "cached": True}
         elif path == "/auth-files" and request.method == "POST":
             message = BytesParser(policy=default).parsebytes(
@@ -209,8 +210,9 @@ def main():
             page.get_by_role("button", name="CodeBuddy 1", exact=True).click()
             page.get_by_role("button", name="View account and quota", exact=True).click()
             page.get_by_text("100.125 credits", exact=True).first.wait_for()
-            page.get_by_text("0 credits", exact=True).wait_for()
-            page.get_by_text(re.compile("Data as of:.*2026-09-09T00:00:00Z.*Server cache")).wait_for()
+            page.get_by_text("0 credits", exact=True).first.wait_for()
+            page.locator('time[datetime="2026-09-09T00:00:00Z"]').wait_for()
+            page.get_by_text(re.compile(r"Data as of:.*Server cache")).wait_for()
             quota_rejected = True
             page.get_by_role("button", name="Refresh account and quota", exact=True).click()
             page.get_by_text("Credential rejected; update PAT", exact=True).wait_for()
@@ -265,10 +267,21 @@ def main():
             assert quota_calls == ["codebuddy", "qoder", "codebuddy"]
             quota_rejected = False
             page.goto(base + "#/auth-files?provider=codebuddy")
+            button("Refresh quota").click()
+            page.get_by_text("73.125", exact=True).wait_for()
             button("View account details").click()
             page.get_by_text("100.125 credits", exact=True).first.wait_for()
+            card = page.get_by_test_id("auth-file-card").first
+            card.locator("summary").click()
+            card.get_by_text("Enterprise member", exact=True).nth(1).wait_for()
+            assert card.get_by_text(re.compile(r"\bunknown\b")).count() == 0
             assert not button("View account and quota").count()
             assert summary_calls == ["codebuddy"]
+            page.wait_for_function("document.querySelectorAll('.notification-container .notification').length === 0")
+            page.set_viewport_size({"width": 390, "height": 1100})
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+            page.screenshot(path=str(output / "pat-account-details-mobile.png"), full_page=True, animations="disabled")
+            page.set_viewport_size({"width": 1440, "height": 1000})
             button("Hide account details").click()
             standard_pat = False
             page.goto(base + "#/auth-files?provider=qoder")

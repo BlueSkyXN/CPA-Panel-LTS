@@ -328,11 +328,64 @@ test('unrelated and sensitive fields do not enter the view model', () => {
 
 test('all supported locales render partial account, quota and cache states', async () => {
   const summary = parsePatSummary(response({ status: 'auth_rejected', packages: [{ name: 'Expired', available: false, remaining_exact: '0' }] }), 'qoder', 'fixture-index');
+  assert.equal(summary.packages[0].status, '');
   for (const locale of ['en', 'zh-CN', 'zh-TW', 'ru']) {
     await i18n.changeLanguage(locale);
     const markup = renderToStaticMarkup(createElement(PatSummaryDetails, { summary }));
     assert.equal(markup.includes('pat_accounts.'), false);
-    assert.ok(markup.includes('2026-09-09T00:00:00Z'));
+    assert.ok(markup.includes('dateTime="2026-09-09T00:00:00Z"'));
     assert.ok(markup.includes('Expired'));
+    assert.equal(markup.includes('unknown'), false);
+  }
+});
+
+test('PAT summary localizes known package names, credits unit, explicit statuses, and RFC3339 timestamps', async () => {
+  const summary = parsePatSummary(
+    {
+      ...response({
+        status: 'available',
+        unit: 'credits',
+        total_exact: '2000',
+        used_exact: '1671.41',
+        remaining_exact: '328.59',
+        packages: [
+          {
+            name: 'enterprise',
+            unit: 'credits',
+            total_exact: '2000',
+            used_exact: '1671.41',
+            remaining_exact: '328.59',
+            cycle_end: '2026-12-31 23:59:59',
+          },
+          {
+            name: 'user_quota',
+            status: 'available',
+            unit: 'credits',
+          },
+        ],
+      }),
+      provider: 'codebuddy',
+      updated_at: '2026-12-25T03:02:47.035365803Z',
+      cached: false,
+    },
+    'codebuddy',
+    'fixture-index'
+  );
+  assert.equal(summary.packages[0].status, '');
+  assert.equal(summary.packages[1].status, 'available');
+
+  for (const locale of ['en', 'zh-CN', 'zh-TW', 'ru']) {
+    await i18n.changeLanguage(locale);
+    const t = i18n.getFixedT(locale);
+    const markup = renderToStaticMarkup(createElement(PatSummaryDetails, { summary }));
+    const unit = t('plugin_quota.copilot.credits_unit');
+    assert.ok(markup.includes(t('pat_accounts.package_names.enterprise')));
+    assert.ok(markup.includes(t('pat_accounts.package_names.user_quota')));
+    assert.ok(markup.includes(`2000 ${unit}`));
+    assert.ok(!markup.includes(`— ${unit}`));
+    assert.ok(!markup.includes('>enterprise<'));
+    assert.ok(!markup.includes('>unknown<'));
+    assert.ok(markup.includes('dateTime="2026-12-25T03:02:47.035365803Z"'));
+    assert.ok(!markup.includes('>数据时间：2026-12-25T03:02:47.035365803Z<'));
   }
 });

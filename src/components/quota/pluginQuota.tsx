@@ -2,6 +2,7 @@ import type { AntigravityQuotaBucket, PluginQuotaState } from '@/types';
 import { IconChevronDown, IconInfo } from '@/components/ui/icons';
 import type { QuotaConfig } from './quotaConfigs';
 import { fetchPluginQuota, type PluginQuotaData } from '@/services/api/pluginQuota';
+import { PAT_PACKAGE_NAMES } from '@/features/authFiles/patProviders';
 import { isPluginQuotaFile, isDisabledAuthFile } from '@/utils/quota';
 import i18n from '@/i18n';
 import pageStyles from '@/pages/QuotaPage.module.scss';
@@ -23,12 +24,6 @@ const PAT_METRICS = new Map([
   ['pat_total', 'total'],
   ['pat_used', 'used'],
   ['pat_remaining', 'remaining'],
-]);
-const PAT_PACKAGES = new Set([
-  'enterprise',
-  'user_quota',
-  'add_on_quota',
-  'dedicated_resource_package',
 ]);
 
 // Copilot 的不限量和数额目前由 description 承载，只拆解已知格式。
@@ -195,7 +190,7 @@ export const PLUGIN_CONFIG: QuotaConfig<PluginQuotaState, PluginQuotaData> = {
                 const fallbackLabel =
                   bucket.label === bucket.id ? bucket.description || bucket.label : bucket.label;
                 const label =
-                  pat && PAT_PACKAGES.has(fallbackLabel)
+                  pat && PAT_PACKAGE_NAMES.has(fallbackLabel)
                     ? t(`pat_accounts.package_names.${fallbackLabel}`)
                     : definition
                       ? t(`plugin_quota.copilot.${definition.labelKey}`)
