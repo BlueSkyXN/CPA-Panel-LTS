@@ -479,6 +479,8 @@ def build_usage_payload() -> dict[str, Any]:
             "account_id": "smoke-account",
             "alias": "requested-fixture",
             "upstream_model": "upstream-fixture",
+            "upstream_origin": "wss://gateway.example",
+            "upstream_endpoint": "/v1/responses",
             "size_version": 1,
             "upstream_transport": "websocket",
             "upstream_request_bytes": 900000,
@@ -4940,6 +4942,8 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     details_toggle = rows.first.locator("button[aria-expanded]").first
     details_toggle.click()
     card.get_by_text("Account ID · smoke-account", exact=True).wait_for()
+    card.get_by_text("Upstream origin · wss://gateway.example", exact=True).wait_for()
+    card.get_by_text("Upstream endpoint · /v1/responses", exact=True).wait_for()
     details_toggle.click()
     wait_for_row_count(5)
     priced_cost_cells = card.locator('td[data-request-cost-status="priced"]')
@@ -5161,6 +5165,9 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     assert csv_rows[0]["requested_model"] == "requested-fixture"
     assert csv_rows[0]["account_id"] == "smoke-account"
     assert csv_rows[0]["upstream_model"] == "upstream-fixture"
+    assert csv_rows[0]["upstream_origin"] == "wss://gateway.example"
+    assert csv_rows[0]["upstream_endpoint"] == "/v1/responses"
+    assert csv_rows[1]["upstream_origin"] == csv_rows[1]["upstream_endpoint"] == ""
     assert csv_rows[1]["requested_model"] == ""
     required_timing_columns = {
         "timing_version",
@@ -5272,6 +5279,9 @@ def run_usage_service_tier_smoke(page: Any) -> None:
     assert json_rows[0]["requested_model"] == "requested-fixture"
     assert json_rows[0]["account_id"] == "smoke-account"
     assert json_rows[0]["upstream_model"] == "upstream-fixture"
+    assert json_rows[0]["upstream_origin"] == "wss://gateway.example"
+    assert json_rows[0]["upstream_endpoint"] == "/v1/responses"
+    assert "upstream_origin" not in json_rows[1] and "upstream_endpoint" not in json_rows[1]
     assert json_rows[0]["model"] == csv_rows[0]["model"]
     assert json_rows[1]["requested_model"] is None
     if not required_timing_columns.issubset(json_rows[0]):

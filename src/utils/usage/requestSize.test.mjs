@@ -38,6 +38,28 @@ test('extractRequestSize trusts size fields only for size_version 1', () => {
   );
 });
 
+test('observed targets travel with their final transport, without inventing legacy destinations', () => {
+  for (const [transport, origin, endpoint] of [
+    ['http', 'https://[::1]:8443', 'POST /team%2Fwest/messages'],
+    ['websocket', 'wss://ws.example', '/v1/responses'],
+    ['websocket_relay', 'https://relay.example', 'POST /v1beta/models/m:generateContent'],
+  ]) {
+    const raw = { size_version: 1, upstream_transport: transport, upstream_origin: origin, upstream_endpoint: endpoint };
+    assert.deepEqual(extractRequestSize(raw), raw);
+    for (const bad of [
+      { upstream_origin: 'https://user:private@gateway.example' },
+      { upstream_endpoint: endpoint + '?token=hidden' },
+      { upstream_endpoint: endpoint + '#private' },
+      { upstream_endpoint: 42 },
+      { upstream_origin: undefined },
+    ]) {
+      assert.deepEqual(extractRequestSize({ ...raw, ...bad }), { size_version: 1, upstream_transport: transport });
+    }
+  }
+  assert.deepEqual(extractRequestSize({ size_version: 1, upstream_transport: 'http', base_url: 'https://configured.example' }),
+    { size_version: 1, upstream_transport: 'http' });
+});
+
 test('payload size falls back to wire size and drives the large connect failure hint', () => {
   assert.equal(upstreamPayloadBytes({ upstream_request_wire_bytes: 10 }), 10);
   assert.equal(upstreamPayloadBytes({ upstream_request_bytes: 20, upstream_request_wire_bytes: 10 }), 20);

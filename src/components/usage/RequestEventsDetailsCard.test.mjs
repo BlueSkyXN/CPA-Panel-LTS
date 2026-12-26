@@ -54,6 +54,24 @@ test.after(async () => {
   }
 });
 
+test('only an advertised query capability or an observed local relay enables the relay filter', async () => {
+  await i18n.changeLanguage('en');
+  const session = { version: 1, bound: 'fixture', now_ms: 1, models: ['model'], max_page_size: 100, execution_version: 1 };
+  const relay = { timestamp: '2026-08-17T00:00:00Z', size_version: 1, upstream_transport: 'websocket_relay', tokens: {} };
+  const render = (querySession, details = []) => renderToStaticMarkup(createElement(RequestEventsDetailsCard, {
+    usage: { apis: { fixture: { models: { model: { details } } } } },
+    querySession, loading: false, pageTimeRange: 'all',
+    referenceNowMs: Date.parse(relay.timestamp), priceProfile: pricingModule.createDefaultPriceProfileV3(),
+    requestApiKeys: [], geminiKeys: [], claudeConfigs: [], codexConfigs: [], vertexConfigs: [], openaiProviders: [],
+  }));
+  const option = /<option value="websocket_relay">WebSocket relay<\/option>/g;
+  assert.doesNotMatch(render(session), option);
+  assert.doesNotMatch(render({ ...session, upstream_target_version: 2 }), option);
+  assert.equal(render({ ...session, upstream_target_version: 1 }).match(option)?.length, 1);
+  assert.doesNotMatch(render(null), option);
+  assert.equal(render(null, [relay]).match(option)?.length, 1);
+});
+
 test('renders the current local USD estimate for every priced request event', async () => {
   await i18n.changeLanguage('en');
   const usage = {

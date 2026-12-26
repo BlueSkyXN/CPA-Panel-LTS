@@ -877,6 +877,8 @@ test('accepts Core request size fields and rejects only types Core cannot decode
     size_version: 1,
     client_request_bytes: 1_080_429,
     upstream_transport: 'websocket',
+    upstream_origin: 'wss://ws.example',
+    upstream_endpoint: '/v1/responses',
     upstream_request_bytes: 1_080_631,
     upstream_request_wire_bytes: 1_080_631,
     upstream_request_encoding: 'zstd',
@@ -896,6 +898,10 @@ test('accepts Core request size fields and rejects only types Core cannot decode
     { upstream_request_bytes: 1.5 },
     { upstream_response_bytes: '10' },
     { upstream_transport: 1 },
+    { upstream_origin: {} },
+    { upstream_endpoint: 42 },
+    { Upstream_Endpoint: 'POST /v1/messages' },
+    { Upstream_Origin: 'https://example.test' },
     { trace_id: 7 },
   ]) {
     assert.deepEqual(analyzeUsageImport(v3Payload(detail(v2Tokens(), overrides))).issues, [

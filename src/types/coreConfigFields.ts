@@ -281,6 +281,11 @@ export const CORE_FIELDS = {
     path: 'upstream.claude.cloak.system-prompt-prefix',
     kind: 'multiline',
   },
+  claudeHeaderDefaultsMinNativeVersion: {
+    path: 'upstream.claude.header-defaults.min-native-version',
+    kind: 'string',
+    hint: 'claudeMinNativeVersion',
+  },
   claudeHeaderDefaultsTimezone: {
     path: 'upstream.claude.header-defaults.timezone',
     kind: 'string',

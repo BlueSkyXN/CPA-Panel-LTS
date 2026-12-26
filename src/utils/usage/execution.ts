@@ -1,4 +1,5 @@
 import type { UsageQueryFilter } from '@/types/usageQuery';
+import type { TFunction } from 'i18next';
 
 export interface Execution {
   request_kind: 'compaction' | 'inference';
@@ -47,5 +48,12 @@ export function matchesExecution(
   );
 }
 
-const names: Record<string, string> = { http: 'HTTP', sse: 'HTTP / SSE', websocket: 'WebSocket' };
-export const transportLabel = (value?: string) => (value && names[value]) || '—';
+export function transportLabel(value: string | undefined, t: TFunction) {
+  switch (value) {
+    case 'http': return t('usage_stats.request_events_transport_http');
+    case 'sse': return 'HTTP / SSE';
+    case 'websocket': return t('usage_stats.request_events_transport_websocket');
+    case 'websocket_relay': return t('usage_stats.request_events_transport_websocket_relay');
+    default: return '—';
+  }
+}

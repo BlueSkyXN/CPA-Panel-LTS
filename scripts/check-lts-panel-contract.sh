@@ -59,6 +59,9 @@ require_repo_not_contains() {
   fi
 }
 
+require_file_contains src/types/coreConfigFields.ts "upstream.claude.header-defaults.min-native-version"
+require_file_contains src/components/config/configNavigation.ts "claudeHeaderDefaultsMinNativeVersion"
+
 # Multi-instance runtime isolation must not regress to document-reload switching.
 require_file_contains src/components/layout/PanelShell.tsx "data-connection-frame"
 require_file_contains src/components/layout/PanelShell.tsx "controls.current.get(session.id)?.inspect()"
@@ -1527,6 +1530,12 @@ require_path src/components/usage/RequestSizeDistributionCard.tsx
 require_file_contains src/utils/usage.ts "extractRequestSize"
 require_file_contains src/services/api/usageAnalytics.ts "isRequestSizeDistribution"
 require_file_contains src/utils/usage/importPreflight.ts "upstream_request_bytes"
+require_file_contains src/services/api/usageQuery.ts "upstream_target_version"
+for field in upstream_origin upstream_endpoint; do
+  require_file_contains src/utils/usage/requestSize.ts "$field"
+  require_file_contains src/components/usage/RequestEventsDetailsCard.tsx "$field"
+  require_file_contains src/utils/usage/importPreflight.ts "$field"
+done
 # Core reauth_required on /auth-files.
 require_file_contains src/services/api/authFiles.ts "reauth_required"
 require_file_contains src/types/visualConfig.ts "codexLunaReserveEnabled"

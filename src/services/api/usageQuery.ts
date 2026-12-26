@@ -68,6 +68,9 @@ const detail = (v: unknown) => {
     typeof v.source !== 'string' ||
     typeof v.auth_index !== 'string' ||
     (v.account_id !== undefined && typeof v.account_id !== 'string') ||
+    (v.upstream_origin !== undefined && typeof v.upstream_origin !== 'string') ||
+    (v.upstream_endpoint !== undefined && typeof v.upstream_endpoint !== 'string') ||
+    (v.upstream_transport !== undefined && typeof v.upstream_transport !== 'string') ||
     (v.upstream_model !== undefined &&
       v.upstream_model !== null &&
       typeof v.upstream_model !== 'string') ||
@@ -101,6 +104,8 @@ export function decodeUsageQuerySession(v: unknown): UsageQuerySession {
     (v.analytics_version !== undefined &&
       (!number(v.analytics_version) || !Number.isSafeInteger(v.analytics_version))) ||
     (v.execution_version !== undefined && !Number.isSafeInteger(v.execution_version)) ||
+    (v.upstream_target_version !== undefined &&
+      (!Number.isSafeInteger(v.upstream_target_version) || Number(v.upstream_target_version) < 1)) ||
     (v.reasoning_observation_version !== undefined &&
       (!Number.isSafeInteger(v.reasoning_observation_version) || Number(v.reasoning_observation_version) < 1)) ||
     (v.cache_observation_version !== undefined &&

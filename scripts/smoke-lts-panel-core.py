@@ -523,6 +523,15 @@ def contains_key(value: Any, key: str) -> bool:
     return False
 
 
+def supports_upstream_targets(api_url: str) -> bool:
+    status, _, body = http_request(api_url, f"{LTS}/usage/query/capabilities")
+    if status == 404:
+        return False
+    if status != 200:
+        raise AssertionError(f"Unexpected usage capabilities status: {status}")
+    return json.loads(body).get("upstream_target_version") == 1
+
+
 def build_service_tier_usage_snapshot() -> dict[str, Any]:
     now = datetime.now(timezone.utc).replace(microsecond=0)
     day_key = now.strftime("%Y-%m-%d")
@@ -1402,6 +1411,16 @@ def run_endpoint_smoke(
 
     tier_snapshot = build_service_tier_usage_snapshot()
     tier_snapshot["version"] = core_usage_version
+    relay = {}
+    if supports_upstream_targets(api_url):
+        relay = {
+            "size_version": 1,
+            "upstream_transport": "websocket_relay",
+            "upstream_origin": "https://relay.example",
+            "upstream_endpoint": "POST /v1/messages",
+            "upstream_request_bytes": 384,
+        }
+        tier_snapshot["usage"]["apis"]["panel-core-tier-smoke"]["models"]["gpt-5.4"]["details"][0].update(relay)
     if core_usage_version < 3:
         for detail in tier_snapshot["usage"]["apis"]["panel-core-tier-smoke"]["models"]["gpt-5.4"]["details"]:
             for timing_field in ("timing_version", "ttft_ms", "ttfa_ms"):
@@ -1451,6 +1470,10 @@ def run_endpoint_smoke(
             "Core import/export lost request/response/effective tier precedence: "
             f"{standard_detail!r}"
         )
+    if relay:
+        if any(standard_detail.get(key) != value for key, value in relay.items()):
+            raise AssertionError("Core import/export lost the relay target or request size")
+        seen.append("GET /v0/management/usage/export preserved the relay target and request size")
     outbound_detail = next(
         (
             item
@@ -3017,6 +3040,29 @@ def run_browser_smoke(
                         raise AssertionError("Real Core tier filter exposed more than Fast and Std")
                     page.keyboard.press("Escape")
                     seen.append("BROWSER real Core usage tiers render only Fast/Std with assumed evidence")
+                    transport = events_card.locator('[data-execution-filter="upstream_transport"]')
+                    if supports_upstream_targets(api_url):
+                        transport.locator("xpath=ancestor::details[1]/summary").click()
+                        transport.select_option("websocket_relay")
+                        rows.nth(1).wait_for(state="detached")
+                        toggle = rows.first.locator("button[aria-expanded]").first
+                        toggle.click()
+                        events_card.get_by_text("Upstream origin · https://relay.example", exact=True).wait_for()
+                        events_card.get_by_text("Upstream endpoint · POST /v1/messages", exact=True).wait_for()
+                        toggle.click()
+                        with page.expect_download() as downloaded:
+                            events_card.get_by_role("button", name="Export filtered JSON", exact=True).click()
+                        items = json.loads(read_download_text(downloaded.value))
+                        if len(items) != 1 or items[0].get("upstream_transport") != "websocket_relay" or (
+                            items[0].get("upstream_origin"), items[0].get("upstream_endpoint"),
+                            items[0].get("upstream_request_bytes"),
+                        ) != ("https://relay.example", "POST /v1/messages", 384):
+                            raise AssertionError("Filtered relay export lost the target or request size")
+                        transport.select_option("")
+                        rows.nth(expected_usage_rows - 1).wait_for()
+                        seen.append("BROWSER real Core relay filter, details and filtered JSON")
+                    elif transport.locator('option[value="websocket_relay"]').count():
+                        raise AssertionError("Relay filter enabled on a Core without upstream targets")
                 elif route == "/usage/pricing":
                     pricing_summary = page.locator('[aria-label="Pricing coverage summary"]')
                     pricing_summary.wait_for()

@@ -104,6 +104,8 @@ const DETAIL_STRING_FIELDS = [
   'diagnostics_instance_id',
   'client_request_encoding',
   'upstream_transport',
+  'upstream_origin',
+  'upstream_endpoint',
   'upstream_request_encoding',
 ] as const;
 
@@ -506,7 +508,7 @@ const collectUsageDetailEntries = (
           return { entries: [], issue: 'usage_shape_invalid' };
         }
 
-        if (strictImportedTokens && hasCacheFieldAlias(detailValue, /^reasoning_observation$/iu)) {
+        if (strictImportedTokens && hasCacheFieldAlias(detailValue, /^(?:reasoning_observation|upstream_origin|upstream_endpoint|upstream_transport)$/iu)) {
           return { entries: [], issue: 'usage_shape_invalid' };
         }
         if (strictImportedTokens && hasOwn(detailValue, 'reasoning_observation')) {

@@ -66,6 +66,7 @@ export type VisualConfigValidationErrorCode =
   | 'core_snapshot'
   | 'core_delay'
   | 'core_duration'
+  | 'core_native_version'
   | 'core_range'
   | 'core_mapping'
   | 'core_ports'

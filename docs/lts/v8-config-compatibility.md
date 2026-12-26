@@ -18,6 +18,10 @@
 
 `access.resource-allowlists`、`oauth.settings`、`oauth.request-scoped-errors` 和 `oauth.providers.codex.live-media-relay.ice-servers` 通过设置搜索或源码的配置段菜单定位。带有注释的列表、使用锚点或别名的节点，以及包含未知属性的回退规则，请在源码中编辑。修改后仍需检查差异并确认保存。配置项受 Core 版本和运行模式限制，Home 下发的并发策略优先于本地设置。
 
+### Claude Code 原生客户端最低版本
+
+在可视化编辑器中搜索 `upstream.claude.header-defaults.min-native-version`，填写与 Claude User-Agent 主、次版本相同的完整版本号，例如 `2.1.325`。达到该版本才满足原生客户端的版本条件，其他识别条件仍然生效。此设置不改变出站 User-Agent。清空后移除该键，版本线不匹配时由 Core 按默认规则处理。连接尚未支持此字段的 Core 时，请保持原配置。
+
 ## 配置写入：ETag + If-Match
 
 Core 对 `/v8/management/config*` 的每个 PUT/PATCH/DELETE 都要求恰好一个强 `If-Match`，值等于当前持久化文件的 sha256 ETag；缺失返回 `428 config_revision_required`，过期返回 `412 config_revision_conflict`。写成功后响应 ETag 为空。Panel 的规则：

@@ -54,7 +54,7 @@ export function buildRequestSizeDistribution(
     while (i > 0 && bytes < REQUEST_SIZE_EDGES[i]) i--;
     result.sampleCount++;
     result.requests[i]++;
-    const websocket = detail.upstream_transport === 'websocket';
+    const websocket = detail.upstream_transport === 'websocket' || detail.upstream_transport === 'websocket_relay';
     if (websocket) result.websocketRequests[i]++;
     if (detail.failed === true) {
       result.failures[i]++;

@@ -1,5 +1,6 @@
 import type { CacheValueState } from '@/utils/usage/cacheAnalytics';
 import type { UsageDetail } from '@/utils/usage';
+import type { UpstreamTransport } from '@/utils/usage/requestSize';
 import type { DisplayServiceTier, ServiceTierFlow } from '@/utils/usage/serviceTier';
 
 export interface UsageQuerySession {
@@ -13,6 +14,7 @@ export interface UsageQuerySession {
   max_export_page_size?: number;
   analytics_version?: number;
   execution_version?: number;
+  upstream_target_version?: number;
   cache_observation_version?: number;
   reasoning_observation_version?: number;
   max_analytics_rows?: number;
@@ -25,7 +27,7 @@ export interface UsageQueryFilter {
   request_kind?: 'compaction' | 'inference';
   compaction_mode?: 'native' | 'cpa';
   client_transport?: 'http' | 'sse' | 'websocket';
-  upstream_transport?: 'http' | 'websocket';
+  upstream_transport?: UpstreamTransport;
   summary_model?: string;
   planning_requests?: number;
   inference_requests?: number;
