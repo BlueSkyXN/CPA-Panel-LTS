@@ -32,6 +32,17 @@ test('buckets like Core: payload first, wire fallback, unmeasured rows counted s
   assert.equal(isRequestSizeDistribution(d), true);
 });
 
+test('relay counts in the WebSocket breakdown only when bytes were measured', () => {
+  const distribution = buildRequestSizeDistribution([
+    row({ upstream_request_bytes: 120, upstream_transport: 'websocket_relay', failed: true }),
+    row({ upstream_transport: 'websocket_relay' }),
+  ]);
+  assert.equal(distribution.sampleCount, 1);
+  assert.equal(distribution.unmeasured, 1);
+  assert.equal(distribution.websocketRequests[0], 1);
+  assert.equal(distribution.websocketFailures[0], 1);
+});
+
 test('analytics omit requestSize without measurements and include it with them', () => {
   assert.equal(buildRequestSizeDistribution([{ failed: false }]), null);
   assert.equal('requestSize' in buildUsageAnalytics([{ timestamp: '2026-10-11T13:15:30Z', failed: false }], null), false);

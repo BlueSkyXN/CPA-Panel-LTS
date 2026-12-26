@@ -79,6 +79,7 @@
       "claudeCloakCallerSystemAsReminder": "将调用方系统消息作为提醒",
       "claudeCloakSystemPromptPrefixFile": "系统提示词前缀文件",
       "claudeCloakSystemPromptPrefix": "系统提示词前缀",
+      "claudeHeaderDefaultsMinNativeVersion": "Claude Code 原生客户端最低版本",
       "claudeHeaderDefaultsTimezone": "默认时区",
       "claudeHeaderDefaultsClientRequestId": "客户端请求 ID 策略",
       "claudeHeaderDefaultsInjectDiagnostics": "注入诊断头",
@@ -118,6 +119,7 @@
       "codexModelLevelCooling": "Codex 按模型冷却"
     },
     "hints": {
+      "claudeMinNativeVersion": "填写与 User-Agent 主、次版本相同的版本号，例如 2.1.321。留空或版本线不同时使用 Core 默认值，出站基线保持不变。",
       "logging": "请求日志可能包含请求正文。请留意日志访问权限和磁盘用量。",
       "protocol": "0 使用 Core 默认的 16 MiB，适用于解码后的每一层。",
       "cooldown": "0 沿用 429，也可填写 400 到 599。",
@@ -1037,6 +1039,7 @@
     "visual": {
       "validation": {
         "flow_control_config": "规则格式无法编辑，请在原始 YAML 中检查；不会丢弃未知配置。",
+        "core_native_version": "请输入完整版本号，例如 2.1.321。",
         "core_duration": "请输入有效时长，并检查单位和最小值。",
         "core_range": "数值超出允许范围，请检查后重试。",
         "core_mapping": "每个原模型只能出现一次，且必须填写至少一个目标模型。",

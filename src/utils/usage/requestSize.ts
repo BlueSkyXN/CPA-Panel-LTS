@@ -6,7 +6,7 @@
 
 export const REQUEST_SIZE_VERSION_V1 = 1;
 
-export const UPSTREAM_TRANSPORTS = ['http', 'websocket'] as const;
+export const UPSTREAM_TRANSPORTS = ['http', 'websocket', 'websocket_relay'] as const;
 export type UpstreamTransport = (typeof UPSTREAM_TRANSPORTS)[number];
 
 /**
@@ -24,6 +24,8 @@ export interface RequestSizeFields {
   client_request_bytes?: number;
   client_request_encoding?: string;
   upstream_transport?: UpstreamTransport;
+  upstream_origin?: string;
+  upstream_endpoint?: string;
   upstream_request_bytes?: number;
   upstream_request_wire_bytes?: number;
   upstream_request_encoding?: string;
@@ -53,6 +55,25 @@ const readToken = (value: unknown): string | undefined => {
 export const isUpstreamTransport = (value: unknown): value is UpstreamTransport =>
   typeof value === 'string' && (UPSTREAM_TRANSPORTS as readonly string[]).includes(value);
 
+// 仅展示 Core 观测到的完整目标，不从凭据设置推导。这里也覆盖直接返回明细的分页查询。
+export function readUpstreamTarget(detail: {
+  upstream_origin?: unknown;
+  upstream_endpoint?: unknown;
+  upstream_transport?: unknown;
+}) {
+  const { upstream_origin: origin, upstream_endpoint: endpoint, upstream_transport: transport } = detail;
+  if (
+    !isUpstreamTransport(transport) ||
+    typeof origin !== 'string' || origin.length > 328 ||
+    typeof endpoint !== 'string' || endpoint.length > 1041
+  ) return null;
+  const websocket = transport === 'websocket';
+  const originPattern = websocket ? /^wss?:\/\/[^@/?#%\\\s]+$/u : /^https?:\/\/[^@/?#%\\\s]+$/u;
+  const endpointPattern = websocket ? /^\/[^\s?#\\=;]*$/u : /^[A-Za-z-]{1,16} \/[^\s?#\\=;]*$/u;
+  if (!originPattern.test(origin) || !endpointPattern.test(endpoint) || endpoint.includes('://')) return null;
+  return { origin, endpoint };
+}
+
 /**
  * Reads the size fields of one raw usage detail. Size fields are only trusted when
  * `size_version` is 1, mirroring Core's import rule; `trace_id` is independent of the version.
@@ -75,6 +96,11 @@ export function extractRequestSize(detail: Record<string, unknown>): RequestSize
   }
   const transport = readToken(detail.upstream_transport);
   if (isUpstreamTransport(transport)) fields.upstream_transport = transport;
+  const target = readUpstreamTarget(detail);
+  if (target) {
+    fields.upstream_origin = target.origin;
+    fields.upstream_endpoint = target.endpoint;
+  }
   return fields;
 }
 

@@ -60,6 +60,7 @@ test('every Core field survives a typed edit and reload at its canonical YAML pa
     Object.entries(CORE_FIELDS).map(([id, spec]) => [id, spec.choices?.[0] ?? sample[spec.kind]])
   );
   Object.assign(values, {
+    claudeHeaderDefaultsMinNativeVersion: '2.1.321',
     routingCooldownStatusCode: '503',
     inFlightStaleAfter: '7s',
     inFlightMaxPartBytes: '262144',
@@ -78,6 +79,31 @@ test('every Core field survives a typed edit and reload at its canonical YAML pa
   ]);
   assert.equal(parse(saved).server['response-compression'].enabled, false);
   assert.equal(parse(saved).observability.usage['usage-detail-max-records'], 10);
+});
+
+test('Claude minimum native version edits the shared floor without changing the outbound baseline', () => {
+  const original = 'config-version: 8\nupstream:\n  claude:\n    header-defaults:\n      user-agent: claude-cli/2.1.354 (external, cli)\n      future: keep # untouched\n';
+  const field = 'claudeHeaderDefaultsMinNativeVersion';
+  const saved = apply(original, (values) => {
+    assert.equal(values[field], '');
+    return { [field]: '2.1.325' };
+  });
+  assert.deepEqual(parse(saved).upstream.claude['header-defaults'], {
+    'user-agent': 'claude-cli/2.1.354 (external, cli)',
+    future: 'keep',
+    'min-native-version': '2.1.325',
+  });
+  const cleared = apply(saved, (values) => {
+    assert.equal(values[field], '2.1.325');
+    return { [field]: '' };
+  });
+  assert.deepEqual(parse(cleared), parse(original));
+  assert.match(cleared, /future: keep # untouched/);
+  const unknown = saved.replace('2.1.325', 'custom-format');
+  assert.match(apply(unknown, () => ({ claudeToolSearch: 'true' })), /min-native-version: custom-format/);
+  for (const invalid of ['2.1', 'v2.1.321', '2.1.321-beta']) {
+    assert.throws(() => apply(original, () => ({ [field]: invalid })));
+  }
 });
 
 test('editing one key preserves comments, exact integers, unrelated sequences and multi-document tails', () => {

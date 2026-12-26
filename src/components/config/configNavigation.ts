@@ -794,6 +794,7 @@ export const CONFIG_DOMAINS = [
         fields: [
           'claudeCloakCacheTtl',
           'claudeHeaderUserAgent',
+          'claudeHeaderDefaultsMinNativeVersion',
           'claudeHeaderPackageVersion',
           'claudeHeaderRuntimeVersion',
           'claudeHeaderOs',

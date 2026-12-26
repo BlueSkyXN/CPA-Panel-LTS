@@ -211,6 +211,19 @@ test('bulk export accepts 1000 validated records without weakening details metri
   assert.throws(() => api.decodeUsageQueryExport({ ...payload, items: [{ ...payload.items[0], detail: { ...usageDetail, failed: 'no' } }] }));
 });
 
+test('usage queries negotiate relay support and keep optional upstream targets in details and export', () => {
+  assert.equal(api.decodeUsageQuerySession(session).upstream_target_version, undefined);
+  assert.equal(api.decodeUsageQuerySession({ ...session, upstream_target_version: 1 }).upstream_target_version, 1);
+  assert.throws(() => api.decodeUsageQuerySession({ ...session, upstream_target_version: '1' }));
+  const target = { upstream_origin: 'https://relay.example', upstream_endpoint: 'POST /messages', upstream_transport: 'websocket_relay', size_version: 1 };
+  for (const decode of [api.decodeUsageQueryDetails, api.decodeUsageQueryExport]) {
+    const row = { ...usageDetail, ...target };
+    assert.deepEqual(decode(usageDetailsResponse(row)).items[0].detail, row);
+    for (const key of ['upstream_origin', 'upstream_endpoint', 'upstream_transport'])
+      assert.throws(() => decode(usageDetailsResponse({ ...row, [key]: 4 })));
+  }
+});
+
 test('execution observations preserve explicit zero and omit unknown counters', () => {
   assert.equal(api.decodeUsageQuerySession({...session,execution_version:1}).execution_version, 1);
   const execution = {request_kind:'compaction', compaction_mode:'cpa', client_transport:'sse',

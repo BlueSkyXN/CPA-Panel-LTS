@@ -36,7 +36,7 @@ import type { CredentialInfo } from '@/types/sourceInfo';
 import { buildSourceInfoMap, resolveSourceDisplay } from '@/utils/sourceResolver';
 import { formatFileSize } from '@/utils/format';
 import { parseTimestampMs } from '@/utils/timestamp';
-import { isLargeRequestConnectFailure, upstreamPayloadBytes } from '@/utils/usage/requestSize';
+import { isLargeRequestConnectFailure, readUpstreamTarget, upstreamPayloadBytes } from '@/utils/usage/requestSize';
 import {
   classifyServiceTier,
   calculateAverageTps,
@@ -469,6 +469,7 @@ type RequestEventRow = {
   cacheObservation?: unknown;
   execution?: Execution;
   upstreamTransport: string | null;
+  upstreamTarget: ReturnType<typeof readUpstreamTarget>;
   upstreamRequestBytes: number | null;
   upstreamRequestWireBytes: number | null;
   upstreamRequestEncoding: string | null;
@@ -909,7 +910,10 @@ export function RequestEventsDetailsCard({
   const unavailableTier = !supportsRequestedUltrafast && serviceTierFilter === SERVICE_TIER_FILTER_VALUES.ultrafast;
   const supportsReasoning = !querySession || querySession.reasoning_observation_version === 1;
   const unavailableDefault = !supportsReasoning && reasoningEffortFilter === DEFAULT_EFFORT_FILTER;
-  const unavailableFilter = unavailableTier || unavailableDefault;
+  const supportsRelayQuery = querySession?.upstream_target_version === 1;
+  const unavailableRelay = Boolean(querySession) && !supportsRelayQuery &&
+    executionFilter.upstream_transport === 'websocket_relay';
+  const unavailableFilter = unavailableTier || unavailableDefault || unavailableRelay;
   const supportsCacheStates = !querySession || querySession.cache_observation_version === 1;
   const [cacheReadState, setCacheReadState] = useState((restoreCacheView ? persisted.cacheReadState : initialCacheReadState) ?? persisted.cacheReadState);
   const [cacheWriteState, setCacheWriteState] = useState((restoreCacheView ? persisted.cacheWriteState : initialCacheWriteState) ?? persisted.cacheWriteState);
@@ -1647,6 +1651,7 @@ export function RequestEventsDetailsCard({
         cacheObservation: cacheEvidence,
         execution: detail.execution,
         upstreamTransport: detail.upstream_transport ?? null,
+        upstreamTarget: readUpstreamTarget(detail),
         upstreamRequestBytes: upstreamPayloadBytes(detail),
         upstreamRequestWireBytes: detail.upstream_request_wire_bytes ?? null,
         upstreamRequestEncoding: detail.upstream_request_encoding ?? null,
@@ -2543,6 +2548,8 @@ export function RequestEventsDetailsCard({
       'requested_model',
       'reasoning_effort_state',
       'reasoning_tokens_state',
+      'upstream_origin',
+      'upstream_endpoint',
     ];
 
     const csvRows = exportRows.map((row) =>
@@ -2605,6 +2612,8 @@ export function RequestEventsDetailsCard({
         row.requestedModel ?? '',
         row.reasoningObservation?.effort ?? 'unknown',
         row.reasoningObservation?.tokens ?? 'unknown',
+        row.upstreamTarget?.origin ?? '',
+        row.upstreamTarget?.endpoint ?? '',
       ]
         .map((value) => encodeCsv(value))
         .join(',')
@@ -2668,6 +2677,8 @@ export function RequestEventsDetailsCard({
       failure_reason: row.failureReason,
       execution: row.execution ?? null,
       upstream_transport: row.upstreamTransport,
+      upstream_origin: row.upstreamTarget?.origin,
+      upstream_endpoint: row.upstreamTarget?.endpoint,
       upstream_request_bytes: row.upstreamRequestBytes,
       upstream_request_wire_bytes: row.upstreamRequestWireBytes,
       upstream_request_encoding: row.upstreamRequestEncoding,
@@ -2896,7 +2907,7 @@ export function RequestEventsDetailsCard({
     advancedFilters.push({ label: numericAppliedSummary, clear: handleClearNumericFilter });
   for (const [key, value] of Object.entries(executionFilter)) {
     const label = key.endsWith('_transport')
-      ? transportLabel(String(value))
+      ? transportLabel(String(value), t)
       : key === 'request_kind' || key === 'compaction_mode'
         ? t('execution.' + value)
         : String(value);
@@ -3082,7 +3093,11 @@ export function RequestEventsDetailsCard({
     </div>
   );
   const executionControls = supportsExecution && !unavailableFilter && (
-    <ExecutionFilters value={executionFilter} onChange={setExecutionFilter} />
+    <ExecutionFilters
+      value={executionFilter}
+      onChange={setExecutionFilter}
+      supportsRelay={querySession ? supportsRelayQuery : rows.some((row) => row.upstreamTransport === 'websocket_relay')}
+    />
   );
   const analysisButtons = (
     <div className={styles.eventAnalysisButtons}>
@@ -3498,7 +3513,7 @@ export function RequestEventsDetailsCard({
 
       {unavailableFilter ? (
         <div className={styles.hint} role="status">
-          {t(unavailableDefault ? 'usage_stats.request_events_default_upgrade' : 'usage_stats.request_events_tier_ultrafast_upgrade')}
+          {t(unavailableRelay ? 'usage_stats.request_events_relay_upgrade' : unavailableDefault ? 'usage_stats.request_events_default_upgrade' : 'usage_stats.request_events_tier_ultrafast_upgrade')}
         </div>
       ) : loading && timeScopedRows.length === 0 ? (
         <div className={styles.hint}>{t('common.loading')}</div>
@@ -3936,14 +3951,10 @@ export function RequestEventsDetailsCard({
                           {row.execution?.compaction_mode && <> · {t('execution.' + row.execution.compaction_mode)}</>}
                         </td>
                       )}
-                      {columnVisibility.inbound && <td>{transportLabel(row.execution?.client_transport)}</td>}
+                      {columnVisibility.inbound && <td>{transportLabel(row.execution?.client_transport, t)}</td>}
                       {columnVisibility.transport && (
                         <td data-upstream-transport={row.upstreamTransport ?? undefined}>
-                          {row.upstreamTransport === 'websocket'
-                            ? t('usage_stats.request_events_transport_websocket')
-                            : row.upstreamTransport === 'http'
-                              ? t('usage_stats.request_events_transport_http')
-                              : emptyValue}
+                          {row.upstreamTransport ? transportLabel(row.upstreamTransport, t) : emptyValue}
                         </td>
                       )}
                       {columnVisibility.requestSize && (
@@ -4302,19 +4313,25 @@ export function RequestEventsDetailsCard({
                                   const value = row.execution?.[key];
                                   return <span key={key} className={styles.requestEventsDetailItem}>
                                     {t('execution.' + key)} · {value === undefined ? '—' :
-                                      key === 'client_transport' ? transportLabel(String(value)) :
+                                      key === 'client_transport' ? transportLabel(String(value), t) :
                                       key === 'request_kind' || key === 'compaction_mode' ? t('execution.' + value) : value}
                                   </span>;
                                 })}
                                 {row.upstreamTransport && (
                                   <span className={styles.requestEventsDetailItem}>
                                     {t('execution.upstream_transport')}:{' '}
-                                    {t(
-                                      row.upstreamTransport === 'websocket'
-                                        ? 'usage_stats.request_events_transport_websocket'
-                                        : 'usage_stats.request_events_transport_http'
-                                    )}
+                                    {transportLabel(row.upstreamTransport, t)}
                                   </span>
+                                )}
+                                {row.upstreamTarget && (
+                                  <>
+                                    <span className={styles.requestEventsDetailItem}>
+                                      {t('usage_stats.request_events_upstream_origin')} · {row.upstreamTarget.origin}
+                                    </span>
+                                    <span className={styles.requestEventsDetailItem}>
+                                      {t('usage_stats.request_events_upstream_endpoint')} · {row.upstreamTarget.endpoint}
+                                    </span>
+                                  </>
                                 )}
                               </dd>
                             </div>

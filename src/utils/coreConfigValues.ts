@@ -160,7 +160,9 @@ export function validateCoreFields(values: CoreFieldValues, dirty: ReadonlySet<s
     if (!raw) continue;
     const spec: CoreFieldSpec = CORE_FIELDS[id];
     const value = raw.trim();
-    if (spec.kind === 'integer' || spec.kind === 'port') {
+    if (id === 'claudeHeaderDefaultsMinNativeVersion') {
+      if (!/^\d+\.\d+\.\d+$/.test(value)) errors[id] = 'core_native_version';
+    } else if (spec.kind === 'integer' || spec.kind === 'port') {
       if (!/^-?\d+$/.test(value)) errors[id] = 'integer';
       else if (!Number.isSafeInteger(Number(value))) errors[id] = 'unsafe_integer_use_source';
       else {

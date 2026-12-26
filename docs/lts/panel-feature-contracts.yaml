@@ -28,6 +28,8 @@ features:
       - /v8/management/config.yaml
     required_markers:
       - observability.usage.usage-detail-max-records
+      - upstream.claude.header-defaults.min-native-version
+      - claudeHeaderDefaultsMinNativeVersion
       - upstream.codex.model-fallback.mappings
       - server.response-compression.enabled
       - readCoreFields
@@ -278,6 +280,8 @@ features:
       - /usage
     panel_files:
       - src/services/api/usageAnalytics.ts
+      - src/services/api/usageQuery.ts
+      - src/components/usage/ExecutionInsights.tsx
       - src/utils/usage.ts
       - src/utils/usage/requestSize.ts
       - src/utils/usage/requestSize.test.mjs
@@ -294,6 +298,10 @@ features:
     required_markers:
       - size_version
       - upstream_transport
+      - upstream_target_version
+      - upstream_origin
+      - upstream_endpoint
+      - websocket_relay
       - upstream_request_bytes
       - upstream_request_wire_bytes
       - upstream_request_encoding

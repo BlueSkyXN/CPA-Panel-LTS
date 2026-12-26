@@ -2,7 +2,11 @@
 
 请求明细中的 CSV/JSON 导出包含当前时间范围、筛选条件和查询 bound 下的全部匹配记录，与正在显示的页码无关。顶部“导出完整备份”继续调用 `/usage/export`，用于 canonical v3 备份与恢复，不受请求明细筛选影响；两者不是同一种文件。
 
-请求明细的 `requested_model` 保留 Core 在 `alias` 中记录的原请求模型，`model` 仍是用量统计和计价采用的模型，`upstream_model` 是上游返回的名称。自动回退到 Luna Reserve 时，`model` 为 `gpt-reserve`。缺少 `alias` 的旧记录在 CSV 末列留空，在 JSON 中写为 `null`。
+请求明细的 `requested_model` 保留 Core 在 `alias` 中记录的原请求模型，`model` 仍是用量统计和计价采用的模型，`upstream_model` 是上游返回的名称。自动回退到 Luna Reserve 时，`model` 为 `gpt-reserve`。缺少 `alias` 的旧记录在 CSV 对应列留空，在 JSON 中写为 `null`。
+
+展开请求可查看 Core 观测到的上游地址（`upstream_origin`）和端点（`upstream_endpoint`）。HTTP 和 WebSocket 中继显示请求方法及路径，原生 WebSocket 显示连接路径。中继记录的是报文指定的目标，无法据此确认中继端最终连接到了哪里。Core 声明 `upstream_target_version: 1` 时，可在“上游出站”中单独筛选 WebSocket 中继（`websocket_relay`）。请求体积分布将中继计入 WebSocket。
+
+CSV 在末尾追加地址和端点两列。没有完整观测时，两列留空，JSON 省略这两个字段。面板不会用配置地址或入站路径补齐。导出内容可能包含内部域名和业务路径，分享前请检查。
 
 ## 明细工作区
 

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { usageQueryApi } from '@/services/api/usageQuery';
 import type { UsageQueryFilter, UsageQuerySession, UsageQuerySummary } from '@/types/usageQuery';
 import { transportLabel, type ExecutionFilter } from '@/utils/usage/execution';
+import { UPSTREAM_TRANSPORTS } from '@/utils/usage/requestSize';
 import type { PriceProfileV3 } from '@/utils/usage/pricing';
 import { buildQueryPriceRules } from '@/utils/usage/queryView';
 import { localExecutionStats, remoteExecutionStats } from '@/utils/usage/executionStats';
@@ -14,7 +15,7 @@ const fields = {
   request_kind: ['compaction', 'inference'],
   compaction_mode: ['cpa', 'native'],
   client_transport: ['http', 'sse', 'websocket'],
-  upstream_transport: ['http', 'websocket'],
+  upstream_transport: UPSTREAM_TRANSPORTS,
 } as const;
 
 type Props = {
@@ -28,9 +29,10 @@ type Props = {
 type FilterProps = {
   value: ExecutionFilter;
   onChange: (value: ExecutionFilter) => void;
+  supportsRelay: boolean;
 };
 
-export function ExecutionFilters({ value, onChange }: FilterProps) {
+export function ExecutionFilters({ value, onChange, supportsRelay }: FilterProps) {
   const { t } = useTranslation();
   const change = (key: keyof ExecutionFilter, raw: string) => {
     const next = { ...value };
@@ -54,9 +56,9 @@ export function ExecutionFilters({ value, onChange }: FilterProps) {
               onChange={(event) => change(field, event.target.value)}
             >
               <option value="">{t('execution.all')}</option>
-              {fields[field].map((item) => (
+              {fields[field].map((item) => item === 'websocket_relay' && !supportsRelay ? null : (
                 <option key={item} value={item}>
-                  {field.endsWith('transport') ? transportLabel(item) : t('execution.' + item)}
+                  {field.endsWith('transport') ? transportLabel(item, t) : t('execution.' + item)}
                 </option>
               ))}
             </select>

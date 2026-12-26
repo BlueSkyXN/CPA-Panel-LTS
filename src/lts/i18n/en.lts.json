@@ -79,6 +79,7 @@
       "claudeCloakCallerSystemAsReminder": "Send caller system messages as reminders",
       "claudeCloakSystemPromptPrefixFile": "System prompt prefix file",
       "claudeCloakSystemPromptPrefix": "System prompt prefix",
+      "claudeHeaderDefaultsMinNativeVersion": "Minimum native Claude Code version",
       "claudeHeaderDefaultsTimezone": "Default time zone",
       "claudeHeaderDefaultsClientRequestId": "Client request ID policy",
       "claudeHeaderDefaultsInjectDiagnostics": "Inject diagnostic headers",
@@ -118,6 +119,7 @@
       "codexModelLevelCooling": "Codex per-model cooldown"
     },
     "hints": {
+      "claudeMinNativeVersion": "Use the same major and minor versions as the User-Agent, such as 2.1.321. Core uses its default if blank or mismatched. The outbound baseline stays unchanged.",
       "logging": "Request logs may include request bodies. Check log access and disk space.",
       "protocol": "0 uses the Core default of 16 MiB per decoded layer.",
       "cooldown": "Use 0 for the default 429, or enter 400–599.",
@@ -1037,6 +1039,7 @@
     "visual": {
       "validation": {
         "flow_control_config": "Cannot edit this rule format. Inspect the original YAML; unknown settings are preserved.",
+        "core_native_version": "Enter a full version number such as 2.1.321.",
         "core_duration": "Check the duration, its units and the minimum value.",
         "core_range": "Enter a value within the allowed range.",
         "core_mapping": "Use each source once and supply at least one target per rule.",
