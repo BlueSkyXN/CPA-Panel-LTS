@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { IconChevronLeft } from '@/components/ui/icons';
 import { usePageTransitionLayer } from './PageTransitionLayer';
+import { revealFocusedTextarea } from './floatingActionFocus';
 import styles from './SecondaryScreenShell.module.scss';
 
 export type SecondaryScreenShellProps = {
@@ -75,7 +76,7 @@ export const SecondaryScreenShell = forwardRef<HTMLDivElement, SecondaryScreenSh
 
       const resizeObserver =
         typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateHeight);
-      resizeObserver?.observe(element);
+      resizeObserver?.observe(element, { box: 'border-box' });
 
       return () => {
         resizeObserver?.disconnect();
@@ -118,7 +119,12 @@ export const SecondaryScreenShell = forwardRef<HTMLDivElement, SecondaryScreenSh
               <span>{loadingLabel}</span>
             </div>
           ) : (
-            <div className={contentClasses}>{children}</div>
+            <div
+              className={contentClasses}
+              onFocus={shouldRenderFloatingAction ? revealFocusedTextarea : undefined}
+            >
+              {children}
+            </div>
           )}
         </div>
         {shouldRenderFloatingAction && typeof document !== 'undefined'

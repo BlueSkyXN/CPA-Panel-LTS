@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import type { ReactCodeMirrorRef } from '@uiw/react-codemirror';
 import { usePageTransitionLayer } from '@/components/common/PageTransitionLayer';
+import { revealFocusedTextarea } from '@/components/common/floatingActionFocus';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -745,7 +746,10 @@ export function ConfigPage() {
         </div>
       </div>
 
-      <div className={styles.workspaceShell}>
+      <div
+        className={styles.workspaceShell}
+        onFocus={shouldRenderActionBar && effectiveTab === 'visual' ? revealFocusedTextarea : undefined}
+      >
         <div className={styles.content}>
           {error && (
             <div className="error-box">

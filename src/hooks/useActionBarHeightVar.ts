@@ -27,7 +27,8 @@ export function useActionBarHeightVar(
     window.addEventListener('resize', updateHeight);
 
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateHeight);
-    ro?.observe(actionsEl);
+    // 与 getBoundingClientRect 的测量范围一致，内边距变化也要更新避让高度。
+    ro?.observe(actionsEl, { box: 'border-box' });
 
     return () => {
       ro?.disconnect();

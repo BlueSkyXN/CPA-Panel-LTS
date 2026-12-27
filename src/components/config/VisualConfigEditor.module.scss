@@ -325,9 +325,6 @@
   color: var(--config-error-text);
   background: var(--config-error-bg);
 }
-.fieldMount :global(.btn.btn-danger) {
-  color: var(--config-error-text);
-}
 
 .toggleRow label > input[type='checkbox'] + span {
   outline: 1px solid var(--config-control-border);
