@@ -1,5 +1,7 @@
 @use '../../styles/variables' as *;
 
+$top-bar-height: 44px;
+
 .container {
   display: flex;
   flex-direction: column;
@@ -18,7 +20,7 @@
   padding: $spacing-sm $spacing-md;
   background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-color);
-  min-height: 44px;
+  min-height: $top-bar-height;
 }
 
 .topBarTitle {
@@ -86,6 +88,15 @@
   padding-bottom: calc(
     var(--secondary-shell-floating-action-height, 56px) + 12px + env(safe-area-inset-bottom)
   );
+}
+
+// 反向切换焦点时还要避开吸顶的二级标题栏。
+:root:has(> body > .floatingActionContainer) {
+  &,
+  :global(.content) {
+    scroll-padding-block: calc(var(--header-height) + #{$top-bar-height + $spacing-sm})
+      calc(var(--secondary-shell-floating-action-height, 56px) + 24px + env(safe-area-inset-bottom));
+  }
 }
 
 .floatingActionContainer {

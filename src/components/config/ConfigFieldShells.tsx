@@ -39,7 +39,16 @@ export function ConfigChoiceGroup({
     <fieldset className={styles.choiceGroup} disabled={disabled}>
       <legend>{label}</legend>
       {options.map((option) => (
-        <label key={option.value} className={styles.choiceRow}>
+        <label
+          key={option.value}
+          className={styles.choiceRow}
+          onFocus={({ target, currentTarget }) => {
+            // 浏览器只保证单选圆点可见，键盘焦点框还包括整行说明。
+            if (target.matches(':focus-visible')) {
+              currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+          }}
+        >
           <input
             type="radio"
             name={id}

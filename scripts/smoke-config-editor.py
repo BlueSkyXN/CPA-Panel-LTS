@@ -109,8 +109,8 @@ def check_layout(page):
         assert rect and footer and rect['y'] + rect['height'] <= footer['y'] + 1, (rect, footer)
 
 
-def check_contrast(page):
-    failures = page.evaluate("""() => {
+def check_contrast(page, *, danger_only=False):
+    failures = page.evaluate("""dangerOnly => {
       const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);const p=[...ctx.getImageData(0,0,1,1).data];return [p[0],p[1],p[2],p[3]/255];};
@@ -119,7 +119,9 @@ def check_contrast(page):
       const lum=c=>c.map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[0.2126,0.7152,0.0722][i],0);
       const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
       const failures=[];
-      for(const n of document.querySelectorAll('[data-config-page] label,[data-config-page] legend,[class*="choiceDescription"],[data-config-page] input:not([type=checkbox]):not([type=radio]),[data-config-page] button[aria-haspopup=listbox],[class*="directoryPages"] button[aria-current=page],[data-testid="config-page-introduction"],[class*="configHelp"] summary,[class*="configHelp"] p,[data-testid="config-buffer-warning"],[data-testid="config-hedging-condition"],[data-config-default-reference]')) {
+      const selector = dangerOnly ? '[data-config-page] button.btn-danger' :
+        '[data-config-page] label,[data-config-page] legend,[class*="choiceDescription"],[data-config-page] input:not([type=checkbox]):not([type=radio]),[data-config-page] button[aria-haspopup=listbox],[class*="directoryPages"] button[aria-current=page],[data-testid="config-page-introduction"],[class*="configHelp"] summary,[class*="configHelp"] p,[data-testid="config-buffer-warning"],[data-testid="config-hedging-condition"],[data-config-default-reference]';
+      for(const n of document.querySelectorAll(selector)) {
         if(!n.getClientRects().length || n.disabled)continue;
         const s=getComputedStyle(n),bg=background(n),ratio=contrast(blend(rgba(s.color),bg),bg);
         if(ratio<4.5)failures.push({kind:'text',tag:n.tagName,ratio,color:s.color});
@@ -129,7 +131,74 @@ def check_contrast(page):
         }
       }
       return failures;
-    }""")
+    }""", danger_only)
+    assert not failures, failures
+
+
+def check_floating_actions(page, app_url):
+    failures = []
+    bar = page.locator('body > [class*="__actionBar"], body > [class*="__floatingActionContainer"]')
+    for width, height, theme in [(1440, 900, 'white'), (390, 844, 'aurora-nebula'), (1024, 680, 'aurora-dawn')]:
+        page.set_viewport_size({'width': width, 'height': height})
+        cases = [
+            ('config?section=service&subsection=credentials', '[data-config-field="googleUltraClientVersion"] input'),
+            ('analytics/flow/config', '[data-config-field="flowControlMaxWaitMs"] input'),
+            ('ai-providers/ampcode', 'main .header-input-list input'),
+        ]
+        if width == 1024:
+            cases.extend([
+                ('ai-providers/ampcode', 'main .card textarea'),
+                ('config?section=service&subsection=discovery', '[data-config-field="discoveryInterfacesExclude"] textarea'),
+            ])
+        if width == 1440:
+            cases.append(('config?section=codex-policy&subsection=cache', '[data-config-nav="codex-policy/transport"]'))
+        for route, selector in cases:
+            page.goto(app_url + '#/' + route)
+            target = page.locator(selector).first
+            target.wait_for()
+            bar.wait_for()
+            page.wait_for_function("() => !document.querySelector('.page-transition--animating')")
+            page.evaluate("""theme => {
+              if (theme === 'white') delete document.documentElement.dataset.theme;
+              else document.documentElement.dataset.theme = theme;
+            }""", theme)
+            if 'credentials' in route:
+                danger = page.locator('[data-config-page] button.btn-danger:enabled:visible').first
+                danger.wait_for()
+                for hover in (False, True):
+                    if hover:
+                        danger.hover()
+                    else:
+                        page.mouse.move(0, 0)
+                    danger.evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+                    try:
+                        check_contrast(page, danger_only=True)
+                    except AssertionError as error:
+                        failures.append((theme, 'hover' if hover else 'normal', str(error)))
+
+            # 只在按键前把目标下沿移入浮条。按键后不再调用 focus 或 scrollIntoView。
+            target.focus()
+            overlaps = []
+            for key, away in [('Tab', 'Shift+Tab'), ('Shift+Tab', 'Tab')]:
+                page.keyboard.press(away)
+                bar_top = bar.evaluate("el => el.getBoundingClientRect().top")
+                overlap = target.evaluate("""(el, barTop) => {
+                  const content = el.closest('.content');
+                  const port = getComputedStyle(content).overflowY === 'auto' ? content : document.scrollingElement;
+                  port.scrollTop += el.getBoundingClientRect().bottom - barTop - 8;
+                  return el.getBoundingClientRect().bottom - barTop;
+                }""", bar_top)
+                overlaps.append(overlap)
+                page.keyboard.press(key)
+                result = target.evaluate("""el => {
+                  const box = el.getBoundingClientRect();
+                  return {focused: document.activeElement === el, top: box.top, bottom: box.bottom};
+                }""")
+                if not result['focused'] or result['top'] < 0 or result['bottom'] > bar_top:
+                    failures.append((width, selector, key, bar_top, result))
+            # 二级导航还会独立滚动，至少一个方向必须确实构造出局部遮挡。
+            if not any(7 <= value <= 9 for value in overlaps):
+                failures.append((width, selector, 'missing partial overlap', overlaps))
     assert not failures, failures
 
 
@@ -274,6 +343,51 @@ def run_session_affinity_smoke(page, state):
         assert len(requests) == sent + 1 and parse_qs(urlsplit(requests[-1].split(' ', 1)[1]).query) == {param: ['fixture-value']}
 
 
+def check_choice_row_focus(page, field, state):
+    # 圆点可见时，整行焦点框和第二行说明仍可能被保存栏遮住。
+    writes = len(state.config_yaml_puts)
+    first = field.get_by_role('radio', name='Automatic optimization (recommended)', exact=True)
+    second = field.get_by_role('radio', name='Session compatibility only', exact=True)
+    keyboard = page.page.keyboard
+
+    def check_row(radio, key):
+        result = radio.evaluate("""el => {
+          const row = el.closest('label');
+          const rect = row.getBoundingClientRect();
+          const bar = document.querySelector('body > [class*="__actionBar_"]');
+          return {focused: el.matches(':focus-visible'), checked: el.checked,
+                  outline: getComputedStyle(row).outlineWidth, top: rect.top, bottom: rect.bottom,
+                  header: document.querySelector('.main-header').getBoundingClientRect().bottom,
+                  limit: Math.min(innerHeight, bar.getBoundingClientRect().top)};
+        }""")
+        assert result['focused'] and result['checked'] and result['outline'] == '2px', (key, result)
+        assert result['header'] <= result['top'] < result['bottom'] <= result['limit'], (key, result)
+
+    for height in (820, 610):
+        page.set_viewport_size({'width': 912, 'height': height})
+        page.wait_for_function("""height => innerWidth === 912 && innerHeight === height
+            && !document.querySelector('[data-config-domain]')""", arg=height)
+        page.get_by_role('button', name='Visual Editor', exact=True).focus()
+        page.evaluate("document.querySelector('.content').scrollTop = 0")
+        for _ in range(10):
+            keyboard.press('Tab')
+            if first.evaluate("el => el === document.activeElement"):
+                break
+        check_row(first, 'Tab')
+        if height == 820:
+            assert page.evaluate("document.querySelector('.content').scrollTop") == 0
+
+    keyboard.press('Tab')
+    assert page.get_by_role('button', name='Reload', exact=True).evaluate("el => el === document.activeElement")
+    # 单独复现反向进入，避免复用正向滚动后的可见位置。
+    page.evaluate("document.querySelector('.content').scrollTop = 0")
+    for key, radio in [('Shift+Tab', first), ('ArrowDown', second), ('ArrowUp', first)]:
+        keyboard.press(key)
+        check_row(radio, key)
+    assert len(state.config_yaml_puts) == writes
+    page.set_viewport_size({'width': 1440, 'height': 900})
+
+
 def run_cache_affinity_smoke(page, state):
     original = state.config_yaml
 
@@ -305,6 +419,7 @@ def run_cache_affinity_smoke(page, state):
         assert page.locator('button[aria-label="Save"]').is_disabled()
         page.set_viewport_size({'width': 1440, 'height': 900})
         page.screenshot(path=str(OUTPUT / 'cache-affinity-default.png'))
+        check_choice_row_focus(page, field, state)
 
         # Existing unknown siblings and comments survive all three choices.
         # Canonical v8 location: upstream.codex.cache-affinity.
@@ -613,7 +728,8 @@ def run():
         page.get_by_role('button', name=re.compile(r'^(Login|Connect)$', re.I)).click()
         page.wait_for_url(re.compile(r'#/$'))
         page.goto(app_url + '#/config')
-        page = ConfigSurface(page)
+        panel = page
+        page = ConfigSurface(panel)
         page.get_by_role('searchbox').wait_for()
 
         def flow_status_reads():
@@ -926,6 +1042,7 @@ def run():
             'missing': sorted(expected_pages - set(visited_pages)),
             'unexpected': sorted(set(visited_pages) - expected_pages),
         }
+        check_floating_actions(panel, app_url)
         assert not errors, errors
         context.close()
         browser.close()

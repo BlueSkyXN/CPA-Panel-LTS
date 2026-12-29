@@ -22,6 +22,18 @@
   color: var(--error-color);
 }
 
+// 只有当前页会把操作栏挂到 body。桌面滚动 .content，窄屏滚动文档。
+:root:has(> body > .actionBar) {
+  &,
+  :global(.content) {
+    scroll-padding-block: var(--header-height)
+      calc(
+        var(--config-action-bar-height, 64px) + var(--shell-bottom-inset, 0px) + 24px +
+          env(safe-area-inset-bottom)
+      );
+  }
+}
+
 .actionBar {
   @include config.config-tokens;
   color: var(--config-text);
