@@ -343,6 +343,51 @@ def run_session_affinity_smoke(page, state):
         assert len(requests) == sent + 1 and parse_qs(urlsplit(requests[-1].split(' ', 1)[1]).query) == {param: ['fixture-value']}
 
 
+def check_choice_row_focus(page, field, state):
+    # 圆点可见时，整行焦点框和第二行说明仍可能被保存栏遮住。
+    writes = len(state.config_yaml_puts)
+    first = field.get_by_role('radio', name='Automatic optimization (recommended)', exact=True)
+    second = field.get_by_role('radio', name='Session compatibility only', exact=True)
+    keyboard = page.page.keyboard
+
+    def check_row(radio, key):
+        result = radio.evaluate("""el => {
+          const row = el.closest('label');
+          const rect = row.getBoundingClientRect();
+          const bar = document.querySelector('body > [class*="__actionBar_"]');
+          return {focused: el.matches(':focus-visible'), checked: el.checked,
+                  outline: getComputedStyle(row).outlineWidth, top: rect.top, bottom: rect.bottom,
+                  header: document.querySelector('.main-header').getBoundingClientRect().bottom,
+                  limit: Math.min(innerHeight, bar.getBoundingClientRect().top)};
+        }""")
+        assert result['focused'] and result['checked'] and result['outline'] == '2px', (key, result)
+        assert result['header'] <= result['top'] < result['bottom'] <= result['limit'], (key, result)
+
+    for height in (820, 610):
+        page.set_viewport_size({'width': 912, 'height': height})
+        page.wait_for_function("""height => innerWidth === 912 && innerHeight === height
+            && !document.querySelector('[data-config-domain]')""", arg=height)
+        page.get_by_role('button', name='Visual Editor', exact=True).focus()
+        page.evaluate("document.querySelector('.content').scrollTop = 0")
+        for _ in range(10):
+            keyboard.press('Tab')
+            if first.evaluate("el => el === document.activeElement"):
+                break
+        check_row(first, 'Tab')
+        if height == 820:
+            assert page.evaluate("document.querySelector('.content').scrollTop") == 0
+
+    keyboard.press('Tab')
+    assert page.get_by_role('button', name='Reload', exact=True).evaluate("el => el === document.activeElement")
+    # 单独复现反向进入，避免复用正向滚动后的可见位置。
+    page.evaluate("document.querySelector('.content').scrollTop = 0")
+    for key, radio in [('Shift+Tab', first), ('ArrowDown', second), ('ArrowUp', first)]:
+        keyboard.press(key)
+        check_row(radio, key)
+    assert len(state.config_yaml_puts) == writes
+    page.set_viewport_size({'width': 1440, 'height': 900})
+
+
 def run_cache_affinity_smoke(page, state):
     original = state.config_yaml
 
@@ -374,6 +419,7 @@ def run_cache_affinity_smoke(page, state):
         assert page.locator('button[aria-label="Save"]').is_disabled()
         page.set_viewport_size({'width': 1440, 'height': 900})
         page.screenshot(path=str(OUTPUT / 'cache-affinity-default.png'))
+        check_choice_row_focus(page, field, state)
 
         # Existing unknown siblings and comments survive all three choices.
         # Canonical v8 location: upstream.codex.cache-affinity.

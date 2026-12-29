@@ -203,6 +203,8 @@
 .choiceRow {
   display: flex;
   align-items: flex-start;
+  // 反向滚动按整像素定位时，避免行首的焦点框跨过顶部边界。
+  scroll-margin-block-start: 1px;
   gap: 12px;
   padding: 10px;
   min-height: 40px;
