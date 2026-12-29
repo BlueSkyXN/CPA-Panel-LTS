@@ -40,7 +40,13 @@ test('incomplete or missing snapshots leave gaps; complete zero snapshots produc
   const view = g.buildFlowSeries([full, partial, empty, absent], 'attempts', 'model', [id(groups[0], 'model')]);
   assert.deepEqual(view.series[0].values, [3, null, 0, null]);
   assert.equal(view.incomplete, 2);
-  assert.deepEqual(g.flowValueSegments([full, partial, empty, absent], view.series[0].values).map(segment => segment.length), [1, 1]);
+  assert.deepEqual(g.flowChartPoints([full, partial, empty, absent], view.series[0].values), [
+    { x: 0, y: 3 }, { x: 1000, y: null }, { x: 2000, y: 0 }, { x: 3000, y: null },
+  ]);
+  const first = id(groups[0], 'model');
+  assert.deepEqual(view.reading(first), { current: null, peak: 3 });
+  assert.deepEqual(g.buildFlowSeries([full, empty], 'attempts', 'model').reading(first), { current: 0, peak: 3 });
+  assert.deepEqual(g.buildFlowSeries([partial], 'attempts', 'model', [first]).reading(first), { current: null, peak: null });
 });
 
 test('automatic bounded lines conserve all counts in Other; explicit empty selection stays empty', () => {
@@ -50,6 +56,7 @@ test('automatic bounded lines conserve all counts in Other; explicit empty selec
   assert.equal(view.series.length, g.MAX_FLOW_LINES + 1);
   assert.equal(view.series.at(-1).id, g.OTHER_FLOW_LINE);
   assert.equal(view.series.reduce((sum, line) => sum + line.values[0], 0), 210);
+  assert.deepEqual(view.reading(g.OTHER_FLOW_LINE), { current: 78, peak: 78 });
   assert.deepEqual(g.buildFlowSeries([point], 'attempts', 'model', []).series, []);
   assert.deepEqual(g.buildFlowSeries([point], 'attempts', 'model', ['["attempt","","missing"]']).series[0].values, [0]);
 });
@@ -75,9 +82,23 @@ test('untrusted breakdowns cannot corrupt totals or carry old group samples forw
   assert(breakdown);
 });
 
-test('reconnect boundaries still split individual group curves', () => {
-  const points = [history[0], { ...history[0], sampledAt: history[0].sampledAt + 2000, breakBefore: true }];
-  assert.deepEqual(g.flowValueSegments(points, [1, 2]).map(segment => segment.length), [1, 1]);
+test('the plot uses server intervals and a gap on reconnect without dropping either endpoint', () => {
+  const points = [history[0], { ...history[0], sampledAt: history[0].sampledAt + 2000, breakBefore: true },
+    { ...history[0], sampledAt: history[0].sampledAt + 2250 }];
+  assert.deepEqual(g.flowChartPoints(points, [1, 2, 0]), [
+    { x: 0, y: 1 }, { x: 1000, y: null }, { x: 2000, y: 2 }, { x: 2250, y: 0 },
+  ]);
+  assert.equal(points.length, 3);
+});
+
+test('visible colors survive reordering, manual deselection and a full palette', () => {
+  const first = g.assignFlowSlots([], ['a', 'b', 'c']);
+  assert.strictEqual(g.assignFlowSlots(first, ['c', 'b']), first);
+  assert.strictEqual(g.assignFlowSlots(first, ['b', 'a', 'c']), first);
+  const full = g.assignFlowSlots(first, ['c', 'b', 'a', 'd', 'e', 'f', 'g', 'h']);
+  const changed = g.assignFlowSlots(full, ['i', 'd', 'c', 'e', 'f', 'g', 'h', 'b']);
+  assert.deepEqual(changed, ['i', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  assert.equal(full[0], 'a');
 });
 
 

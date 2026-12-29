@@ -41,37 +41,67 @@ export function buildFlowSeries(
 ) {
   const samples = history.map(point => aggregateFlowPoint(point, metric, dimension));
   const scores = new Map<string, number>();
+  const peaks = new Map<string, number>();
   for (const sample of samples) {
-    for (const [id, count] of sample ?? []) scores.set(id, (scores.get(id) ?? 0) + count);
+    for (const [id, count] of sample ?? []) {
+      scores.set(id, (scores.get(id) ?? 0) + count);
+      peaks.set(id, Math.max(peaks.get(id) ?? 0, count));
+    }
   }
   const ranked = [...scores.keys()].sort((a, b) => (scores.get(b)! - scores.get(a)!) || a.localeCompare(b));
   const visible = selected === null ? ranked.slice(0, MAX_FLOW_LINES) : [...new Set(selected)].slice(0, MAX_FLOW_LINES);
   const visibleSet = new Set(visible);
   const other = selected === null && ranked.some(id => !visibleSet.has(id));
   const ids = [...visible, ...(other ? [OTHER_FLOW_LINE] : [])];
+  const latest = samples[samples.length - 1];
+  const incomplete = samples.filter(sample => sample === null).length;
+  const series = ids.map(id => ({
+    id,
+    values: samples.map(sample => {
+      if (sample === null) return null;
+      if (id !== OTHER_FLOW_LINE) return sample.get(id) ?? 0;
+      let total = 0;
+      for (const [key, count] of sample) if (!visibleSet.has(key)) total += count;
+      return total;
+    }),
+  }));
   return {
-    visible, options: ranked, incomplete: samples.filter(sample => sample === null).length,
-    series: ids.map(id => ({
-      id,
-      values: samples.map(sample => {
-        if (sample === null) return null;
-        if (id !== OTHER_FLOW_LINE) return sample.get(id) ?? 0;
-        let total = 0;
-        for (const [key, count] of sample) if (!visibleSet.has(key)) total += count;
-        return total;
-      }),
-    })),
+    visible, options: ranked, incomplete, series,
+    // Only complete snapshots can establish a zero. Missing samples never lower a peak.
+    reading(id: string) {
+      if (id === OTHER_FLOW_LINE) {
+        const values = series.find(line => line.id === id)?.values ?? [];
+        const known = values.filter((value): value is number => value !== null);
+        return { current: values[values.length - 1] ?? null, peak: known.length ? Math.max(...known) : null };
+      }
+      return {
+        current: latest ? latest.get(id) ?? 0 : null,
+        peak: incomplete < samples.length ? peaks.get(id) ?? 0 : null,
+      };
+    },
   };
 }
 
-export function flowValueSegments(history: FlowPoint[], values: Array<number | null>) {
-  const segments: Array<Array<{ point: FlowPoint; value: number }>> = [];
-  let segment: Array<{ point: FlowPoint; value: number }> | undefined;
-  history.forEach((point, index) => {
-    const value = values[index];
-    if (value == null) { segment = undefined; return; }
-    if (!segment || point.breakBefore) { segment = []; segments.push(segment); }
-    segment.push({ point, value });
+// Retain each visible line's slot across reordering and selection changes. Reclaim
+// inactive slots only when needed, keeping the palette bounded even on a long stream.
+export function assignFlowSlots(previous: string[], visible: string[]) {
+  if (visible.every(id => previous.includes(id))) return previous;
+  const slots = previous.slice();
+  for (const id of visible) {
+    if (slots.includes(id)) continue;
+    if (slots.length < MAX_FLOW_LINES) slots.push(id);
+    else slots[slots.findIndex(old => !visible.includes(old))] = id;
+  }
+  return slots;
+}
+
+export function flowChartPoints(history: FlowPoint[], values: Array<number | null>) {
+  const points: Array<{ x: number; y: number | null }> = [];
+  history.forEach(({ sampledAt, breakBefore }, index) => {
+    const x = sampledAt - history[0].sampledAt;
+    // Chart-only separator. Leave the actual readings and both ends of a pause intact.
+    if (index && breakBefore) points.push({ x: (points[points.length - 1].x + x) / 2, y: null });
+    points.push({ x, y: values[index] });
   });
-  return segments;
+  return points;
 }

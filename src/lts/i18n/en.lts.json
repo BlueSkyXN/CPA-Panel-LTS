@@ -1019,9 +1019,16 @@
     "trend_by_key": "Caller Key",
     "trend_by_provider": "Provider",
     "trend_public_model": "Public model",
-    "trend_choose_lines": "Choose lines ({{count}} selected)",
-    "trend_auto_lines": "Automatic selection",
+    "trend_choose_lines": "Choose lines ({{count}}/{{limit}})",
+    "trend_auto_lines": "Auto",
     "trend_clear_lines": "Clear selection",
+    "trend_manual_lines": "Manual",
+    "trend_lines": "Chart lines",
+    "trend_samples": "{{count}}/{{limit}} samples",
+    "trend_current": "Latest",
+    "trend_peak": "Peak",
+    "trend_no_results": "No matching lines.",
+    "trend_keep_samples": "Changing the view starts a new observation window. Changing the metric or line selection keeps your samples. Latest and peak values use the displayed window.",
     "trend_search_lines": "Search lines",
     "trend_other": "Other",
     "trend_line_limit": "Show up to {{count}} lines. Automatic selection shows the most active groups in this observation window and combines the rest into Other.",
@@ -1033,7 +1040,7 @@
     "trend_waiting_scope": "Each queue entry is counted once in the selected view. Undetermined identities appear as Unknown.",
     "trend_view": "Observation view",
     "trend_total": "Totals",
-    "trend_view_reset": "Changing the view starts a new sampling window. Changing metrics or selected lines keeps this window."
+    "trend_view_reset": "Changing the view clears these samples."
   },
   "config_management": {
     "visual": {

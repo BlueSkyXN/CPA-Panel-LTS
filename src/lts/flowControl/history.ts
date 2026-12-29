@@ -1,5 +1,7 @@
 import type { FlowBreakdown, FlowStatus } from './model';
 
+export const MAX_FLOW_SAMPLES = 60;
+
 export type FlowPoint = {
   sampledAt: number;
   requests: number;
@@ -31,7 +33,7 @@ export function appendFlowSample(
   if (last?.sampledAt === sampledAt) {
     return [...points.slice(0, -1), { ...point, breakBefore: last.breakBefore || point.breakBefore }];
   }
-  return [...points, point].slice(-60);
+  return [...points, point].slice(-MAX_FLOW_SAMPLES);
 }
 
 export function flowSampleSegments(history: FlowPoint[]): FlowPoint[][] {

@@ -43,6 +43,10 @@ def flow_payload(state, view="total"):
                 {"stage": "attempt", view: first, "active": 4, "waiting": 2},
                 {"stage": "request", **({view: first} if view == "key" else {}), "active": 2, "waiting": 0},
             ]
+        if view == "model" and getattr(state, "many_models", False):
+            for i in range(8):
+                breakdown["groups"].append({"stage": "attempt", "model": f"extra-{i}", "provider": "p", "active": 1, "waiting": 0})
+                sample["active-attempts"] += 1
         if state.flow_partial:
             sample["active-attempts"] += 1
             breakdown["omitted"]["active-attempts"] = 1
@@ -122,23 +126,56 @@ def run():
             page.wait_for_timeout(300)
             assert not events(), events()
             monitor.get_by_role("button", name="Observe live", exact=True).click()
-            expect(trend.locator("polyline")).to_have_count(3)
+            expect(trend.locator("canvas")).to_be_visible()
+            expect(trend.locator("[data-series-label]")).to_have_count(3)
             assert events()[-1].endswith("/events"), events()
             trend.get_by_role("combobox", name="Observation view", exact=True).select_option("model")
-            expect(trend.locator("g[data-series-label]")).to_have_count(2)
+            expect(trend.locator("[data-series-label]")).to_have_count(2)
             assert events()[-1].endswith("?view=model"), events()
-            assert sorted(trend.locator("g[data-series-label]").evaluate_all("nodes => nodes.map(n => n.dataset.seriesLabel)")) == ["p · alpha", "p · beta"]
+            assert sorted(trend.locator("[data-series-label]").evaluate_all("nodes => nodes.map(n => n.dataset.seriesLabel)")) == ["p · alpha", "p · beta"]
             before = len(events())
             trend.get_by_role("combobox", name="Metric", exact=True).select_option("requests")
-            expect(trend.locator("g[data-series-label] title").last).to_contain_text("public-alpha: 2")
+            expect(trend.locator('[data-series-label="public-alpha"] strong')).to_have_text("2")
             trend.get_by_role("combobox", name="Metric", exact=True).select_option("attempts")
-            trend.locator("summary").filter(has_text="Choose lines").click()
+            plot = trend.locator("canvas")
+            expect(plot).to_be_visible()
+            assert plot.bounding_box()["height"] >= 300
+            assert trend.bounding_box()["height"] < 600
+            expect(trend.get_by_role("searchbox")).to_have_count(0)
+            beta = trend.locator('[data-series-label="p · beta"] i')
+            color = beta.evaluate("el => getComputedStyle(el).borderTopColor")
+            trend.get_by_role("checkbox", name="p · alpha", exact=True).uncheck()
+            expect(trend.get_by_role("button", name="Manual", exact=True)).to_have_attribute("aria-pressed", "true")
+            assert color == beta.evaluate("el => getComputedStyle(el).borderTopColor")
+            trend.get_by_role("button", name="Auto", exact=True).click()
+            expect(trend.get_by_role("checkbox", name="p · alpha", exact=True)).to_be_checked()
+            state.many_models = True
+            expect(trend.locator("[data-series-label]")).to_have_count(9)
+            expect(trend.locator('[data-series-label="Other"] strong')).to_have_text("2")
+            expect(trend.get_by_role("checkbox", name="p · extra-7", exact=True)).to_be_disabled()
             trend.get_by_role("button", name="Clear selection", exact=True).click()
-            expect(trend.locator("g[data-series-label]")).to_have_count(0)
+            expect(trend.locator("[data-series-label]")).to_have_count(0)
+            trend.get_by_label("Search lines", exact=True).fill("no-such-model")
+            expect(trend.get_by_text("No matching lines.", exact=True)).to_be_visible()
             trend.get_by_label("Search lines", exact=True).fill("alpha")
             trend.get_by_role("checkbox", name="p · alpha", exact=True).check()
-            expect(trend.locator("g[data-series-label]")).to_have_count(1)
-            page.wait_for_timeout(400)
+            expect(trend.locator("[data-series-label]")).to_have_count(1)
+            expect(trend.locator('[data-series-label="p · alpha"] strong')).to_have_text("3")
+            page.set_viewport_size({"width": 390, "height": 844})
+            if page.locator('.sidebar.open').count():
+                page.locator('button.mobile-menu-btn').click()
+            trigger = trend.get_by_role("button", name=re.compile("Choose lines"))
+            trigger.click()
+            picker = page.get_by_role("dialog", name="Chart lines")
+            expect(picker).to_be_visible()
+            picker.get_by_role("checkbox", name="p · beta", exact=True).check()
+            page.keyboard.press("Escape")
+            expect(picker).to_have_count(0)
+            expect(trigger).to_be_focused()
+            expect(trend.locator("[data-series-label]")).to_have_count(2)
+            assert plot.bounding_box()["height"] >= 220
+            page.set_viewport_size({"width": 1440, "height": 1100})
+            state.many_models = False
             assert len(events()) == before, events()
 
             # Keep sending old-view frames after the new subscription: none may enter history.
@@ -149,7 +186,7 @@ def run():
             expect(trend).to_have_attribute("data-samples", "0")
             assert events()[-1].endswith("?view=account"), events()
             state.flow_wrong_view = False
-            expect(trend.locator('g[data-series-label="Credential A"]')).to_have_count(1)
+            expect(trend.locator('[data-series-label="Credential A"]')).to_have_count(1)
             expect(trend.get_by_role("option", name="Active requests", exact=True)).to_have_attribute("disabled", "")
 
             # Exercise late failures and disabled frames even when a transport ignores abort.
@@ -181,12 +218,12 @@ def run():
                 trend.get_by_role("combobox", name="Observation view", exact=True).select_option("account")
                 page.wait_for_function("window.__flowRaceDelivered === true")
                 expect(monitor.locator('[data-state="live"]')).to_be_visible()
-                expect(trend.locator('g[data-series-label="Credential A"]')).to_have_count(1)
+                expect(trend.locator('[data-series-label="Credential A"]')).to_have_count(1)
 
             # Each other dimension uses only its own explicit subscription query.
             for dimension, label in [("key", "Caller A"), ("provider", "p"), ("account", "Credential A")]:
                 trend.get_by_role("combobox", name="Observation view", exact=True).select_option(dimension)
-                expect(trend.locator(f'g[data-series-label="{label}"]')).to_have_count(1)
+                expect(trend.locator(f'[data-series-label="{label}"]')).to_have_count(1)
                 assert events()[-1].endswith(f"?view={dimension}"), events()
 
             for theme in ["", "aurora-nebula", "aurora-dawn"]:
@@ -208,7 +245,26 @@ def run():
             assert state.flow_open == 0, state.flow_open
             expect(trend).to_have_attribute("data-samples", samples)
             monitor.get_by_role("button", name="Observe live", exact=True).click()
-            expect(trend.locator("g[data-series-label]")).to_have_count(2)
+            expect(trend).not_to_have_attribute("data-samples", samples)
+            # The flat line must have a visible break spanning the stopped interval.
+            page.wait_for_function(r"""() => {
+              const root = document.querySelector('[data-testid="flow-trend"]');
+              const el = root?.querySelector('canvas');
+              const line = root?.querySelector('[data-series-label] i');
+              if (!el || !line) return false;
+              const [red, green, blue] = getComputedStyle(line).borderTopColor.match(/\d+/g).map(Number);
+              const {width, height} = el;
+              const pixels = el.getContext('2d').getImageData(0, 0, width, height).data;
+              const columns = new Set();
+              for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i + 3] > 150 && Math.abs(pixels[i] - red) < 5 &&
+                    Math.abs(pixels[i + 1] - green) < 5 && Math.abs(pixels[i + 2] - blue) < 5) {
+                  columns.add((i / 4) % width);
+                }
+              }
+              const xs = Array.from(columns).sort((a, b) => a - b);
+              return xs.length > 20 && xs.some((x, i) => i && x - xs[i - 1] > 8);
+            }""")
 
             # Exercise the document visibility event independently of instance visibility.
             page.evaluate("() => { Object.defineProperty(document, 'hidden', {configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange')); }")
@@ -229,10 +285,12 @@ def run():
             # Truncation is a gap, and switching to total gets an ungrouped stream.
             state.flow_partial, state.flow_process = True, "partial-process"
             expect(trend.get_by_text("Some samples have incomplete group data.", exact=False)).to_be_visible()
-            expect(trend.locator("g[data-series-label]")).to_have_count(0)
+            expect(trend.locator("canvas")).to_have_count(0)
+            expect(trend.locator("[data-series-label]")).to_have_count(0)
             trend.get_by_role("combobox", name="Observation view", exact=True).select_option("total")
             trend.get_by_role("combobox", name="Metric", exact=True).select_option("overview")
-            expect(trend.locator("polyline")).to_have_count(3)
+            expect(trend.locator("canvas")).to_be_visible()
+            expect(trend.locator("[data-series-label]")).to_have_count(3)
             state.flow_partial = False
             monitor.get_by_role("button", name="Stop live updates", exact=True).click()
             state.flow_grouping = False
@@ -240,7 +298,8 @@ def run():
             expect(trend.get_by_text("Upgrade Core to compare separate lines", exact=False)).to_be_visible()
             expect(trend.get_by_role("option", name="Upstream credential", exact=True)).to_have_attribute("disabled", "")
             monitor.get_by_role("button", name="Observe live", exact=True).click()
-            expect(trend.locator("polyline")).to_have_count(3)
+            expect(trend.locator("canvas")).to_be_visible()
+            expect(trend.locator("[data-series-label]")).to_have_count(3)
             page.goto(app_url + "#/analytics/flow/config")
             page.wait_for_timeout(700)
             assert state.flow_open == 0, state.flow_open
