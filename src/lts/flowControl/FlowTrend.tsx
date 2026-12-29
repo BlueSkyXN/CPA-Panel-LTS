@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Collapsible } from '@/components/ui/Collapsible/Collapsible';
@@ -40,13 +40,27 @@ type PickerProps = {
   lines: TrendLine[];
   groupLabel: (id: string) => string;
   automatic: boolean;
+  inSheet: boolean;
   onChange: (ids: string[] | null) => void;
   heading: string;
 };
 
-function LinePicker({ view, lines, groupLabel, automatic, onChange, heading }: PickerProps) {
+function LinePicker({ view, lines, groupLabel, automatic, inSheet, onChange, heading }: PickerProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  const focusedControl = useRef<HTMLElement | null>(null);
+  const activeMode = useRef<HTMLButtonElement>(null);
+
+  // 滚动采样可能移除选项或使其禁用。只在焦点随控件失效时回到当前模式。
+  useLayoutEffect(() => {
+    const control = focusedControl.current;
+    if (!control || (control.isConnected && !control.matches(':disabled'))) return;
+    focusedControl.current = null;
+    if (document.activeElement === document.body || document.activeElement === control) {
+      activeMode.current?.focus({ preventScroll: true });
+    }
+  });
+
   const query = search.trim().toLocaleLowerCase();
   const picked = view.visible;
   const visible = new Map(lines.map(line => [line.id, line]));
@@ -62,13 +76,15 @@ function LinePicker({ view, lines, groupLabel, automatic, onChange, heading }: P
     if (rows.length === 128) break;
   }
   return (
-    <div className={styles.picker}>
+    <div className={styles.picker} onFocusCapture={event => {
+      if (inSheet) focusedControl.current = event.target;
+    }}>
       <div className={styles.pickerBar}>
         <div className={styles.mode} role="group" aria-label={t('flow_control.trend_lines')}>
-          <button type="button" aria-pressed={automatic} onClick={() => onChange(null)}>
+          <button ref={automatic ? activeMode : null} type="button" aria-pressed={automatic} onClick={() => onChange(null)}>
             {t('flow_control.trend_auto_lines')}
           </button>
-          <button type="button" aria-pressed={!automatic} onClick={() => onChange(picked)}>
+          <button ref={automatic ? null : activeMode} type="button" aria-pressed={!automatic} onClick={() => onChange(picked)}>
             {t('flow_control.trend_manual_lines')}
           </button>
         </div>
@@ -206,6 +222,7 @@ export function FlowTrend({ history, liveState, data, view: observationView, set
       lines={lines}
       groupLabel={groupLabel}
       automatic={selected === null}
+      inSheet={compact}
       onChange={setSelected}
       heading={t(dimension === 'model' && metric === 'requests' ? 'flow_control.trend_public_model' : `flow_control.trend_by_${dimension}`)}
     />

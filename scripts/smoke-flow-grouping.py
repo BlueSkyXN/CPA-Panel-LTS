@@ -7,8 +7,9 @@ import importlib.util
 import json
 import re
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from queue import Empty, Queue
 from urllib.parse import parse_qs, urlparse
 
 from panel_browser import PanelBrowser, launch_chromium
@@ -74,11 +75,19 @@ class GroupedCore(base.MockCoreHandler):
                 self.state.flow_open += 1
             try:
                 while not self.state.flow_stop.is_set():
-                    payload = flow_payload(self.state, "model" if self.state.flow_wrong_view and view == "account" else view)
-                    frame = {"schema-version": 3, "state": payload["state"]}
+                    frames = getattr(self.state, "model_frames", None) if view == "model" else None
+                    if frames is not None:
+                        try:
+                            sample = frames.get(timeout=0.2)
+                        except Empty:
+                            continue
+                    else:
+                        sample = flow_payload(self.state, "model" if self.state.flow_wrong_view and view == "account" else view)["state"]
+                    frame = {"schema-version": 3, "state": sample}
                     self.wfile.write(("event: snapshot\ndata: " + json.dumps(frame) + "\n\n").encode())
                     self.wfile.flush()
-                    self.state.flow_stop.wait(0.2)
+                    if frames is None:
+                        self.state.flow_stop.wait(0.2)
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:
@@ -86,6 +95,74 @@ class GroupedCore(base.MockCoreHandler):
                     self.state.flow_open -= 1
         else:
             super().do_GET()
+
+
+def check_live_picker_focus(page, state, trend, trigger, picker):
+    # Advance the same subscription on demand so the focused row expires exactly on frame 61.
+    state.model_frames = Queue()
+    start = datetime.now(timezone.utc) + timedelta(seconds=1)
+
+    def emit(index, *, beta_active=False):
+        sample = flow_payload(state, "model")["state"]
+        sample["sampled-at"] = (start + timedelta(milliseconds=500 * index)).isoformat()
+        if not beta_active:
+            sample["breakdown"]["groups"] = [g for g in sample["breakdown"]["groups"] if g["model"] != "beta"]
+            sample["active-attempts"] -= 1
+            sample["waiting"] -= 1
+        state.model_frames.put(sample)
+
+    for index in range(60):
+        emit(index, beta_active=index == 0)
+    trigger.focus()
+    page.keyboard.press("Enter")
+    close = picker.get_by_role("button", name="Close", exact=True)
+    auto = picker.get_by_role("button", name="Auto", exact=True)
+    manual = picker.get_by_role("button", name="Manual", exact=True)
+    beta = picker.get_by_role("checkbox", name="p · beta", exact=True)
+    expect(close).to_be_focused()
+    auto.click()
+    expect(trend).to_have_attribute("data-samples", "60")
+    expect(picker.get_by_role("checkbox")).to_have_count(2)
+    close.focus()
+    page.keyboard.press("Shift+Tab")
+    expect(beta).to_be_focused()
+    emit(60)
+    expect(beta).to_have_count(0)
+    expect(auto).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(manual).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(manual).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".sidebar.open")).to_have_count(0)
+
+    # A control can also become disabled without leaving the DOM.
+    clear = picker.get_by_role("button", name="Clear selection", exact=True)
+    clear.focus()
+    page.keyboard.press("Enter")
+    expect(clear).to_be_disabled()
+    expect(manual).to_be_focused()
+    close.focus()
+    page.keyboard.press("Shift+Tab")
+    expect(picker.get_by_role("checkbox", name="p · alpha", exact=True)).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(close).to_be_focused()
+
+    # Beta stays focused while eligible, then falls outside the eight automatic lines.
+    auto.click()
+    emit(61, beta_active=True)
+    beta.focus()
+    state.many_models = True
+    emit(62)
+    expect(picker.get_by_role("searchbox")).to_be_visible()
+    expect(beta).to_be_focused()
+    emit(63)
+    expect(beta).to_be_disabled()
+    expect(auto).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(picker).to_have_count(0)
+    expect(trigger).to_be_focused()
+    state.many_models = False
+    state.model_frames = None
 
 
 def run():
@@ -174,8 +251,9 @@ def run():
             expect(trigger).to_be_focused()
             expect(trend.locator("[data-series-label]")).to_have_count(2)
             assert plot.bounding_box()["height"] >= 220
-            page.set_viewport_size({"width": 1440, "height": 1100})
             state.many_models = False
+            check_live_picker_focus(page, state, trend, trigger, picker)
+            page.set_viewport_size({"width": 1440, "height": 1100})
             assert len(events()) == before, events()
 
             # Keep sending old-view frames after the new subscription: none may enter history.
