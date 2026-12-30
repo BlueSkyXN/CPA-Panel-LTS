@@ -155,19 +155,21 @@ export function LiveMonitor({ data, live, setLive, liveState, history, onRefresh
       </div>
       <dl className={styles.secondaryMetrics}>
         <div><dt>{t('flow_control.queued_bytes')}</dt><dd>{mib(state?.['queued-bytes'])}</dd></div>
-        <div><dt>{t('flow_control.admitted_total')}</dt><dd>{state?.admitted ?? '—'}</dd></div>
-        <div><dt>{t('flow_control.rejected_total')}</dt><dd>{state?.rejected ?? '—'}</dd>
+        <div>
+          <dt>{t('flow_control.v3_oldest')}</dt>
+          <dd>{state?.['oldest-wait-ms'] == null ? '—' : `${(state['oldest-wait-ms'] / 1000).toFixed(1)} s`}</dd>
+        </div>
+        <div><dt>{t('flow_control.admitted_total')}</dt><dd>{state?.admitted?.toLocaleString() ?? '—'}</dd></div>
+        <div><dt>{t('flow_control.rejected_total')}</dt><dd>{state?.rejected?.toLocaleString() ?? '—'}</dd>
           <small>{t('flow_control.timed_out_total')}: {state?.['timed-out'] ?? '—'} · {t('flow_control.canceled_total')}: {state?.canceled ?? '—'}</small>
         </div>
       </dl>
-      <div className={styles.waitSummary}>
-        <span>{t('flow_control.v3_oldest')}</span>
-        <strong>{state?.['oldest-wait-ms'] == null ? '—' : `${(state['oldest-wait-ms'] / 1000).toFixed(1)} s`}</strong>
-        {blockers.length > 0 && <div>
+      {blockers.length > 0 && (
+        <div className={styles.waitSummary}>
           <span>{t('flow_control.v3_recent_blockers')}</span>
           {blockers.map(([key, count]) => <span key={key} className={styles.blocker}>{lookup(key)} · {count}</span>)}
-        </div>}
-      </div>
+        </div>
+      )}
       <FlowTrend history={history} liveState={liveState} data={data} view={view} setView={setView} />
       <p className={styles.sampleLine}>
         {t('flow_control.sampled')}: {state?.['sampled-at'] ? new Date(state['sampled-at']).toLocaleString() : '—'}
