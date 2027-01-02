@@ -2,14 +2,19 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 2px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--border-color);
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
     display: none;
+  }
+
+  @include mobile {
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 }
 

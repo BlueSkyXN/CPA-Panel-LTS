@@ -34,8 +34,12 @@ export function ReasoningEffortRulesEditor({
   };
   return (
     <div className={styles.rules} data-testid="reasoning-effort-rules">
-      {!supported && <p role="status">{t(`${key}.unsupported`)}</p>}
-      <p>{t(`${key}.help`)}</p>
+      {!supported && (
+        <p role="status" className={styles.notice}>
+          {t(`${key}.unsupported`)}
+        </p>
+      )}
+      <p className="hint">{t(`${key}.help`)}</p>
       {rules.map((rule, index) => (
         <RuleDisclosure
           key={rule.id}
@@ -55,8 +59,8 @@ export function ReasoningEffortRulesEditor({
           }
         >
           <div className={styles.rule}>
-            <div>
-              <p>{t(`${key}.models`)}</p>
+            <div className={styles.fieldGroup}>
+              <p className={styles.fieldLabel}>{t(`${key}.models`)}</p>
               <StringListEditor
                 value={rule.models}
                 disabled={locked}
@@ -66,8 +70,8 @@ export function ReasoningEffortRulesEditor({
               />
             </div>
             <div className={styles.controls}>
-              <div>
-                <p>{t(`${key}.mode`)}</p>
+              <div className={styles.fieldGroup}>
+                <p className={styles.fieldLabel}>{t(`${key}.mode`)}</p>
                 <Select
                   ariaLabel={t(`${key}.mode`)}
                   value={rule.mode}
@@ -88,8 +92,8 @@ export function ReasoningEffortRulesEditor({
                 />
               </div>
               {rule.mode !== 'follow' && (
-                <div>
-                  <p>{t(`${key}.effort`)}</p>
+                <div className={styles.fieldGroup}>
+                  <p className={styles.fieldLabel}>{t(`${key}.effort`)}</p>
                   <Select
                     ariaLabel={t(`${key}.effort`)}
                     value={rule.effort}
@@ -104,7 +108,9 @@ export function ReasoningEffortRulesEditor({
               )}
             </div>
             {!validReasoningEffortRules([rule]) && (
-              <p role="alert">{t('config_management.visual.validation.reasoning_effort_rules')}</p>
+              <p role="alert" className="error-box">
+                {t('config_management.visual.validation.reasoning_effort_rules')}
+              </p>
             )}
             <div className={styles.actions}>
               <Button

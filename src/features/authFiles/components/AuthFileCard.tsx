@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { ClaudeGrantDialog } from '@/components/quota/claudeGrants/ClaudeGrantDialog';
 import { supportsSiwcBinding, getSiwcBindingStatus } from '../siwcBinding';
 import { AuthFileCooldownSection } from './AuthFileCooldownSection';
@@ -198,11 +198,13 @@ export function AuthFileCard(props: AuthFileCardProps) {
               <div className={styles.cardBadgeRow}>
                 <span
                   className={styles.typeBadge}
-                  style={{
-                    backgroundColor: typeColor.bg,
-                    color: typeColor.text,
-                    ...(typeColor.border ? { border: typeColor.border } : {}),
-                  }}
+                  style={
+                    {
+                      '--badge-bg': typeColor.bg,
+                      '--badge-text': typeColor.text,
+                      ...(typeColor.border ? { '--badge-border': typeColor.border } : {}),
+                    } as CSSProperties
+                  }
                 >
                   {typeLabel}
                 </span>

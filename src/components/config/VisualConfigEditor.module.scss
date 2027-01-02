@@ -198,6 +198,7 @@
   }
   &:disabled .choiceRow {
     cursor: not-allowed;
+    opacity: 0.65;
   }
 }
 .choiceRow {
@@ -206,15 +207,38 @@
   // 反向滚动按整像素定位时，避免行首的焦点框跨过顶部边界。
   scroll-margin-block-start: 1px;
   gap: 12px;
-  padding: 10px;
-  min-height: 40px;
-  border-block-start: 1px solid var(--config-group-border);
-  border-inline-start: 3px solid transparent;
+  padding: 12px 14px;
+  min-height: 44px;
+  border: 1px solid var(--config-group-border);
+  border-inline-start: 3px solid var(--config-group-border);
+  background: var(--bg-primary);
   cursor: pointer;
   color: var(--config-text);
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  transition:
+    border-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out),
+    background-color var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+  & + .choiceRow {
+    border-top: 0;
+  }
+
+  &:first-of-type {
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+  }
+
+  &:last-of-type {
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+  }
+
+  &:hover:not(:has(input:disabled)) {
+    background: color-mix(in srgb, var(--bg-secondary) 70%, var(--bg-primary));
+  }
+
   > span {
     min-width: 0;
   }
@@ -222,11 +246,39 @@
     font-weight: 600;
   }
   input[type='radio'] {
+    appearance: none;
+    -webkit-appearance: none;
     flex: none;
     width: 18px;
     height: 18px;
     margin: 2px 0 0;
-    accent-color: var(--config-accent);
+    border-radius: 50%;
+    border: 1.5px solid var(--border-control);
+    background: var(--bg-primary);
+    display: grid;
+    place-items: center;
+    cursor: inherit;
+    transition:
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      background-color 150ms ease;
+
+    &::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--config-accent);
+      transform: scale(0);
+      transition: transform 150ms ease;
+    }
+
+    &:checked {
+      border-color: var(--config-accent);
+      &::before {
+        transform: scale(1);
+      }
+    }
   }
   &:has(input:checked) {
     border-inline-start-color: var(--config-accent);

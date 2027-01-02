@@ -83,11 +83,13 @@ export const DEVIN_CONFIG: QuotaConfig<DevinQuotaState, DevinQuotaData> = {
       {quota.data?.windows.map((window) => (
         <div className={css.quotaRow} key={window.id}>
           <div className={css.quotaRowHeader}>
-            <span>{t(`alignment_quota.${window.id}`)}</span>
-            <span>
-              {window.remainingPercent === null
-                ? t('alignment_quota.unknown')
-                : t('alignment_quota.remaining', { percent: window.remainingPercent })}
+            <span className={css.quotaModel}>{t(`alignment_quota.${window.id}`)}</span>
+            <span className={css.quotaMeta}>
+              <span className={css.quotaPercent}>
+                {window.remainingPercent === null
+                  ? t('alignment_quota.unknown')
+                  : t('alignment_quota.remaining', { percent: window.remainingPercent })}
+              </span>
             </span>
           </div>
           <QuotaProgressBar
@@ -96,7 +98,7 @@ export const DEVIN_CONFIG: QuotaConfig<DevinQuotaState, DevinQuotaData> = {
             mediumThreshold={30}
           />
           {window.resetAtMs && (
-            <div>
+            <div className={css.quotaReset}>
               {t('alignment_quota.resets')}: {new Date(window.resetAtMs).toLocaleString()}
             </div>
           )}
@@ -138,15 +140,17 @@ export const META_CONFIG: QuotaConfig<MetaQuotaState, MetaQuotaData> = {
       {quota.data?.windows.map((window) => (
         <div className={css.quotaRow} key={window.id}>
           <div className={css.quotaRowHeader}>
-            <span>
+            <span className={css.quotaModel}>
               {window.durationMinutes
                 ? t('alignment_quota.minutes', { count: window.durationMinutes })
                 : t(`alignment_quota.${window.id}`)}
             </span>
-            <span>
-              {window.usedPercent === null
-                ? t('alignment_quota.unknown')
-                : t('alignment_quota.remaining', { percent: 100 - window.usedPercent })}
+            <span className={css.quotaMeta}>
+              <span className={css.quotaPercent}>
+                {window.usedPercent === null
+                  ? t('alignment_quota.unknown')
+                  : t('alignment_quota.remaining', { percent: 100 - window.usedPercent })}
+              </span>
             </span>
           </div>
           <QuotaProgressBar
@@ -155,7 +159,7 @@ export const META_CONFIG: QuotaConfig<MetaQuotaState, MetaQuotaData> = {
             mediumThreshold={30}
           />
           {window.resetAt && (
-            <div>
+            <div className={css.quotaReset}>
               {t('alignment_quota.resets')}: {new Date(window.resetAt * 1000).toLocaleString()}
             </div>
           )}
@@ -249,19 +253,23 @@ export const GOOGLE_ULTRA_CONFIG: QuotaConfig<GoogleUltraQuotaState, GoogleUltra
   renderQuotaItems: (quota, t, { styles: css, QuotaProgressBar }) => (
     <>
       {quota.groups.map((group) => (
-        <div key={group.id} className={css.quotaRow}>
+        <div key={group.id}>
           <div className={css.quotaMeta}>{group.label}</div>
           {group.buckets.map((bucket) => {
             const percent = Number((bucket.remainingFraction * 100).toFixed(2));
             return (
               <div key={bucket.id} className={css.quotaRow}>
                 <div className={css.quotaRowHeader}>
-                  <span>{t(bucket.label)}</span>
-                  <span>{t('alignment_quota.remaining', { percent })}</span>
+                  <span className={css.quotaModel}>{t(bucket.label)}</span>
+                  <span className={css.quotaMeta}>
+                    <span className={css.quotaPercent}>
+                      {t('alignment_quota.remaining', { percent })}
+                    </span>
+                  </span>
                 </div>
                 <QuotaProgressBar percent={percent} highThreshold={70} mediumThreshold={30} />
                 {bucket.resetTime && (
-                  <div>
+                  <div className={css.quotaReset}>
                     {t('alignment_quota.resets')}: {new Date(bucket.resetTime).toLocaleString()}
                   </div>
                 )}

@@ -957,9 +957,17 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  border: 1px solid transparent;
+  background-color: var(--badge-bg, var(--bg-tertiary));
+  color: var(--badge-text, var(--text-primary));
+  border: var(--badge-border, 1px solid transparent);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+:global([data-theme='aurora-nebula']) .typeBadge {
+  background-color: color-mix(in srgb, var(--badge-text, var(--primary-color)) 24%, var(--bg-tertiary));
+  color: color-mix(in srgb, var(--badge-text, var(--primary-color)) 22%, var(--text-primary));
+  border: 1px solid color-mix(in srgb, var(--badge-text, var(--border-color)) 36%, var(--border-color));
 }
 
 .stateBadge {
@@ -1004,7 +1012,8 @@
   font-size: 14px;
   font-weight: 700;
   color: var(--text-primary);
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
   line-height: 1.4;
   display: -webkit-box;
   overflow: hidden;

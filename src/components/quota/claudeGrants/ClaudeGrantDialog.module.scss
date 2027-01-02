@@ -3,11 +3,47 @@
   min-width: 0;
 }
 
+.intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.loadingState {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 14px;
+  border-radius: $radius-md;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.statusBanner {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: $radius-md;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.grantsLeft {
+  margin: 12px 0 0;
+}
+
 .summary {
   margin: 0 0 12px;
   overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.5;
+  color: var(--text-secondary);
 }
 
 .actions {
@@ -24,7 +60,9 @@
 
   legend {
     margin-bottom: 12px;
+    font-size: 13px;
     font-weight: 600;
+    color: var(--text-primary);
   }
 }
 
@@ -38,6 +76,7 @@
   border-radius: $radius-md;
   background: var(--bg-secondary);
   cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
 
   &:has(input:checked) {
     border-color: var(--primary-color);
@@ -52,12 +91,41 @@
   &[data-disabled='true'] {
     color: var(--text-tertiary);
     cursor: not-allowed;
+    opacity: 0.7;
   }
 
   input {
+    appearance: none;
+    -webkit-appearance: none;
     flex-shrink: 0;
-    accent-color: var(--primary-color);
-    margin-top: 4px;
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    border-radius: 50%;
+    border: 1.5px solid var(--border-control);
+    background: var(--bg-primary);
+    display: grid;
+    place-items: center;
+    cursor: inherit;
+    transition: border-color 150ms ease;
+
+    &::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary-color);
+      transform: scale(0);
+      transition: transform 150ms ease;
+    }
+
+    &:checked {
+      border-color: var(--primary-color);
+
+      &::before {
+        transform: scale(1);
+      }
+    }
   }
 }
 

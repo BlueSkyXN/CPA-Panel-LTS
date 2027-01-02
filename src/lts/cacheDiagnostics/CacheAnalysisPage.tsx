@@ -536,20 +536,20 @@ function CacheAnalysisWorkspace({ connection, connected }: { connection: string;
             )}
           </div>
           {showRecords && <>
-            {records.loading && <p role="status">{t('common.loading')}</p>}
-            {records.error && <p role="alert">{t(`cache_analysis.${records.error}`)}</p>}
+            {records.loading && <p role="status" className={styles.note}>{t('common.loading')}</p>}
+            {records.error && <p role="alert" className={styles.alert}>{t(`cache_analysis.${records.error}`)}</p>}
             {rows.length > 0 ? <CacheRecords rows={rows} onSelect={selectRow} /> :
-              !records.loading && !records.error && <p role="status">{t('cache_analysis.no_recent')}</p>}
+              !records.loading && !records.error && <p role="status" className={styles.note}>{t('cache_analysis.no_recent')}</p>}
             {records.page?.next_cursor && <Button type="button" size="sm" variant="secondary"
               loading={records.loadingMore} disabled={!!records.error} onClick={() => void records.loadMore()}>
               {t('cache_analysis.more_requests')}
             </Button>}
           </>}
           {hasSelectedTrace && mobileRows}
-          {(detail.loading || (lookupInDetail && records.loading)) && <p role="status">{t('common.loading')}</p>}
+          {(detail.loading || (lookupInDetail && records.loading)) && <p role="status" className={styles.note}>{t('common.loading')}</p>}
           {lookupInDetail && records.error && <p role="alert" className={styles.alert}>{t(`cache_analysis.${records.error}`)}</p>}
           {detail.error && (!linkedUsage || detail.error !== 'unavailable') && (
-            <p role="status">{t(`cache_diagnostics.${detail.error}`)}</p>
+            <p role="status" className={styles.note}>{t(`cache_diagnostics.${detail.error}`)}</p>
           )}
           {trace && (
             <>

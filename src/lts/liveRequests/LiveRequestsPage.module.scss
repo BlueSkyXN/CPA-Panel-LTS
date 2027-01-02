@@ -27,6 +27,14 @@
   font-weight: 600;
 }
 
+p.warning {
+  padding: 10px 14px;
+  border-radius: $radius-md;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  font-size: 13px;
+}
+
 .summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -34,8 +42,9 @@
   padding: 15px 18px;
   gap: 14px;
   margin: 0;
-  background: var(--bg-tertiary);
-  border-radius: 10px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: $radius-lg;
   dt {
     color: var(--text-secondary);
     font-size: 12px;
@@ -48,14 +57,17 @@
 }
 
 .empty {
-  padding: 32px 12px;
+  padding: 32px 16px;
   text-align: center;
   color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px dashed var(--border-color);
+  border-radius: $radius-lg;
 }
 
 .content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(205px, 23%);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 24%);
   align-items: start;
   gap: 20px;
 }
@@ -66,6 +78,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+}
+
+.accounts {
+  padding: 16px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow);
 }
 
 .accounts ul {
@@ -97,6 +117,7 @@
   gap: 2px;
   min-width: 0;
   code {
+    font-family: $font-mono;
     color: var(--text-secondary);
     font-size: 12px;
   }
@@ -117,10 +138,29 @@
     display: grid;
   }
   a {
-    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 26px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
     color: var(--text-primary);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 150ms ease, border-color 150ms ease;
+
+    &:hover {
+      background: var(--bg-tertiary);
+      border-color: var(--primary-color);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -130,7 +170,7 @@
     min-height: 44px;
   }
   .table td > a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
   }
 }

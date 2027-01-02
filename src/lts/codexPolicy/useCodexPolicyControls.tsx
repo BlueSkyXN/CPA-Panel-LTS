@@ -299,8 +299,8 @@ export function useCodexPolicyControls({
           if (isKnown(next)) apply(next);
         }}
       />
-      {!value && <p role="status">{t(`codex_outbound.${group}.default_hint`)}</p>}
-      {value && !isKnown(value) && <p role="alert">{t('codex_outbound.unknown_hint')}</p>}
+      {!value && <p role="status" className="hint">{t(`codex_outbound.${group}.default_hint`)}</p>}
+      {value && !isKnown(value) && <p role="alert" className="error-box">{t('codex_outbound.unknown_hint')}</p>}
     </div>
   );
   const codexOutboundThresholdError = getValidationMessage(
@@ -363,9 +363,9 @@ export function useCodexPolicyControls({
           }}
         />
         {values.codexZcodeContextUsage && !isZcodeContextUsageMode(values.codexZcodeContextUsage) && (
-          <p role="alert">{t('codex_zcode_context_usage.unknown_hint')}</p>
+          <p role="alert" className="error-box">{t('codex_zcode_context_usage.unknown_hint')}</p>
         )}
-        <p>{t('codex_zcode_context_usage.count_hint')}</p>
+        <p className="hint">{t('codex_zcode_context_usage.count_hint')}</p>
       </div>
     ),
     codexOutboundTransport: outboundChoice(
@@ -423,15 +423,15 @@ export function useCodexPolicyControls({
           }}
         />
         {!values.codexCacheAffinityStrategy && (
-          <p role="status">{t('codex_cache_affinity.default_hint')}</p>
+          <p role="status" className="hint">{t('codex_cache_affinity.default_hint')}</p>
         )}
         {values.codexCacheAffinityStrategy && !isCodexCacheAffinityStrategy(values.codexCacheAffinityStrategy) && (
-          <p role="alert">{t('codex_cache_affinity.unknown_hint')}</p>
+          <p role="alert" className="error-box">{t('codex_cache_affinity.unknown_hint')}</p>
         )}
         {values.codexCacheAffinityStrategy === 'legacy' && (
-          <p>{t('codex_cache_affinity.troubleshooting_hint')}</p>
+          <p className="hint">{t('codex_cache_affinity.troubleshooting_hint')}</p>
         )}
-        <p>{t('codex_cache_affinity.availability_hint')}</p>
+        <p className="hint">{t('codex_cache_affinity.availability_hint')}</p>
       </div>
     ),
     codexAbnormalReasoningRetryStreamBuffer: (
