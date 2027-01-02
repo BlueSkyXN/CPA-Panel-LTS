@@ -206,7 +206,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
             </dd>
           </dl>
           <ReserveDecisions events={trace.events} />
-          {(otherEvents.length > 0 || !trace.events.length) && <details>
+          {(otherEvents.length > 0 || !trace.events.length) && <details className={styles.disclosure}>
             <summary>{t(key('decisions'))}</summary>
             {otherEvents.length ? (
               <ol className={styles.events}>
@@ -257,7 +257,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
                 ))}
               </ol>
             ) : (
-              <p>{t(key('no_decisions'))}</p>
+              <p className={styles.muted}>{t(key('no_decisions'))}</p>
             )}
           </details>}
           {trace.attempts.map((attempt) => {
@@ -343,7 +343,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
                     )}
                   </dd>
                 </dl>
-                <details>
+                <details className={styles.subDisclosure}>
                   <summary>{t(key('outbound_fields'))}</summary>
                   {attempt.request.known ? (
                     <dl className={styles.facts}>
@@ -357,20 +357,21 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
                       ))}
                     </dl>
                   ) : (
-                    <p>
+                    <p className={styles.muted}>
                       {t(key('not_observed'))} · {attempt.request.reason}
                     </p>
                   )}
                 </details>
-                {attempt.response_truncated && <p>{t(key('truncated'))}</p>}
+                {attempt.response_truncated && <p className={styles.muted}>{t(key('truncated'))}</p>}
               </details>
             );
           })}
           <div className={styles.actions}>
             <label htmlFor={inputId}>
-              {t(key('local_baseline'))}
+              <span>{t(key('local_baseline'))}</span>
               <input
                 id={inputId}
+                className="input"
                 value={baselineId}
                 onChange={(e) => setBaselineId(e.target.value)}
                 maxLength={64}
@@ -385,7 +386,7 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
             </Button>
           </div>
           {compareState && (
-            <p role="status">
+            <p role="status" className={styles.statusBanner}>
               {compareState === 'ready' ? (
                 comparison?.length ? (
                   <code>{comparison.join(', ')}</code>
@@ -398,19 +399,21 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
             </p>
           )}
           <p className={styles.muted}>{t(key('local_only'))}</p>
-          <Button
-            variant="secondary"
-            disabled={!trace.session_hash || !trace.attempts.length || snapshotState === 'loading'}
-            onClick={() => void querySession()}
-          >
-            {t(key('query_session'))}
-          </Button>
+          <div className={styles.sessionBar}>
+            <Button
+              variant="secondary"
+              disabled={!trace.session_hash || !trace.attempts.length || snapshotState === 'loading'}
+              onClick={() => void querySession()}
+            >
+              {t(key('query_session'))}
+            </Button>
+          </div>
           {snapshotState && snapshotState !== 'ready' && (
-            <p role="status">{t(key(snapshotState))}</p>
+            <p role="status" className={styles.statusBanner}>{t(key(snapshotState))}</p>
           )}
           {snapshot && (
-            <div>
-              <p>
+            <div className={styles.snapshot}>
+              <p className={styles.snapshotHeader}>
                 {t(key(`binding_${snapshot.status}`), { defaultValue: snapshot.status })} ·{' '}
                 {snapshot.at}
               </p>
@@ -431,9 +434,9 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
                 ))}
               </ul>
               {snapshot.oauth && (
-                <details>
+                <details className={styles.subDisclosure}>
                   <summary>{t(key('oauth_snapshot'))}</summary>
-                  <p>
+                  <p className={styles.snapshotHeader}>
                     {t(key(`oauth_${snapshot.oauth.status}`), {
                       defaultValue: snapshot.oauth.status,
                     })}{' '}
@@ -454,10 +457,10 @@ function CacheDiagnosticsContent({ diagnosticId, instanceId, requestId, observat
                       </li>
                     ))}
                   </ul>
-                  {snapshot.oauth.truncated && <p>{t(key('truncated'))}</p>}
+                  {snapshot.oauth.truncated && <p className={styles.muted}>{t(key('truncated'))}</p>}
                 </details>
               )}
-              {snapshot.truncated && <p>{t(key('truncated'))}</p>}
+              {snapshot.truncated && <p className={styles.muted}>{t(key('truncated'))}</p>}
             </div>
           )}
         </>

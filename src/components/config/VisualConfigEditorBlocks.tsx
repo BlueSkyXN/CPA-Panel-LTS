@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
+import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { useNotificationStore } from '@/stores';
 import styles from './VisualConfigEditor.module.scss';
 import { copyToClipboard } from '@/utils/clipboard';
@@ -546,15 +547,14 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
               <span>{t('config_management.visual.sections.system.store_auth_apply_to')}</span>
               <div className={styles.storeAuthCheckboxes}>
                 {PLUGIN_STORE_AUTH_APPLY_TO_OPTIONS.map((option) => (
-                  <label key={option.value} className={styles.storeAuthCheckbox}>
-                    <input
-                      type="checkbox"
-                      checked={rule.applyTo.includes(option.value)}
-                      disabled={disabled}
-                      onChange={() => toggleApplyTo(rule, option.value)}
-                    />
-                    <span>{t(option.labelKey)}</span>
-                  </label>
+                  <SelectionCheckbox
+                    key={option.value}
+                    className={styles.storeAuthCheckbox}
+                    checked={rule.applyTo.includes(option.value)}
+                    disabled={disabled}
+                    label={t(option.labelKey)}
+                    onChange={() => toggleApplyTo(rule, option.value)}
+                  />
                 ))}
               </div>
               <small>
@@ -632,15 +632,13 @@ export const PluginStoreAuthEditor = memo(function PluginStoreAuthEditor({
               </div>
             ) : null}
 
-            <label className={styles.storeAuthCheckbox}>
-              <input
-                type="checkbox"
-                checked={rule.allowInsecure}
-                disabled={disabled}
-                onChange={(event) => updateRule(rule.id, { allowInsecure: event.target.checked })}
-              />
-              <span>{t('config_management.visual.sections.system.store_auth_allow_insecure')}</span>
-            </label>
+            <SelectionCheckbox
+              className={styles.storeAuthCheckbox}
+              checked={rule.allowInsecure}
+              disabled={disabled}
+              label={t('config_management.visual.sections.system.store_auth_allow_insecure')}
+              onChange={(checked) => updateRule(rule.id, { allowInsecure: checked })}
+            />
           </RuleDisclosure>
         );
       })}

@@ -441,6 +441,16 @@ textarea {
   }
 }
 
+.modal-floating-actions {
+  position: absolute;
+  top: 12px;
+  right: 52px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+
 .modal-close-floating {
   position: absolute;
   top: 12px;
@@ -489,8 +499,12 @@ textarea {
 .modal-header {
   display: flex;
   align-items: center;
-  padding: $spacing-md $spacing-lg;
+  padding: $spacing-md 56px $spacing-md $spacing-lg;
   border-bottom: 1px solid var(--border-color);
+
+  .modal:has(> .modal-floating-actions) > & {
+    padding-right: 104px;
+  }
 
   .modal-title {
     font-weight: 700;

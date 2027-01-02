@@ -81,7 +81,9 @@ export function PluginReadinessSheet({ plugin, onClose }: Props) {
       }
     >
       <div className={styles.content}>
-        <label htmlFor="plugin-readiness-account">{t('plugin_management.readiness_account')}</label>
+        <label className={styles.fieldLabel} htmlFor="plugin-readiness-account">
+          {t('plugin_management.readiness_account')}
+        </label>
         <Select
           id="plugin-readiness-account"
           value={authIndex}
@@ -99,33 +101,52 @@ export function PluginReadinessSheet({ plugin, onClose }: Props) {
           }}
         />
         {!loadingAccounts && accounts.length === 0 ? (
-          <p>{t('plugin_management.readiness_no_accounts')}</p>
+          <p className="hint">{t('plugin_management.readiness_no_accounts')}</p>
         ) : null}
         {error ? (
-          <p className={styles.error} role="alert">
+          <p className="error-box" role="alert">
             {error}
           </p>
         ) : null}
         {result ? (
-          <section aria-live="polite">
-            <h3>
-              {t(
-                result.ready
-                  ? 'plugin_management.readiness_ready'
-                  : 'plugin_management.readiness_not_ready'
-              )}
-            </h3>
+          <section className={styles.resultCard} aria-live="polite">
+            <div className={styles.resultHeader}>
+              <h3>
+                {t(
+                  result.ready
+                    ? 'plugin_management.readiness_ready'
+                    : 'plugin_management.readiness_not_ready'
+                )}
+              </h3>
+              <span className={`status-badge ${result.ready ? 'success' : 'error'}`}>
+                {t(
+                  result.ready
+                    ? 'plugin_management.readiness_ready'
+                    : 'plugin_management.readiness_not_ready'
+                )}
+              </span>
+            </div>
             <ul className={styles.checks}>
-              {result.checks.map((check) => (
-                <li key={check.level}>
-                  <div className={styles.checkTitle}>
-                    <strong>{t(`plugin_management.readiness_level_${check.level}`)}</strong>
-                    <span>{t(`plugin_management.readiness_state_${check.state}`)}</span>
-                  </div>
-                  {check.version ? <small>{check.version}</small> : null}
-                  {check.message ? <p>{check.message}</p> : null}
-                </li>
-              ))}
+              {result.checks.map((check) => {
+                const stateTone =
+                  check.state === 'ok' || check.state === 'ready' || check.state === 'passed'
+                    ? 'success'
+                    : check.state === 'failed' || check.state === 'error'
+                      ? 'error'
+                      : 'muted';
+                return (
+                  <li key={check.level}>
+                    <div className={styles.checkTitle}>
+                      <strong>{t(`plugin_management.readiness_level_${check.level}`)}</strong>
+                      <span className={`status-badge ${stateTone}`}>
+                        {t(`plugin_management.readiness_state_${check.state}`)}
+                      </span>
+                    </div>
+                    {check.version ? <small className={styles.version}>{check.version}</small> : null}
+                    {check.message ? <p className={styles.message}>{check.message}</p> : null}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}

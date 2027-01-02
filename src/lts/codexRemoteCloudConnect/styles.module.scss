@@ -63,11 +63,11 @@
 }
 
 .codexRemoteCloudConnectEnvironmentHeaderRefresh:global(.btn.btn-sm) {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: $radius-full;
 }
 
 .codexRemoteCloudConnectEnvironmentLoading {
@@ -652,6 +652,47 @@
   display: flex;
   flex-direction: column;
   gap: $spacing-md;
+
+  > p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+
+    @media (max-width: 520px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    div {
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid color-mix(in srgb, var(--border-color) 64%, transparent);
+      border-radius: 9px;
+      background: color-mix(in srgb, var(--bg-secondary) 64%, transparent);
+    }
+
+    dt {
+      margin: 0 0 3px;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+  }
 }
 
 .codexRemoteCloudConnectEnvironmentDeleteActiveWarning {
@@ -672,7 +713,26 @@
   > span {
     color: var(--text-tertiary);
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 700;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.4;
   }
 }
 

@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
+import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import {
   IconAlertTriangle,
   IconDownload,
@@ -287,7 +288,27 @@ function PluginInstallOptionsModal({
   };
 
   return (
-    <Modal open={Boolean(entry)} onClose={handleClose} title={title} closeDisabled={installing}>
+    <Modal
+      open={Boolean(entry)}
+      onClose={handleClose}
+      title={title}
+      closeDisabled={installing}
+      footer={
+        <>
+          <Button variant="ghost" onClick={handleClose} disabled={installing}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant={isOfficialPlugin(entry) ? 'primary' : 'danger'}
+            onClick={onConfirm}
+            disabled={confirmDisabled}
+            loading={installing}
+          >
+            {isUpdate ? t('plugin_store.update') : t('plugin_store.install')}
+          </Button>
+        </>
+      }
+    >
       <div className={styles.installOptions}>
         <p className={styles.installMessage}>{message}</p>
         <div className={styles.installVersionField}>
@@ -393,15 +414,13 @@ function PluginInstallOptionsModal({
                 ariaLabel={t('plugin_store.install_version_release_select')}
               />
               {hasPrereleaseVersions ? (
-                <label className={styles.installVersionCheckbox}>
-                  <input
-                    type="checkbox"
-                    checked={showPrerelease}
-                    onChange={(event) => setShowPrerelease(event.target.checked)}
-                    disabled={installing}
-                  />
-                  <span>{t('plugin_store.install_version_show_prerelease')}</span>
-                </label>
+                <SelectionCheckbox
+                  className={styles.installVersionCheckbox}
+                  checked={showPrerelease}
+                  onChange={setShowPrerelease}
+                  disabled={installing}
+                  label={t('plugin_store.install_version_show_prerelease')}
+                />
               ) : null}
             </div>
           ) : null}
@@ -445,19 +464,6 @@ function PluginInstallOptionsModal({
               <IconExternalLink size={12} />
             </a>
           ) : null}
-        </div>
-        <div className={styles.installDialogActions}>
-          <Button variant="ghost" onClick={handleClose} disabled={installing}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant={isOfficialPlugin(entry) ? 'primary' : 'danger'}
-            onClick={onConfirm}
-            disabled={confirmDisabled}
-            loading={installing}
-          >
-            {isUpdate ? t('plugin_store.update') : t('plugin_store.install')}
-          </Button>
         </div>
       </div>
     </Modal>

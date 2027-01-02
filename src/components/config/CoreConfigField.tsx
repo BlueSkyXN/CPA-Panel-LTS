@@ -1,8 +1,9 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Select } from '@/components/ui/Select';
+import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { Button } from '@/components/ui/Button';
-import { IconPlus, IconTrash2 } from '@/components/ui/icons';
+import { IconChevronDown, IconPlus, IconTrash2 } from '@/components/ui/icons';
 import {
   CORE_FIELDS,
   DESKTOP_TOOLS,
@@ -85,19 +86,25 @@ export function CoreConfigField({
       const selected = listLines(value);
       return (
         <details className={styles.tools} open={error ? true : undefined}>
-          <summary>{t('core_config.tools', { count: selected.length })}</summary>
-          <div
-            className={styles.checks}
-            role="group"
-            aria-labelledby={id + '-label'}
-            aria-describedby={describedBy}
-          >
-            {DESKTOP_TOOLS.map((item) => (
-              <label key={item}>
-                <input
-                  type="checkbox"
+          <summary className={styles.toolsSummary}>
+            <span>{t('core_config.tools', { count: selected.length })}</span>
+            <IconChevronDown size={16} className={styles.toolsChevron} aria-hidden="true" />
+          </summary>
+          <div className={styles.toolsBody}>
+            <div
+              className={styles.checks}
+              role="group"
+              aria-labelledby={id + '-label'}
+              aria-describedby={describedBy}
+            >
+              {DESKTOP_TOOLS.map((item) => (
+                <SelectionCheckbox
+                  key={item}
+                  className={styles.toolCheck}
+                  labelClassName={styles.toolCheckLabel}
                   disabled={disabled}
                   checked={selected.includes(item)}
+                  label={item}
                   onChange={() =>
                     set(
                       DESKTOP_TOOLS.filter((tool) =>
@@ -106,19 +113,20 @@ export function CoreConfigField({
                     )
                   }
                 />
-                {item}
-              </label>
-            ))}
+              ))}
+            </div>
+            <div className={styles.toolsFooter}>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={disabled || !value}
+                onClick={() => set('')}
+              >
+                {inherit}
+              </Button>
+            </div>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={disabled || !value}
-            onClick={() => set('')}
-          >
-            {inherit}
-          </Button>
         </details>
       );
     }
@@ -132,22 +140,19 @@ export function CoreConfigField({
           aria-describedby={describedBy}
         >
           {['usage-limit', 'capacity'].map((item) => (
-            <label key={item}>
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={selected.includes(item)}
-                onChange={(event) =>
-                  set(
-                    (event.target.checked
-                      ? [...selected, item]
-                      : selected.filter((v) => v !== item)
-                    ).join('\n')
-                  )
-                }
-              />
-              {t(`core_config.${item}`)}
-            </label>
+            <SelectionCheckbox
+              key={item}
+              className={styles.triggerCheck}
+              labelClassName={styles.triggerCheckLabel}
+              disabled={disabled}
+              checked={selected.includes(item)}
+              label={t(`core_config.${item}`)}
+              onChange={(checked) =>
+                set(
+                  (checked ? [...selected, item] : selected.filter((v) => v !== item)).join('\n')
+                )
+              }
+            />
           ))}
         </div>
       );

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IconFilterAll } from '@/components/ui/icons';
+import { IconFilterAll, IconPlug } from '@/components/ui/icons';
 import { getTypeLabel } from '@/features/authFiles/constants';
 import { ProviderIcon } from '@/features/authFiles/components/ProviderIcon';
 import styles from './ProviderTabs.module.scss';
@@ -51,6 +51,10 @@ export function ProviderTabs({ types, counts, active, onChange }: ProviderTabsPr
             {type === 'all' ? (
               <span className={`${styles.tabIconWrap} ${styles.tabAllIconWrap}`}>
                 <IconFilterAll className={styles.tabGlyph} size={16} />
+              </span>
+            ) : type === 'plugin' ? (
+              <span className={`${styles.tabIconWrap} ${styles.tabAllIconWrap}`}>
+                <IconPlug className={styles.tabGlyph} size={15} />
               </span>
             ) : (
               <ProviderIcon provider={type} size="nav" className={styles.tabIconWrap} />

@@ -25,6 +25,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { IconChevronDown, IconSettings, IconSlidersHorizontal } from '@/components/ui/icons';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { SelectionCheckbox } from '@/components/ui/SelectionCheckbox';
 import { Sheet } from '@/components/ui/Sheet';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -3063,23 +3064,16 @@ export function RequestEventsDetailsCard({
                   (column.id !== 'averageTps' || hasAverageTpsData)
               )
               .map((column) => {
-                const checkboxId = `${columnSettingsId}-${column.id}`;
                 const checked = columnVisibility[column.id];
                 return (
-                  <label
+                  <SelectionCheckbox
                     key={column.id}
-                    htmlFor={checkboxId}
                     className={styles.requestEventsColumnToggle}
-                  >
-                    <input
-                      id={checkboxId}
-                      type="checkbox"
-                      checked={checked}
-                      disabled={checked && column.id !== 'latency' && stableVisibleColumnCount === 1}
-                      onChange={() => handleToggleColumn(column.id)}
-                    />
-                    <span>{column.label}</span>
-                  </label>
+                    checked={checked}
+                    disabled={checked && column.id !== 'latency' && stableVisibleColumnCount === 1}
+                    label={column.label}
+                    onChange={() => handleToggleColumn(column.id)}
+                  />
                 );
               })}
           </div>

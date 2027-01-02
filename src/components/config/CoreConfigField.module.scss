@@ -6,6 +6,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .field > code {
+  font-family: $font-mono;
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-secondary);
@@ -62,12 +63,12 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.checks label {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  min-height: 36px;
-  cursor: pointer;
+.triggerCheck {
+  min-height: 34px;
+}
+.triggerCheckLabel {
+  font-size: 13px;
+  font-weight: 500;
 }
 .mapping {
   display: grid;
@@ -97,19 +98,76 @@
 
 .tools {
   border: 1px solid var(--border-color);
-  border-radius: 10px;
-  padding: 10px 12px;
-  summary {
-    font-size: 13px;
-    cursor: pointer;
+  border-radius: $radius-md;
+  background: var(--bg-primary);
+  overflow: hidden;
+}
+
+.toolsSummary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  user-select: none;
+
+  &::-webkit-details-marker {
+    display: none;
   }
-  .checks {
-    margin-top: 8px;
-    gap: 4px 16px;
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent-bg) 35%, transparent);
   }
-  label {
-    flex: 1 1 185px;
-    font-size: 12px;
-    overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
   }
+}
+
+.toolsChevron {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  transition: transform var(--dur-hover, 200ms) var(--ease-out-strong, ease-out);
+
+  .tools[open] & {
+    transform: rotate(180deg);
+  }
+}
+
+.toolsBody {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-secondary) 45%, transparent);
+}
+
+.tools .checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 8px 16px;
+}
+
+.toolCheck {
+  min-height: 32px;
+}
+
+.toolCheckLabel {
+  font-family: $font-mono;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.toolsFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
 }

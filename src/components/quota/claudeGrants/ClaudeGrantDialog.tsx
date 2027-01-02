@@ -2,6 +2,7 @@ import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { useAuthStore, useQuotaStore } from '@/stores';
 import {
   resetGrantHasNoUsage,
@@ -27,7 +28,7 @@ function ClaudeResetGrantChoices({ grants, selected, canRedeemGrant, onSelect }:
   return (
     <fieldset className={styles.choices}>
       <legend>{t('claude_reset.choose_grant')}</legend>
-      {grants.length === 0 && <p>{t('claude_reset.no_grants')}</p>}
+      {grants.length === 0 && <p className="hint">{t('claude_reset.no_grants')}</p>}
       {grants.map((grant) => {
         const expiry = parseIsoToMs(grant.endsAt);
         const available = canRedeemGrant(grant.id);
@@ -91,17 +92,15 @@ export function ClaudeGrantDialog({ file, onClose }: { file: AuthFileItem; onClo
       onClose={onClose}
       closeDisabled={grants.busy}
       footer={
-        <>
-          <div className={styles.summaryWrap}>
-            {selectedGrant && (
-              <p className={styles.summary} aria-live="polite">
-                {t('claude_reset.selected_grant', {
-                  kind: t(`claude_reset.kind_${resetGrantKind(selectedGrant)}`),
-                  label: selectedGrant.label || selectedGrant.id,
-                })}
-              </p>
-            )}
-          </div>
+        <div className={styles.footer}>
+          {selectedGrant && (
+            <p className={styles.summary} aria-live="polite">
+              {t('claude_reset.selected_grant', {
+                kind: t(`claude_reset.kind_${resetGrantKind(selectedGrant)}`),
+                label: selectedGrant.label || selectedGrant.id,
+              })}
+            </p>
+          )}
           <div className={styles.actions}>
             <Button
               variant="secondary"
@@ -132,18 +131,19 @@ export function ClaudeGrantDialog({ file, onClose }: { file: AuthFileItem; onClo
               {t(`claude_reset.${grants.buttonLabel}`)}
             </Button>
           </div>
-        </>
+        </div>
       }
     >
-      <p>
+      <p className={styles.intro}>
         {t(grants.pendingGrantId ? 'claude_reset.retry_confirm' : 'claude_reset.confirm_text', {
           name: file.name,
         })}
       </p>
       {grants.loading ? (
-        <p role="status" aria-busy="true">
-          {t('common.loading')}
-        </p>
+        <div className={styles.loadingState} role="status" aria-busy="true">
+          <LoadingSpinner size={16} />
+          <span>{t('common.loading')}</span>
+        </div>
       ) : (
         <ClaudeResetGrantChoices
           grants={grants.grants}
@@ -152,8 +152,18 @@ export function ClaudeGrantDialog({ file, onClose }: { file: AuthFileItem; onClo
           onSelect={setSelected}
         />
       )}
-      {grants.message && <p role="status">{t(`claude_reset.${grants.message}`)}</p>}
-      {grants.count !== null && <p>{t('alignment_quota.grants_left', { count: grants.count })}</p>}
+      {grants.message && (
+        <p className={styles.statusBanner} role="status">
+          {t(`claude_reset.${grants.message}`)}
+        </p>
+      )}
+      {grants.count !== null && (
+        <p className={styles.grantsLeft}>
+          <span className="status-badge muted">
+            {t('alignment_quota.grants_left', { count: grants.count })}
+          </span>
+        </p>
+      )}
     </Modal>
   );
 }
