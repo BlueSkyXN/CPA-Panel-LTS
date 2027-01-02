@@ -36,9 +36,11 @@ export function FlowDashboardPage() {
         </div>}
       </AnalyticsPageHeader>
       {support.state === 'loading' ? (
-        <LoadingSpinner />
+        <div className={styles.loadingState}>
+          <LoadingSpinner />
+        </div>
       ) : support.state !== 'ready' ? (
-        <div role="alert">
+        <div className={`error-box ${styles.alertCard}`} role="alert">
           <p>{t(`flow_control.${support.state}`)}</p>
           <Button variant="secondary" onClick={refresh}>
             {t('flow_control.refresh')}

@@ -110,94 +110,100 @@ export function FlowControlFieldsView({
 
   return (
     <section className={styles.card} aria-labelledby={`${id}-title`} data-testid="flow-control-settings">
-      <div className={styles.heading} id="config-field-flowControlEnabled" data-config-field="flowControlEnabled" tabIndex={-1}>
-        <div className={styles.titleRow}>
-          <h3 id={`${id}-title`}>{t('analytics.basic_settings')}</h3>
-          {/* The chip reports the applied runtime policy, never the draft switch. */}
-          {data && (
-            <span
-              className={styles.statePill}
-              data-state={data['configuration-error'] ? 'error' : data.state.enabled ? 'on' : 'off'}
-            >
-              {t(
-                data['configuration-error']
-                  ? 'flow_control.applied_failed'
-                  : data.state.enabled
-                    ? 'flow_control.applied_on'
-                    : 'flow_control.applied_off'
-              )}
-            </span>
-          )}
+      <div className={styles.sectionCard}>
+        <div className={styles.heading} id="config-field-flowControlEnabled" data-config-field="flowControlEnabled" tabIndex={-1}>
+          <div className={styles.titleRow}>
+            <h3 id={`${id}-title`}>{t('analytics.basic_settings')}</h3>
+            {/* The chip reports the applied runtime policy, never the draft switch. */}
+            {data && (
+              <span
+                className={styles.statePill}
+                data-state={data['configuration-error'] ? 'error' : data.state.enabled ? 'on' : 'off'}
+              >
+                {t(
+                  data['configuration-error']
+                    ? 'flow_control.applied_failed'
+                    : data.state.enabled
+                      ? 'flow_control.applied_on'
+                      : 'flow_control.applied_off'
+                )}
+              </span>
+            )}
+          </div>
+          <ToggleSwitch
+            checked={values.flowControlEnabled} disabled={!supported}
+            label={t('flow_control.enabled')} ariaLabel={t('flow_control.enabled')}
+            onChange={flowControlEnabled => onChange({ flowControlEnabled })}
+          />
         </div>
-        <ToggleSwitch
-          checked={values.flowControlEnabled} disabled={!supported}
-          label={t('flow_control.enabled')} ariaLabel={t('flow_control.enabled')}
-          onChange={flowControlEnabled => onChange({ flowControlEnabled })}
-        />
-      </div>
-      <p className={styles.hint}>{t('flow_control.v3_description')}</p>
-      <p className={styles.hint}>{t('flow_control.admission_switch_hint')}</p>
-      {support.state !== 'ready' && <p role="status">{t(`flow_control.${support.state}`)}</p>}
-      {data && data['schema-version'] < 3 && <p className={styles.notice}>{t('flow_control.v3_required')}</p>}
-      {data && !data.supported && <p className={styles.notice}>{t('flow_control.home_unsupported')}</p>}
-      {data?.['configuration-error'] && (
-        <div className="error-box" role="alert">
-          <strong>{t('flow_control.runtime_error')}</strong>
-          {failure && <p>{failure.message}{failure.rule ? ` (${failure.rule})` : ''}</p>}
-          {failure?.['rejected-at'] && <small>{failure['rejected-at']}</small>}
+        <p className={styles.hint}>{t('flow_control.v3_description')}</p>
+        <p className={styles.hint}>{t('flow_control.admission_switch_hint')}</p>
+        {support.state !== 'ready' && <p className={styles.notice} role="status">{t(`flow_control.${support.state}`)}</p>}
+        {data && data['schema-version'] < 3 && <p className={styles.notice}>{t('flow_control.v3_required')}</p>}
+        {data && !data.supported && <p className={styles.notice}>{t('flow_control.home_unsupported')}</p>}
+        {data?.['configuration-error'] && (
+          <div className="error-box" role="alert">
+            <strong>{t('flow_control.runtime_error')}</strong>
+            {failure && <p>{failure.message}{failure.rule ? ` (${failure.rule})` : ''}</p>}
+            {failure?.['rejected-at'] && <small>{failure['rejected-at']}</small>}
+          </div>
+        )}
+        <div className={styles.table}>
+          <table aria-label={t('flow_control.switch_status')}>
+            <thead>
+              <tr><th>{t('flow_control.switch_status')}</th><th>{t('flow_control.v3_draft')}</th><th>{t('analytics.configured_policy')}</th><th>{t('flow_control.v3_running')}</th></tr>
+            </thead>
+            <tbody>
+              {switchRows.map(row => (
+                <tr key={row.label}>
+                  <th>{t(`flow_control.${row.label}`)}</th>
+                  <td>{statePill(row.draft)}</td>
+                  <td>{statePill(row.configured)}</td>
+                  <td>{statePill(row.applied)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
-      <div>
-      <div className={styles.table}>
-        <table aria-label={t('flow_control.switch_status')}>
-          <thead>
-            <tr><th>{t('flow_control.switch_status')}</th><th>{t('flow_control.v3_draft')}</th><th>{t('analytics.configured_policy')}</th><th>{t('flow_control.v3_running')}</th></tr>
-          </thead>
-          <tbody>
-            {switchRows.map(row => (
-              <tr key={row.label}>
-                <th>{t(`flow_control.${row.label}`)}</th>
-                <td>{statePill(row.draft)}</td>
-                <td>{statePill(row.configured)}</td>
-                <td>{statePill(row.applied)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className={styles.hint}>{t('flow_control.save_apply_hint')}</p>
-      <Button type="button" variant="secondary" onClick={onRefresh}>{t('flow_control.refresh')}</Button>
+        <p className={styles.hint}>{t('flow_control.save_apply_hint')}</p>
+        <div className={styles.actions}>
+          <Button type="button" variant="secondary" onClick={onRefresh}>{t('flow_control.refresh')}</Button>
+        </div>
       </div>
 
       {legacy && (
-        <section id="config-field-flowControlRulesText" data-config-field="flowControlRulesText" tabIndex={-1} className={styles.notice} aria-label={t('flow_control.v3_migration')}>
+        <section id="config-field-flowControlRulesText" data-config-field="flowControlRulesText" tabIndex={-1} className={styles.sectionCard} aria-label={t('flow_control.v3_migration')}>
           <h4>{t('flow_control.v3_migration')}</h4>
-          <p>{t('flow_control.v3_migration_hint')}</p>
-          <Button
-            type="button" variant="secondary" disabled={!supported || migrationBusy}
-            onClick={() => { void previewMigration(); }}
-          >
-            {t('flow_control.v3_migration_preview')}
-          </Button>
-          {migrationError && <p role="alert">{t('flow_control.v3_migration_error')}</p>}
+          <p className={styles.hint}>{t('flow_control.v3_migration_hint')}</p>
+          <div className={styles.actions}>
+            <Button
+              type="button" variant="secondary" disabled={!supported || migrationBusy}
+              onClick={() => { void previewMigration(); }}
+            >
+              {t('flow_control.v3_migration_preview')}
+            </Button>
+          </div>
+          {migrationError && <p className="error-box" role="alert">{t('flow_control.v3_migration_error')}</p>}
           {migration && migration.source === source && (
             <>
               {migration.issues.map((value, index) => (
-                <p key={index} role="status">{value.rule ? `${value.rule}: ` : ''}{value.reason}</p>
+                <p key={index} className={styles.notice} role="status">{value.rule ? `${value.rule}: ` : ''}{value.reason}</p>
               ))}
               {migration.ready && (
                 <>
-                  <p>{t('flow_control.v3_migration_ready')}</p>
-                  <label>
+                  <p className={styles.hint}>{t('flow_control.v3_migration_ready')}</p>
+                  <label className={styles.migrationAck}>
                     <input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />
-                    {t('flow_control.v3_migration_ack')}
+                    <span>{t('flow_control.v3_migration_ack')}</span>
                   </label>
-                  <Button
-                    type="button" variant="secondary" disabled={!ack || !rules || !supported}
-                    onClick={applyMigrationDraft}
-                  >
-                    {t('flow_control.v3_apply_draft')}
-                  </Button>
+                  <div className={styles.actions}>
+                    <Button
+                      type="button" variant="secondary" disabled={!ack || !rules || !supported}
+                      onClick={applyMigrationDraft}
+                    >
+                      {t('flow_control.v3_apply_draft')}
+                    </Button>
+                  </div>
                 </>
               )}
             </>
@@ -213,60 +219,62 @@ export function FlowControlFieldsView({
       )}
       {!legacy && (
         <>
-          <div id="config-field-flowControlRulesText" data-config-field="flowControlRulesText" tabIndex={-1}>
           <RuleInspector values={values} data={data} />
-          <h4>{t('analytics.rules_section')}</h4>
-          <p className={styles.notice}>{t('flow_control.v3_rule_hint')}</p>
-          {!rules && <p className="error-box">{t('flow_control.invalid_rules')}</p>}
-          {values.flowControlEnabled && rules?.length === 0 && (
-            <p className={styles.notice}>{t('flow_control.empty_active_policy')}</p>
-          )}
-          {issues.length > 0 && (
-            <div className="error-box" role="alert">
-              {issues.slice(0, 8).map((issue, index) => (
-                <div key={index}>{issue.rule ? `${issue.rule}: ` : ''}{t(`flow_control.${issue.code}`)}</div>
-              ))}
+          <div id="config-field-flowControlRulesText" data-config-field="flowControlRulesText" tabIndex={-1} className={styles.sectionCard}>
+            <h4>{t('analytics.rules_section')}</h4>
+            <p className={styles.notice}>{t('flow_control.v3_rule_hint')}</p>
+            {!rules && <p className="error-box">{t('flow_control.invalid_rules')}</p>}
+            {values.flowControlEnabled && rules?.length === 0 && (
+              <p className={styles.notice}>{t('flow_control.empty_active_policy')}</p>
+            )}
+            {issues.length > 0 && (
+              <div className="error-box" role="alert">
+                {issues.slice(0, 8).map((issue, index) => (
+                  <div key={index}>{issue.rule ? `${issue.rule}: ` : ''}{t(`flow_control.${issue.code}`)}</div>
+                ))}
+              </div>
+            )}
+            {data && rules?.map((rule, index) => (
+              <RuleDisclosure key={ruleIdentity.rows[index].key} label={rule.label || t('config_management.editor.rule_title', {index:index + 1})}
+                defaultOpen={index === 0 || ruleIdentity.rows[index].isNew} hasErrors={issues.some(issue=>issue.rule === index + 1)}>
+              <FlowRuleEditor
+                rule={rule} index={index} data={data} disabled={!editable}
+                onChange={value => {
+                  ruleIdentity.rename(index, value.id);
+                  changeRules(rules.map((old, position) => position === index ? value : old));
+                }}
+                onRemove={() => {
+                  ruleIdentity.remove(index);
+                  changeRules(rules.filter((_, position) => position !== index));
+                }}
+              />
+              </RuleDisclosure>
+            ))}
+            <div className={styles.actions}>
+              <Button
+                type="button" variant="secondary" disabled={!editable || !rules || rules.length >= 128}
+                onClick={() => rules && changeRules([...rules, nextRule(rules)])}
+              >
+                {t('flow_control.add_rule')}
+              </Button>
             </div>
-          )}
-          {data && rules?.map((rule, index) => (
-            <RuleDisclosure key={ruleIdentity.rows[index].key} label={rule.label || t('config_management.editor.rule_title', {index:index + 1})}
-              defaultOpen={index === 0 || ruleIdentity.rows[index].isNew} hasErrors={issues.some(issue=>issue.rule === index + 1)}>
-            <FlowRuleEditor
-              rule={rule} index={index} data={data} disabled={!editable}
-              onChange={value => {
-                ruleIdentity.rename(index, value.id);
-                changeRules(rules.map((old, position) => position === index ? value : old));
-              }}
-              onRemove={() => {
-                ruleIdentity.remove(index);
-                changeRules(rules.filter((_, position) => position !== index));
-              }}
-            />
-            </RuleDisclosure>
-          ))}
-          <Button
-            type="button" variant="secondary" disabled={!editable || !rules || rules.length >= 128}
-            onClick={() => rules && changeRules([...rules, nextRule(rules)])}
-          >
-            {t('flow_control.add_rule')}
-          </Button>
           </div>
-          <div>
-          <h4>{t('flow_control.queue_section')}</h4>
-          <div className={styles.grid}>
-            {scalar('flowControlMaxWaiting', 'max_waiting', '0')}
-            {scalar('flowControlMaxWaitingPerKey', 'max_waiting_key', t('flow_control.same_as_queue'))}
-            {scalar('flowControlMaxWaitMs', 'wait_ms', '0')}
-            {scalar('flowControlMaxBytes', 'queue_bytes', '67108864')}
-          </div>
-          <p className={styles.hint}>{t('flow_control.v3_wait_hint')}</p>
-          <details>
-            <summary>{t('flow_control.memory_bounds')}</summary>
+          <div className={styles.sectionCard}>
+            <h4>{t('flow_control.queue_section')}</h4>
             <div className={styles.grid}>
-              {scalar('flowControlMaxBuckets', 'max_buckets', '10000')}
-              {scalar('flowControlMaxHistory', 'max_history', '200000')}
+              {scalar('flowControlMaxWaiting', 'max_waiting', '0')}
+              {scalar('flowControlMaxWaitingPerKey', 'max_waiting_key', t('flow_control.same_as_queue'))}
+              {scalar('flowControlMaxWaitMs', 'wait_ms', '0')}
+              {scalar('flowControlMaxBytes', 'queue_bytes', '67108864')}
             </div>
-          </details>
+            <p className={styles.hint}>{t('flow_control.v3_wait_hint')}</p>
+            <details className={styles.disclosure}>
+              <summary>{t('flow_control.memory_bounds')}</summary>
+              <div className={styles.grid}>
+                {scalar('flowControlMaxBuckets', 'max_buckets', '10000')}
+                {scalar('flowControlMaxHistory', 'max_history', '200000')}
+              </div>
+            </details>
           </div>
         </>
       )}

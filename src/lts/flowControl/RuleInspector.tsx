@@ -141,8 +141,9 @@ export function RuleInspector({ values, data, runningOnly = false }: Props) {
           </label>
         )}
         {runningOnly ? (
-          <p>
-            {t('flow_control.v3_policy_source')}: {t('flow_control.v3_running')}
+          <p className={styles.fieldReadonly}>
+            <span>{t('flow_control.v3_policy_source')}</span>
+            <strong>{t('flow_control.v3_running')}</strong>
           </p>
         ) : (
           <label className={styles.field}>
@@ -178,7 +179,11 @@ export function RuleInspector({ values, data, runningOnly = false }: Props) {
       >
         {t('flow_control.v3_evaluate')}
       </Button>
-      {models.length > 24 && <p role="alert">{t('flow_control.v3_preview_bound')}</p>}
+      {models.length > 24 && (
+        <p className="error-box" role="alert">
+          {t('flow_control.v3_preview_bound')}
+        </p>
+      )}
       {error && (
         <p className="error-box" role="alert">
           {t('flow_control.explain_error')}
@@ -259,7 +264,7 @@ export function RuleInspector({ values, data, runningOnly = false }: Props) {
       {current && (
         <div className={styles.conjunction}>
           {current.matches.length === 0 ? (
-            <p>{t('flow_control.no_matching_rules')}</p>
+            <p className={styles.hint}>{t('flow_control.no_matching_rules')}</p>
           ) : (
             current.matches.map((row) => (
               <div
