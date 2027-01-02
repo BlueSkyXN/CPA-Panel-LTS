@@ -45,7 +45,7 @@
     background: currentColor;
   }
   &[data-live='live'] { color: var(--success-badge-text); }
-  &[data-live='live']::before { background: #16a578; }
+  &[data-live='live']::before { background: var(--success-color, var(--success-badge-text)); }
   &[data-live='error'] { color: var(--error-color); }
 }
 
@@ -68,22 +68,53 @@
   gap: 16px;
   label { gap: 8px; color: var(--text-secondary); font-size: 13px; }
   select {
+    appearance: none;
+    -webkit-appearance: none;
     width: clamp(154px, 12vw, 190px);
     min-width: 0;
     height: 34px;
-    padding: 0 8px;
-    background: var(--bg-primary);
+    padding: 0 30px 0 10px;
+    background-color: var(--bg-primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 15px 15px;
     border: 1px solid var(--border-control);
-    border-radius: 7px;
+    border-radius: $radius-md;
     color: var(--text-primary);
     font-size: 13px;
     cursor: pointer;
+    transition: border-color $transition-fast, box-shadow $transition-fast;
+
+    &:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-control));
+    }
+
+    &:focus-visible {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px var(--primary-30);
+    }
+
+    option {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
   }
 }
 
 .reset { margin: 6px 0 0; text-align: right; }
 .message { margin: 8px 0 0; }
-.warning { margin: 10px 0 0; color: var(--text-primary); font-size: 13px; border-left: 3px solid #d97706; padding-left: 10px; }
+.warning {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: $radius-md;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
 .help { font-size: 14px; line-height: 1.65; }
 .help p { margin: 0 0 12px; }
 
@@ -110,7 +141,7 @@
   height: 100%;
   margin: 0;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: $radius-md;
   color: var(--text-secondary);
   background: var(--bg-secondary);
   text-align: center;
@@ -134,7 +165,7 @@
 .mode {
   background: var(--bg-secondary);
   padding: 3px;
-  border-radius: 8px;
+  border-radius: $radius-md;
   gap: 2px;
   button[aria-pressed='true'] {
     background: var(--bg-primary);
@@ -149,11 +180,18 @@
   min-width: 0;
   margin-top: 10px;
   border: 1px solid var(--border-control);
-  border-radius: 7px;
+  border-radius: $radius-md;
   background: var(--bg-primary);
   color: var(--text-primary);
   padding: 7px 10px;
   font-size: 13px;
+  transition: border-color $transition-fast, box-shadow $transition-fast;
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--primary-30);
+  }
 }
 
 .columns, .row {
@@ -186,7 +224,33 @@
 
 .identity {
   gap: 8px;
-  input { flex: none; width: 15px; height: 15px; margin: 0; cursor: inherit; accent-color: var(--primary-color); }
+  input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-control);
+    background: var(--bg-primary);
+    cursor: inherit;
+    transition: border-color 150ms ease, background-color 150ms ease;
+
+    &:checked {
+      border-color: var(--primary-color);
+      background-color: var(--primary-color);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 11px 11px;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+  }
   span { min-width: 0; overflow-wrap: anywhere; }
 }
 
@@ -217,7 +281,7 @@
   th, td { min-width: 90px; padding: 8px; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
   th { font-weight: 500; color: var(--text-secondary); }
   th:first-child { white-space: nowrap; text-align: left; }
-  thead th { position: sticky; top: 0; background: var(--bg-primary); }
+  thead th { position: sticky; top: 0; background: var(--table-sticky-bg, var(--bg-primary)); }
 }
 
 .selectionSheet[role='dialog'] {

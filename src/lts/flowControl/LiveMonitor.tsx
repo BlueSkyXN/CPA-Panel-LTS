@@ -178,13 +178,13 @@ export function LiveMonitor({ data, live, setLive, liveState, history, onRefresh
       {resources && (
         <Collapsible label={t('flow_control.v3_resource_snapshot')}>
           <div className={styles.status}>
-            <span>{t('flow_control.v3_heap')}: {mib(resources['heap-object-bytes'])}</span>
-            <span>{t('flow_control.v3_managed')}: {mib(resources['go-managed-bytes'])}</span>
-            <span>{t('flow_control.v3_goroutines')}: {resources.goroutines}</span>
-            <span>{t('flow_control.v3_disk_free')}: {mib(resources['filesystem-free-bytes'])}</span>
+            <span className={styles.metric}>{t('flow_control.v3_heap')}: {mib(resources['heap-object-bytes'])}</span>
+            <span className={styles.metric}>{t('flow_control.v3_managed')}: {mib(resources['go-managed-bytes'])}</span>
+            <span className={styles.metric}>{t('flow_control.v3_goroutines')}: {resources.goroutines}</span>
+            <span className={styles.metric}>{t('flow_control.v3_disk_free')}: {mib(resources['filesystem-free-bytes'])}</span>
           </div>
           <p className={styles.hint}>{t('flow_control.v3_resource_note')}</p>
-          <small>{resources['sampled-at']} / {resources['filesystem-sampled-at']}</small>
+          <small className={styles.sampleLine}>{resources['sampled-at']} / {resources['filesystem-sampled-at']}</small>
         </Collapsible>
       )}
       <Collapsible className={styles.detailsPanel} label={t('flow_control.v3_manual_details')}>
@@ -217,7 +217,7 @@ export function LiveMonitor({ data, live, setLive, liveState, history, onRefresh
           onClick={() => { void load(0); }}>
           {t('flow_control.v3_load_details')}
         </Button>
-        {error && <p role="alert">{t('flow_control.error')}</p>}
+        {error && <p className="error-box" role="alert">{t('flow_control.error')}</p>}
         {page && (
           <>
             <p className={styles.sampleLine}>

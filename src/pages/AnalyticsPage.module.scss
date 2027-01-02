@@ -160,6 +160,24 @@
   margin: 0;
 }
 
+.loadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.alertCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+
+  p {
+    margin: 0;
+  }
+}
+
 @media (max-width: 768px) {
   .navigation { gap: 8px; }
   .heading { flex-basis: 100%; }

@@ -60,7 +60,7 @@ export function SelectionField({
           </label>
         </div>
       )}
-      <details open={value !== undefined}>
+      <details className={styles.selectionDisclosure} open={value !== undefined}>
         <summary>
           {value === undefined ? t('flow_control.v3_all_dynamic') : t('flow_control.v3_selected_count', { count: value.length })}
         </summary>

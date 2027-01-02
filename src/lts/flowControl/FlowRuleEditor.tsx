@@ -76,7 +76,7 @@ export function FlowRuleEditor({ rule, index, data, disabled, onChange, onRemove
 
   return (
     <fieldset className={styles.rule} disabled={disabled}>
-      <legend>{rule.label || `${t('flow_control.rule')} ${index + 1}`}</legend>
+      <legend className={styles.srOnly}>{rule.label || `${t('flow_control.rule')} ${index + 1}`}</legend>
       <p className={styles.ruleSummary}>{ruleSentence(rule, refs, i18n.language)}</p>
       <div className={styles.grid}>
         <Field label={t('flow_control.rule_label')}>
@@ -145,7 +145,7 @@ export function FlowRuleEditor({ rule, index, data, disabled, onChange, onRemove
           {data['model-options-truncated'] && (
             <p className={styles.notice}>{t('flow_control.catalog_truncated')}</p>
           )}
-          <details>
+          <details className={styles.disclosure}>
             <summary>{t('flow_control.v3_advanced_filter')}</summary>
             <div className={styles.grid}>
               <Field label={t('flow_control.provider_filter')}>
@@ -169,7 +169,7 @@ export function FlowRuleEditor({ rule, index, data, disabled, onChange, onRemove
                     type="checkbox" checked={dimensions.includes(dimension)}
                     onChange={e => group(dimension, e.target.checked)}
                   />
-                  {t('flow_control.v3_separate')} · {t(`flow_control.dim_${dimension}`)}
+                  <span>{t('flow_control.v3_separate')} · {t(`flow_control.dim_${dimension}`)}</span>
                 </label>
               ))}
             </div>
@@ -177,7 +177,7 @@ export function FlowRuleEditor({ rule, index, data, disabled, onChange, onRemove
         </>
       )}
 
-      <details>
+      <details className={styles.disclosure}>
         <summary>{t('flow_control.v3_windows')}</summary>
         <p className={styles.hint}>{t('flow_control.v3_windows_hint')}</p>
         {windows.map((window, windowIndex) => (
@@ -209,9 +209,11 @@ export function FlowRuleEditor({ rule, index, data, disabled, onChange, onRemove
           {t('flow_control.add_window')}
         </Button>
       </details>
-      <Button type="button" size="sm" variant="ghost" onClick={onRemove}>
-        {t('flow_control.remove_rule')}
-      </Button>
+      <div className={styles.ruleFooter}>
+        <Button type="button" size="sm" variant="danger" onClick={onRemove}>
+          {t('flow_control.remove_rule')}
+        </Button>
+      </div>
     </fieldset>
   );
 }
